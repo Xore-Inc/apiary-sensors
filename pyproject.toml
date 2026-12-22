@@ -1,0 +1,57 @@
+[tool.ruff]
+# The oldest Python these files run on; the images have 3.10 (tanner) to 3.15.
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "F",   # pyflakes
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "C4",  # flake8-comprehensions
+    "PIE", # flake8-pie
+    "S",   # flake8-bandit
+]
+ignore = [
+    # assert outside tests is used for type narrowing (`assert self.es is not
+    # None`) and in the workers' built-in self-tests. Nothing here runs with
+    # -O or PYTHONOPTIMIZE (checked 2026-12-07), and no access decision rests
+    # on an assert.
+    "S101",
+    # The formatter owns line length. What it cannot split (long strings,
+    # URLs, comments) is left to review rather than wrapped by hand.
+    "E501",
+    # S603/S607 flag every subprocess call that passes an argv list, which is
+    # the safe form. The unsafe forms stay on: S602 (shell=True), S604, S605
+    # (os.system/popen with a shell), S606.
+    "S603",
+    "S607",
+    # S310 flags every urllib.request.urlopen call. Our callers pass http(s)
+    # URLs they build themselves; the file:// risk it targets has no path in.
+    "S310",
+    # Non-cryptographic randomness is used for jitter, sampling and persona
+    # realism. Secrets and tokens come from `secrets`/os.urandom.
+    "S311",
+    # try/except/pass and try/except/continue: the swallowing is deliberate at
+    # every current site (best-effort cleanup, optional probes, guest-side
+    # collectors that must not die). flake8-bandit rates both low severity.
+    "S110",
+    "S112",
+    # printf-style formatting is not a defect, and ruff's rewrite of it is an
+    # unsafe fix: several patch scripts build source templates with `%` where
+    # str.format/f-strings would need every literal brace escaped.
+    "UP031",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: fixture credentials, /tmp paths and 0.0.0.0 literals are fake by
+# construction, and the patch tests exec() the patch text they verify.
+"**/tests/**" = ["S102", "S104", "S105", "S106", "S108"]
+"**/test_*.py" = ["S102", "S104", "S105", "S106", "S108"]
+"**/*_test.py" = ["S102", "S104", "S105", "S106", "S108"]
+# Embedded C source (libemu) keeps its upstream tab indentation in strings.
+"addons/dionaea/images/dionaea/libemu_patch.py" = ["E101"]
+"addons/dionaea/images/dionaea/tests/test_libemu_patch.py" = ["E101"]

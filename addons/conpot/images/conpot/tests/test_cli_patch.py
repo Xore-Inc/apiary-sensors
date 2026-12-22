@@ -3,6 +3,7 @@
 
 import ast
 import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,6 +28,7 @@ FIXTURE = (
 
 
 class ApplyPatchTest(unittest.TestCase):
+    @unittest.skipIf(sys.version_info >= (3, 14), "valid syntax since Python 3.14")
     def test_fixture_is_unparsable_before_the_patch(self):
         with self.assertRaises(SyntaxError):
             ast.parse(FIXTURE)

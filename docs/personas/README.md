@@ -39,18 +39,9 @@ Validate the inventory and Cowrie identity before deployment:
 python3 personas/validate_personas.py
 ```
 
-Compose runs `persona-apply` before `log-init`, so every normal Dockge/Compose
-deployment validates the manifest and event wiring before sensors start. It
-also idempotently refreshes Dionaea's mutable FTP, TFTP, UPnP, and printer
-persona files in the persistent volume and records the applied manifest hash in
-`state/personas/applied.json`. `persona-apply` is a service of the
-`honeypot-init` stack (`arcane/home/honeypot-init/compose.yml`), not of the
-root marker compose file, so run it against that stack's deployed copy:
-
-```bash
-cd /var/dockge/stacks/honeypot-init   # or /opt/stacks/honeypot-init
-docker compose -f compose.yml run --rm persona-apply
-```
+`personas/apply_personas.py` also copies Dionaea's FTP, TFTP, UPnP and printer files into its
+data folder and records the manifest's hash in `state/personas/applied.json`. APIARY's
+`honeypot-init` runs it on a new homeserver.
 
 Never use a real organization, clone a live website, or seed real credentials
 or customer data. Version persona changes here, in the relevant sensor source,

@@ -1,4 +1,4 @@
-# #3596 (swarm phase 9 leg C): the canarytokens Redis as a stack pinned to
+# APIARY-3596 (swarm phase 9 leg C): the canarytokens Redis as a stack pinned to
 # the homeserver.
 #
 # Persistent (AOF + RDB every 60 s on change): the Compose volume
@@ -6,7 +6,7 @@
 # external volume. One writer only: two Redis on one AOF directory corrupt
 # it, so this landed with replicas: 0, and updates are stop-first.
 #
-# Since #4839 the canarytokens services are the `canarytokens` stack: its
+# Since APIARY-4839 the canarytokens services are the `canarytokens` stack: its
 # frontend, switchboard and http-router join this overlay and call the store
 # `canarytokens-redis_redis`. The Compose `canarytokens-redis-relay` (a socat
 # answering as `canarytokens-redis` on canarytokens_net) only serves the
@@ -32,7 +32,7 @@ services:
     read_only: true
     security_opt: [no-new-privileges:true]
     # The entrypoint chowns /data and setpriv's to redis (999). DAC_OVERRIDE
-    # is needed to walk the existing 0700 appendonlydir (measured, #2825).
+    # is needed to walk the existing 0700 appendonlydir (measured, APIARY-2825).
     cap_drop: [ALL]
     cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE]
     healthcheck:
@@ -46,7 +46,7 @@ services:
     deploy:
       mode: replicated
       # Landed at 0 and was scaled to 1 by hand after the Compose
-      # hp-canarytokens-redis saved and stopped (#3596 leg C cutover
+      # hp-canarytokens-redis saved and stopped (APIARY-3596 leg C cutover
       # 2026-11-20, same 20 keys); this records the result.
       replicas: 1
       # No VIP: IPVS drops idle TCP after 900 s, which breaks the pooled
@@ -85,7 +85,7 @@ networks:
     driver: overlay
     attachable: true
     internal: true
-    # Pinned inside the fleet pool (#3763); unique across stacks.
+    # Pinned inside the fleet pool (APIARY-3763); unique across stacks.
     ipam:
       config:
         - subnet: 10.200.35.0/24

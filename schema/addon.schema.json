@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Xore-Inc/APIARY/addons/schema/addon.schema.json",
+  "$id": "https://github.com/Xore-Inc/apiary-sensors/schema/addon.schema.json",
   "title": "APIARY sensor add-on manifest (apiary.addon/v1)",
-  "description": "One file describes one sensor. scripts/apiary addon renders it into the Swarm stack, the portbridge RULES token, the VPS firewall port, the guard-list rows, the Filebeat input and persona entries, the ingest route (the shared honeypot-v2 template and pipeline, or a generated template and pipeline for a custom index) and the dashboard catalog entry, and checks that each of those items has exactly one owner. See docs/addons/EXAMPLE.md.",
+  "description": "One file describes one sensor. tools/apiary addon renders it into the Swarm stack next to it and into platform.json: ports, subnets, Filebeat entries and the catalog entry the platform and the backend read. See docs/addons/EXAMPLE.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -31,10 +31,9 @@
       "const": "sensor"
     },
     "status": {
-      "description": "example: documentation only, rendered under addons/<name>/generated/, never deployed. pilot: ported but not cut over; the hand-written files on main own every deployed item and `scripts/apiary addon parity` proves the manifest renders the same (image.ref names the repository only: the digest stays owned by the stack file). enabled: the manifest owns every item (generated stack file, GENERATED regions, RULES tokens and firewall ports added by enable). disabled: uninstalled; no item exists, the catalog keeps the entry so indexed history still renders.",
+      "description": "example: documentation only, rendered under generated/, never deployed. enabled: deployed. disabled: not deployed; no stack file, the catalog keeps the entry so indexed history still renders.",
       "enum": [
         "example",
-        "pilot",
         "enabled",
         "disabled"
       ]
@@ -59,12 +58,12 @@
       ],
       "properties": {
         "ref": {
-          "description": "Image reference. Pinned by digest for enabled, disabled and example add-ons (scripts/check-swarm-images.py requires a digest in every swarm stack). A pilot gives the repository only; its digest is read from the hand-written stack file, which owns the pin until the cutover.",
+          "description": "Image reference, pinned by digest. `tools/apiary addon repin` moves it.",
           "type": "string",
-          "pattern": "^[a-z0-9.-]+(/[a-z0-9._-]+)+(@sha256:[0-9a-f]{64})?$"
+          "pattern": "^[a-z0-9.-]+(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$"
         },
         "source": {
-          "description": "Repository path of the image's build context (the Containers workflow builds it). Informational until the repo split (#4111) moves the source next to the manifest.",
+          "description": "Folder of the image's build context in this repository. Add-ons that share an image name the same folder.",
           "type": "string"
         }
       }
@@ -88,7 +87,7 @@
           "description": "The service that listens for attackers and writes the log."
         },
         "subnet": {
-          "description": "The overlay's pinned /24 inside the fleet pool 10.200.0.0/16, unique across stacks (#3763).",
+          "description": "The overlay's pinned /24 inside the fleet pool 10.200.0.0/16, unique across stacks (APIARY-3763).",
           "type": "string",
           "pattern": "^10\\.200\\.([1-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5])\\.0/24$"
         },
@@ -350,7 +349,7 @@
           "default": "safe"
         },
         "compose": {
-          "description": "The whole stack (services, networks, volumes, configs, secrets) for a sensor made of several services. It replaces every single-service field except name, service and header. Top-level x- blocks hold YAML anchors and are not rendered. Image digests follow the same ownership as image.ref: repository only while pilot, pinned once enabled.",
+          "description": "The whole stack (services, networks, volumes, configs, secrets) for a sensor made of several services. It replaces every single-service field except name, service and header. Top-level x- blocks hold YAML anchors and are not rendered. Every image is pinned by digest.",
           "type": "object",
           "required": [
             "services",
@@ -626,7 +625,7 @@
       }
     },
     "dashboard": {
-      "description": "The sensor's catalog entry, with measures as data. Rendered into addons/catalog.json and served by the backend (sensor_catalog.rs) to the sensor and event pages.",
+      "description": "The sensor's catalog entry, with measures as data. Rendered into platform/catalog.json and served by the backend (sensor_catalog.rs) to the sensor and event pages.",
       "type": "object",
       "additionalProperties": false,
       "required": [

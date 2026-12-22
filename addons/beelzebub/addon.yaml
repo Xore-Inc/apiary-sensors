@@ -1,6 +1,6 @@
-# beelzebub as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# beelzebub as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: beelzebub
 kind: sensor
@@ -10,13 +10,13 @@ description: >-
 issues: [1418, 3593, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-beelzebub@sha256:6501357c4877ed89dafd8e6cace28222b2e67829b8b291d0c52d94e00df4891d
-  source: arcane/home/honeypot-beelzebub/beelzebub
+  source: addons/beelzebub/images/beelzebub
 stack:
   name: sensor-beelzebub
   service: beelzebub
   subnet: 10.200.41.0/24
   header: |
-    #3593 (phase 6): the adaptive SSH/LDAP/HTTP decoy hp-beelzebub as a sensor
+    APIARY-3593 (phase 6): the adaptive SSH/LDAP/HTTP decoy hp-beelzebub as a sensor
     stack, pinned to the homeserver. Same image and environment as the beelzebub
     service in arcane/home/honeypot-beelzebub/compose.yml, which stays defined as
     the rollback (see README.md next to this file).

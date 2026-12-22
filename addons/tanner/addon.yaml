@@ -1,6 +1,6 @@
-# tanner as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# tanner as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: tanner
 kind: sensor
@@ -11,12 +11,12 @@ description: >-
 issues: [1099, 4838, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-tanner@sha256:dd882c9e062d4da9513dd0f524c129fe140b10ea1e90a3503b4ffc90ec4aa643
-  source: arcane/home/honeypot-tanner/tanner/tanner
+  source: addons/tanner/images/tanner
 stack:
   name: tanner
   service: tanner
   header: |
-    #4838 (#3587 phase F): the TANNER group (tanner, tanner_api, tanner_web,
+    APIARY-4838 (APIARY-3587 phase F): the TANNER group (tanner, tanner_api, tanner_web,
     tanner_phpox) as a stack pinned to the homeserver. Same containers as the
     services of the same names in arcane/home/honeypot-tanner/compose.yml, which
     stay defined there as the rollback under the legacy profile (see README.md
@@ -52,8 +52,8 @@ stack:
       healthchecks replace it.
     - TANNER_AIR_GAPPED (Compose .env) is not carried over: `local` keeps
       outbound, which the rfi emulator needs to fetch an attacker's payload
-      (#540, docs/persona-design.md). phpox stays on the internal `phpox`
-      overlay only (#4629).
+      (APIARY-540, docs/persona-design.md). phpox stays on the internal `phpox`
+      overlay only (APIARY-4629).
   compose:
     x-tanner-common: &tanner-common
       image: ghcr.io/xore-inc/honeypot-tanner@sha256:dd882c9e062d4da9513dd0f524c129fe140b10ea1e90a3503b4ffc90ec4aa643
@@ -92,7 +92,7 @@ stack:
     services:
       tanner:
         <<: *tanner-common
-        # #128: waits on the init marker, then the image's own CMD (["tanner"]).
+        # APIARY-128: waits on the init marker, then the image's own CMD (["tanner"]).
         entrypoint:
           - /bin/sh
           - -c
@@ -113,7 +113,7 @@ stack:
             target: /tmp/tanner
           - type: tmpfs
             target: /opt/tanner/files
-          # #4278: the SQLite emulator's working directory.
+          # APIARY-4278: the SQLite emulator's working directory.
           - type: tmpfs
             target: /opt/tanner/db
             tmpfs:
@@ -198,11 +198,11 @@ stack:
         cap_drop: [ALL]
         security_opt: [no-new-privileges:true]
         hostname: customer-portal-02
-        # #589: `php -S` needs a writable /tmp for OPcache's lock file.
+        # APIARY-589: `php -S` needs a writable /tmp for OPcache's lock file.
         volumes:
           - type: tmpfs
             target: /tmp
-        # #4629: phpox evaluates attacker PHP. Its only network is the internal
+        # APIARY-4629: phpox evaluates attacker PHP. Its only network is the internal
         # `phpox` overlay shared with tanner alone: no route out, no other peer.
         networks: [phpox]
         healthcheck:
@@ -230,16 +230,16 @@ stack:
 
     networks:
       # tanner, tanner_api and tanner_web. Not internal: tanner's rfi emulator
-      # fetches attacker payloads (#540), and tanner_web carries the host-mode port.
+      # fetches attacker payloads (APIARY-540), and tanner_web carries the host-mode port.
       local:
         driver: overlay
-        # Pinned inside the fleet pool (#3763); unique across stacks.
+        # Pinned inside the fleet pool (APIARY-3763); unique across stacks.
         ipam:
           config:
             - subnet: 10.200.45.0/24
         driver_opts:
           com.docker.network.driver.mtu: "1310"
-      # #4629: tanner -> tanner_phpox only, never a route out.
+      # APIARY-4629: tanner -> tanner_phpox only, never a route out.
       phpox:
         driver: overlay
         internal: true

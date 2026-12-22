@@ -1,46 +1,32 @@
 #!/usr/bin/env bash
-# Golden parity tests for sensor add-ons (#4112, docs/addons/EXAMPLE.md).
+# Golden tests of the add-ons' way into Elasticsearch (docs/addons/EXAMPLE.md).
 #
-# For every addons/<name>/golden/ directory:
+# For every addons/<name>/golden/ folder:
 #   golden/logs/...          sample log lines laid out as Filebeat sees them under /logs
-#                            (redacted live lines: documentation-range addresses,
-#                            golden.example domains; scripts/tests/test_4112_addons.py
-#                            enforces the redaction)
+#                            (documentation-range addresses and golden.example names;
+#                            tools/tests/test_addons.py enforces that)
 #   golden/filebeat.ndjson   what the real Filebeat makes of them
 #   golden/expected.ndjson   the documents the real geoip-honeypot pipeline makes of those
 #
-# The test runs the same pinned Filebeat image the honeypot-elk stack runs (read from
-# its compose file), file output instead of Elasticsearch, then sends the events
-# through _simulate on a throwaway Elasticsearch carrying the pipelines
-# elasticsearch-setup.sh installs, and requires both stages to be byte-equal to the
-# committed files. It does that twice:
-#   1. with the repo's filebeat.yml as it is (the hand-written configuration on main:
-#      the committed files are the current pipeline's output), and
-#   2. with the cutover preview (`scripts/apiary addon render --out`: every pilot
-#      adopted, its Filebeat entries moved into the generated regions).
-# Both must produce the same bytes: that is the parity proof for the ingest half.
+# It runs the Filebeat image and configuration of the pinned APIARY commit
+# (contracts/apiary.json), with this checkout's entries filled into its generated regions,
+# then sends the events through _simulate on a throwaway Elasticsearch that carries APIARY's
+# ingest pipelines. Both stages must be byte-equal to the committed files.
 #
-#   addons/tests/test_golden.sh                  compare (CI)
-#   addons/tests/test_golden.sh --update         rewrite the committed files (from config 1)
-#   addons/tests/test_golden.sh --filebeat-config PATH [NAME...]
-#                                                 use another filebeat.yml for config 1
+#   tools/golden/test_golden.sh [NAME...]            compare (CI)
+#   tools/golden/test_golden.sh --update [NAME...]   rewrite the committed files
 #
-# Needs Docker and the two images. Without them it skips on a workstation and
-# fails in CI (CI is set), where a skip would pass without comparing anything.
-# Golden log files must be at least 1 KiB:
-# filebeat.yml fingerprints files by their first KiB and ignores shorter ones.
+# Needs Docker. Without it the test skips on a workstation and fails in CI. Golden log
+# files must be at least 1 KiB: filebeat.yml fingerprints files by their first KiB and
+# ignores shorter ones.
 set -euo pipefail
 
 src_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 update=0
-fb_config="$src_root/arcane/home/honeypot-elk/analysis/filebeat.yml"
 names=()
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --update) update=1 ;;
-    --filebeat-config)
-      fb_config="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; shift
-      ;;
     -*)
       echo "unknown option $1" >&2; exit 2
       ;;
@@ -50,14 +36,6 @@ while [ "$#" -gt 0 ]; do
 done
 
 ES_IMAGE="docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17"
-# The stack runs the derived base image (#3923, base-images/filebeat-*) or, before
-# that, the upstream one; either is the same Filebeat.
-FB_IMAGE="$(grep -oE '(ghcr\.io/xore-inc/base-filebeat|docker\.elastic\.co/beats/filebeat):[^ "]*' \
-  "$src_root/arcane/home/honeypot-elk/compose.yml" | head -1 || true)"
-[ -n "$FB_IMAGE" ] || {
-  echo "FAIL: no filebeat image in arcane/home/honeypot-elk/compose.yml" >&2; exit 1
-}
-
 cannot_run() {
   if [ -n "${CI:-}" ]; then
     echo "FAIL: $*; nothing was compared" >&2; exit 1
@@ -66,15 +44,31 @@ cannot_run() {
 }
 command -v docker >/dev/null 2>&1 || cannot_run "docker is not installed"
 docker info >/dev/null 2>&1 || cannot_run "docker daemon is not reachable"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+apiary="$tmp/apiary"
+python3 "$src_root/tools/contracts.py" fetch "$apiary"
+FB_IMAGE="$(grep -oE '(ghcr\.io/xore-inc/base-filebeat|docker\.elastic\.co/beats/filebeat):[^ "]*' \
+  "$apiary/swarm/stacks/elk/stack.yml" | head -1 || true)"
+[ -n "$FB_IMAGE" ] || {
+  echo "FAIL: no filebeat image in APIARY's elk stack" >&2; exit 1
+}
+fb_config="$tmp/filebeat.yml"
+python3 "$src_root/tools/apiary_addon.py" filebeat \
+  "$apiary/swarm/stacks/elk/configs/filebeat.yml" >"$fb_config"
+chmod 644 "$fb_config"
+
 # Both images are pinned by digest, so a local copy is as good as a pull.
 for img in "$ES_IMAGE" "$FB_IMAGE"; do
   docker image inspect "$img" >/dev/null 2>&1 ||
-    "$src_root/scripts/ci-retry.sh" --attempts 3 -- docker pull -q "$img" >/dev/null ||
+    docker pull -q "$img" >/dev/null || {
+      sleep 20
+      docker pull -q "$img" >/dev/null
+    } ||
     cannot_run "could not pull $img"
 done
 
 container="es-addon-golden-$$"
-tmp="$(mktemp -d)"
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -rf "$tmp"
@@ -117,7 +111,7 @@ done
 # extracted from their heredocs so this never carries a copy. The two sub-pipelines
 # use enrich policies a throwaway cluster does not have; geoip-honeypot calls them
 # with ignore_failure, so whether they install changes nothing, but it is reported.
-setup="$src_root/arcane/home/honeypot-init/analysis/elasticsearch-setup.sh"
+setup="$apiary/arcane/home/honeypot-init/analysis/elasticsearch-setup.sh"
 extract() {
   local var="$1" out="$2" start body_start end_rel
   start=$(grep -n "^${var}=\"\$(cat <<'JSON'" "$setup" | head -1 | cut -d: -f1)
@@ -176,26 +170,19 @@ run_pass() {
   }
   # shellcheck disable=SC2086 # one path per line, no spaces (mktemp)
   cat $events >"$work/events.ndjson"
-  python3 "$src_root/addons/tests/golden.py" filebeat "$config" "$work/events.ndjson" >"$work/filebeat.ndjson"
-  python3 "$src_root/addons/tests/golden.py" simulate-body "$work/filebeat.ndjson" >"$work/body.json"
+  python3 "$src_root/tools/golden/golden.py" filebeat "$config" "$work/events.ndjson" >"$work/filebeat.ndjson"
+  python3 "$src_root/tools/golden/golden.py" simulate-body "$work/filebeat.ndjson" >"$work/body.json"
   curl -fsS -X POST "$es_url/_ingest/pipeline/geoip-honeypot/_simulate" -H 'Content-Type: application/json' \
     --data-binary "@$work/body.json" >"$work/response.json" || fail "_simulate failed for $name"
-  python3 "$src_root/addons/tests/golden.py" documents "$work/response.json" >"$work/expected.ndjson"
+  python3 "$src_root/tools/golden/golden.py" documents "$work/response.json" >"$work/expected.ndjson"
 }
-
-# Config 2: the cutover preview. Pilots whose Filebeat entries do not move (read
-# from the enriched glob) leave filebeat.yml unchanged, so it is the repo file then.
-python3 "$src_root/scripts/apiary_addon.py" --root "$src_root" render --out "$tmp/cutover" >/dev/null ||
-  fail "scripts/apiary addon render --out failed"
-cutover_config="$tmp/cutover/arcane/home/honeypot-elk/analysis/filebeat.yml"
-[ -f "$cutover_config" ] || cutover_config="$fb_config"
 
 status=0
 for name in "${names[@]}"; do
   g="$src_root/addons/$name/golden"
   [ -d "$g/logs" ] || fail "addons/$name/golden/logs missing"
-  run_pass "$name" "$fb_config" "$tmp/$name/current"
-  work="$tmp/$name/current"
+  run_pass "$name" "$fb_config" "$tmp/work/$name"
+  work="$tmp/work/$name"
   in_lines=$(cat "$work"/logs/*/* | grep -c . || true)
   out_lines=$(grep -c . "$work/filebeat.ndjson" || true)
   [ "$in_lines" = "$out_lines" ] || {
@@ -211,21 +198,10 @@ for name in "${names[@]}"; do
       echo "FAIL: addons/$name/golden/$stage.ndjson missing (record it with --update)" >&2
       status=1
     elif cmp -s "$work/$stage.ndjson" "$g/$stage.ndjson"; then
-      pass "$name $stage stage byte-equal, current config ($out_lines documents)"
+      pass "$name $stage stage byte-equal ($out_lines documents)"
     else
       echo "FAIL: $name $stage stage differs from addons/$name/golden/$stage.ndjson:" >&2
       diff -u "$g/$stage.ndjson" "$work/$stage.ndjson" >&2 || true
-      status=1
-    fi
-  done
-
-  run_pass "$name" "$cutover_config" "$tmp/$name/cutover"
-  for stage in filebeat expected; do
-    if cmp -s "$tmp/$name/cutover/$stage.ndjson" "$g/$stage.ndjson"; then
-      pass "$name $stage stage byte-equal, cutover config"
-    else
-      echo "FAIL: $name $stage stage with the cutover config differs from the current one:" >&2
-      diff -u "$g/$stage.ndjson" "$tmp/$name/cutover/$stage.ndjson" >&2 || true
       status=1
     fi
   done

@@ -1,6 +1,6 @@
-# conpot as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# conpot as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: conpot
 kind: sensor
@@ -10,13 +10,13 @@ description: >-
 issues: [3587, 3593, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-conpot@sha256:51aebb2632bb4abc43dc5b278eb41395175a4e6df82f65f7c6cddab495325d6d
-  source: arcane/home/honeypot-conpot/conpot
+  source: addons/conpot/images/conpot
 stack:
   name: sensor-conpot
   service: conpot
   subnet: 10.200.43.0/24
   header: |
-    #3593 (phase 6, #3587 phase A): the base Conpot persona hp-conpot (template
+    APIARY-3593 (phase 6, APIARY-3587 phase A): the base Conpot persona hp-conpot (template
     s7_200, the flagship ICS surface) as a sensor stack, pinned to the
     homeserver. Same container as the conpot service in
     arcane/home/honeypot-conpot/compose.yml, which stays defined as the rollback
@@ -27,12 +27,12 @@ stack:
       10.8.0.2 only). home-swarm-host-guard.sh drops NEW flows to them unless
       they come from the VPS hub on wg0; the ports are listed in
       ops/firewall/hosts/homeserver-swarm-host-ports.txt. The guard matches
-      only DNATed flows (#3769), so container traffic to 102/502/623 etc. on
+      only DNATed flows (APIARY-3769), so container traffic to 102/502/623 etc. on
       the homeserver is unaffected, and no other service binds these ports.
       The host ports are the Compose ones, so portbridge on the VPS is unchanged.
     - `security_opt` is not supported. The homeserver runs daemon-wide
-      no-new-privileges (#3760); the image carries no setuid/setgid file
-      (#4797); non-root (conpot, 2000), cap_drop ALL, read_only.
+      no-new-privileges (APIARY-3760); the image carries no setuid/setgid file
+      (APIARY-4797); non-root (conpot, 2000), cap_drop ALL, read_only.
     - cap_add NET_BIND_SERVICE as on the five persona stacks (the template binds
       internal 102/161/502/623 listeners).
     - Compose's tmpfs `uid=2000,gid=2000` option has no swarm equivalent; the

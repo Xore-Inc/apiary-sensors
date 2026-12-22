@@ -32,7 +32,7 @@ retired = (
     "portal-noreply",
     "Debian 12",
 )
-for path in (ROOT / "arcane/home/honeypot-cowrie/cowrie").rglob("*"):  # #1502
+for path in (ROOT / "addons/cowrie/images/cowrie").rglob("*"):  # APIARY-1502
     if not path.is_file() or path.name == "README-fs.md":
         continue
     try:
@@ -43,31 +43,17 @@ for path in (ROOT / "arcane/home/honeypot-cowrie/cowrie").rglob("*"):  # #1502
         if marker.lower() in text.lower():
             errors.append(f"{path.relative_to(ROOT)}: retired Cowrie marker {marker!r}")
 
-# Every canonical ID must be wired into at least one emitter or enrichment
-# surface, and SNARE must remain a deterministic repository-owned persona.
-compose_path = ROOT / "docker-compose.yml"
-if not compose_path.exists():  # Dockge deploys the repository file as compose.yml.
-    compose_path = ROOT / "compose.yml"
-surfaces = [
-    # #1502: each of these moved under arcane/home/honeypot-<name>/.
-    # #1659 dropped honeypot-dashboard/dashboard/main.go (retired Go
-    # dashboard) -- every persona ID already shows up in compose.yml or
-    # filebeat.yml, confirmed empirically before removing it here.
-    compose_path,
-    ROOT / "arcane/home/honeypot-elk/analysis/filebeat.yml",
-    ROOT / "arcane/home/honeypot-multipot/multipot/main.go",
-    ROOT / "arcane/home/honeypot-http/http-honeypot/main.go",
-    ROOT / "arcane/home/honeypot-dnp3/dnp3-honeypot/main.go",
-]
+# Every persona must reach the events of at least one sensor: through the persona block of
+# an add-on, or written by the sensor itself.
+surfaces = [*(ROOT / "addons").glob("*/addon.yaml"), *(ROOT / "addons").glob("*/images/*/main.go")]
 wiring = "\n".join(path.read_text(encoding="utf-8") for path in surfaces)
 for persona_id in personas:
     if persona_id not in wiring:
         errors.append(f"{persona_id}: not wired into an event/enrichment surface")
-if "SNARE_TARGET" in compose_path.read_text(encoding="utf-8"):
-    errors.append(f"{compose_path.name}: live-site SNARE_TARGET override is not allowed")
-if "portal.meridian.example" not in (ROOT / "arcane/home/honeypot-init/snare/Dockerfile").read_text(
-    encoding="utf-8"
-):  # #1502
+snare = ROOT / "addons/snare"
+if "SNARE_TARGET" in (snare / "addon.yaml").read_text(encoding="utf-8"):
+    errors.append("snare: live-site SNARE_TARGET override is not allowed")
+if "portal.meridian.example" not in (snare / "images/snare/Dockerfile").read_text(encoding="utf-8"):
     errors.append("snare/Dockerfile: canonical fictional portal is missing")
 
 if errors:

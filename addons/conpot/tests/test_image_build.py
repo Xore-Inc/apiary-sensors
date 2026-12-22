@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Regression test for #4119: conpot, our own image built from source.
+"""Regression test for APIARY-4119: conpot, our own image built from source.
 
 Supersedes tests/docs/test_2619_fix.py (deleted by this same change): that
 file pinned the `dtagdevsec/conpot:24.04.1` base and its six
-`/usr/lib/python3.12/site-packages/conpot` patch scripts. #4119 replaces the
+`/usr/lib/python3.12/site-packages/conpot` patch scripts. APIARY-4119 replaces the
 base entirely -- the gate's 8 fixable HIGH findings on 24.04.2 had no
 exemption route left, so this repo now builds mushorg/conpot's own source at
 a pinned commit on python:3.15-slim instead of carrying any dtagdevsec tag.
 
 What this file pins, and why it is written the way it is (same rigor as
-#2619's test, for the same reasons -- see that file's history for the
+APIARY-2619's test, for the same reasons -- see that file's history for the
 rationale of each technique, summarized here):
 
 - The base image is checked on the *parsed* `FROM` references (there are
@@ -24,7 +24,7 @@ rationale of each technique, summarized here):
   constant from a docstring.
 - modbus_patch.py and iec104_patch.py are asserted *absent*: both bugs are
   fixed upstream as of the v1.0.0 commit this repo pins (confirmed live
-  against the checkout, #4119 B6 analysis), so carrying patch scripts that
+  against the checkout, APIARY-4119 B6 analysis), so carrying patch scripts that
   would now find zero occurrences of their anchor and fail loudly is not an
   option -- retiring them is the correct outcome, and a script
   reintroduced under either name without a matching upstream regression is
@@ -43,17 +43,17 @@ import sys
 
 import pytest
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-SELF_RELPATH = "tests/docs/test_4119_fix.py"
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+SELF_RELPATH = "addons/conpot/tests/test_4119_fix.py"
 
-CONPOT_DIR = "arcane/home/honeypot-conpot/conpot"
+CONPOT_DIR = "addons/conpot/images/conpot"
 CONPOT_DOCKERFILE = f"{CONPOT_DIR}/Dockerfile"
 
-# What #4119 bans outright: no stage may build from the T-Pot base any more.
+# What APIARY-4119 bans outright: no stage may build from the T-Pot base any more.
 BANNED_REPOSITORY = "dtagdevsec/conpot"
 
 # The pinned base every stage of the new Dockerfile uses.
-PYTHON_REPOSITORY = "ghcr.io/xore-inc/base-python"  # derived since #3923
+PYTHON_REPOSITORY = "ghcr.io/xore-inc/base-python"  # derived since APIARY-3923
 PYTHON_TAG = "3.15-slim"
 
 CONPOT_REPO_URL = "https://github.com/mushorg/conpot"
@@ -237,7 +237,7 @@ def test_every_stage_pins_the_expected_python_base_by_digest():
             f"base is not digest-pinned: {ref}"
         )
         digests.add(digest)
-    # The re-pin tool moves the digest (#3923); every stage must still agree on one.
+    # The re-pin tool moves the digest (APIARY-3923); every stage must still agree on one.
     assert len(digests) == 1, f"stages pin different base digests: {sorted(digests)}"
 
 
@@ -264,13 +264,13 @@ def test_patch_script_exists(script):
 @pytest.mark.parametrize("script", RETIRED_PATCH_SCRIPTS)
 def test_retired_patch_script_is_gone(script):
     """modbus_patch.py and iec104_patch.py: both bugs are fixed upstream in
-    the pinned v1.0.0 commit (confirmed live, #4119 B6 analysis) -- a patch
+    the pinned v1.0.0 commit (confirmed live, APIARY-4119 B6 analysis) -- a patch
     script that finds zero occurrences of its own anchor is a loud build
     failure, not a no-op, so these were retired rather than kept as dead
     weight. Reintroducing either name means the upstream fix regressed and
     needs a fresh anchor, not a straight restoration of the old file."""
     assert not (REPO_ROOT / _script_path(script)).is_file(), (
-        f"{script} was retired (#4119: fixed upstream) and should not come back "
+        f"{script} was retired (APIARY-4119: fixed upstream) and should not come back "
         "without a fresh regression analysis"
     )
 

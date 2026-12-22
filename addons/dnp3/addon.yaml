@@ -1,6 +1,6 @@
-# dnp3 as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# dnp3 as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: dnp3
 kind: sensor
@@ -11,13 +11,13 @@ description: >-
 issues: [3593, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-dnp3-honeypot@sha256:7472f5194610171a1b67d46cfea0bd2f66b87669099ba44725e53fbcabe096c0
-  source: arcane/home/honeypot-dnp3/dnp3-honeypot
+  source: addons/dnp3/images/dnp3-honeypot
 stack:
   name: sensor-dnp3
   service: dnp3
   subnet: 10.200.7.0/24
   header: |
-    #3593 (phase 6): the DNP3 decoy as a sensor stack, pinned to the homeserver.
+    APIARY-3593 (phase 6): the DNP3 decoy as a sensor stack, pinned to the homeserver.
     Same container as arcane/home/honeypot-dnp3/compose.yml, which stays
     defined as the rollback (see README.md next to this file).
 
@@ -27,7 +27,7 @@ stack:
       they come from the VPS hub on wg0; the port is listed in
       ops/firewall/hosts/homeserver-swarm-host-ports.txt.
     - `security_opt` is not supported. Gate for moving before the homeserver
-      gets daemon-wide no-new-privileges (#3593): non-root (65534), cap_drop
+      gets daemon-wide no-new-privileges (APIARY-3593): non-root (65534), cap_drop
       ALL, read_only, and no setuid/setgid file in the image (FROM scratch,
       checked on this digest 2026-11-01).
     - The image has no HEALTHCHECK; the stack states the Compose one.

@@ -39,50 +39,9 @@ HERE = Path(__file__).resolve().parent
 ROUTER_PATCH = HERE.parent / "router_patch.py"
 XFF_PATCH = HERE.parent / "xff_trust_patch.py"
 
-# The other homes of the port (#2192). xff_trust_patch.py's
-# HELLPOT_PROXIED_PORT is the reference spelling -- it is what HellPot
-# actually binds -- and these are read as text because none of them can
-# import it: the publishing stack's compose, the VPS bridge table, and the
-# worker's Rust constant.
-HELLPOT_COMPOSE = HERE.parents[1] / "compose.yml"
-VPS_COMPOSE = HERE.parents[4] / "vps" / "docker-compose.yml"
-WORKER_SENSORS = (
-    HERE.parents[4] / "arcane/home/honeypot-dashboard/backend-service/src/ip_enrichment/sensors.rs"
-)
-
-# galah has the same second-door split (#1891) and the same cross-file
-# exposure (#2211, sibling of #2192): its listen port is native to
-# config.yaml's own `ports:` list rather than a build-time patch constant,
-# but nothing importable ties that list to compose.yml's publish line, the
-# VPS socat dial, or the worker's Rust const either.
-GALAH_COMPOSE = HERE.parents[4] / "arcane/home/honeypot-galah/compose.yml"
-GALAH_CONFIG = HERE.parents[4] / "arcane/home/honeypot-galah/galah/config.yaml"
-
-
-def galah_proxied_port():
-    """The reference spelling for galah's second-door port: config.yaml's
-    own `ports:` list, which galah reads natively -- no patch constant like
-    hellpot's HELLPOT_PROXIED_PORT exists to import instead. The file
-    documents 8888 as the raw door and 8890 as Traefik-only, in that order,
-    so the second entry is taken by position rather than by hardcoding
-    either number here."""
-    ports = re.findall(r"^\s*-\s*port:\s*(\d+)\s*$", GALAH_CONFIG.read_text(), re.M)
-    if len(ports) != 2:
-        raise AssertionError("expected exactly 2 ports in galah/config.yaml, found %d" % len(ports))
-    return ports[-1]
-
-
-def vps_service_block(service):
-    """One top-level service block out of vps/docker-compose.yml."""
-    lines = VPS_COMPOSE.read_text().splitlines()
-    starts = [i for i, ln in enumerate(lines) if ln.startswith("  %s:" % service)]
-    if len(starts) != 1:
-        raise AssertionError("expected one %s service, found %d" % (service, len(starts)))
-    end = next(
-        (i for i in range(starts[0] + 1, len(lines)) if re.match(r"^  \S", lines[i])),
-        len(lines),
-    )
-    return "\n".join(lines[starts[0] : end])
+# The add-on publishes the port HellPot binds. APIARY checks its own side (the VPS bridge
+# and the enrichment) against platform.json.
+STACK = HERE.parents[2] / "stack.yml"
 
 
 # Upstream yunginnanet/HellPot internal/http/router.go at the pinned ref:
@@ -270,15 +229,7 @@ class XffTrustPatch(unittest.TestCase):
 
 
 class ProxiedPortAgreement(unittest.TestCase):
-    """#2192: the second-door port exists as text in several stacks at once,
-    and nothing can import across them. Each copy's comment used to say
-    "Kept in step with" the others, which works until it doesn't -- #2187 is
-    what that looks like two years later -- and the failure here is silent:
-    patch says X while compose publishes Y means a TCP reset on every
-    proxied request; patch says X while the worker says Z means every
-    proxied event skips adjudication and files under the wrong source. So
-    agreement is asserted against HELLPOT_PROXIED_PORT, which is the one
-    spelling something actually listens on."""
+    """The Traefik-only listener and the published port are the same number."""
 
     def setUp(self):
         # Same loading dance as XffTrustPatch, minus the fixture: only the
@@ -290,89 +241,14 @@ class ProxiedPortAgreement(unittest.TestCase):
 
     def test_the_publish_line_matches_the_listener(self):
         port = self.module.HELLPOT_PROXIED_PORT
-        published = re.findall(
-            r"^\s*-\s*\$\{HP_BIND:[^}]*\}:(\d+):(\d+)\s*$",
-            HELLPOT_COMPOSE.read_text(),
-            re.M,
-        )
+        published = re.findall(r"- target: (\d+)\n\s+published: (\d+)\n", STACK.read_text())
         # Both halves: socat dials the host side while HellPot binds the
         # container side, so drift in either direction of the mapping resets
         # every proxied request.
         self.assertIn(
             (port, port),
             published,
-            f"compose.yml publishes {published} but the patched listener is on {port}",
-        )
-
-    def test_the_socat_dial_matches_the_listener(self):
-        port = self.module.HELLPOT_PROXIED_PORT
-        dialed = re.findall(r"TCP4:[0-9.]+:(\d+)", vps_service_block("socat-hp-hellpot"))
-        # The VPS half of the same door: a dial at any other port is
-        # connection refused on the Traefik-only path, invisible to the raw
-        # path and to the healthcheck, which both stay green.
-        self.assertEqual(
-            [port],
-            dialed,
-            f"socat-hp-hellpot dials {dialed} but the patched listener is on {port}",
-        )
-
-    def test_the_worker_adjudicates_on_the_same_port(self):
-        port = self.module.HELLPOT_PROXIED_PORT
-        declared = re.search(
-            r'const HELLPOT_PROXIED_PORT:\s*&str\s*=\s*"(\d+)";',
-            WORKER_SENSORS.read_text(),
-        )
-        self.assertIsNotNone(declared, "HELLPOT_PROXIED_PORT missing from sensors.rs")
-        self.assertEqual(
-            port,
-            declared.group(1),
-            f"sensors.rs adjudicates DST_PORT {declared.group(1)} but the patched listener is on {port}",
-        )
-
-
-class GalahProxiedPortAgreement(unittest.TestCase):
-    """#2211, sibling of #2192/ProxiedPortAgreement above: galah's second
-    door (#1891) has the same "spelled in several stacks, nothing can
-    import across them" exposure as hellpot's -- config.yaml, compose.yml's
-    publish line, the VPS socat dial, and the worker's Rust const all name
-    the same port with no shared source of truth. Unlike wordpot (retired
-    in #2381, out of scope here), galah's host and container halves are
-    meant to be equal, same as hellpot's, so this reuses that shape
-    directly rather than modeling a legitimate skew."""
-
-    def test_the_publish_line_matches_the_listener(self):
-        port = galah_proxied_port()
-        published = re.findall(
-            r"^\s*-\s*\$\{HP_BIND:[^}]*\}:(\d+):(\d+)\s*$",
-            GALAH_COMPOSE.read_text(),
-            re.M,
-        )
-        self.assertIn(
-            (port, port),
-            published,
-            f"compose.yml publishes {published} but config.yaml's second door is {port}",
-        )
-
-    def test_the_socat_dial_matches_the_listener(self):
-        port = galah_proxied_port()
-        dialed = re.findall(r"TCP4:[0-9.]+:(\d+)", vps_service_block("socat-hp-galah"))
-        self.assertEqual(
-            [port],
-            dialed,
-            f"socat-hp-galah dials {dialed} but config.yaml's second door is {port}",
-        )
-
-    def test_the_worker_adjudicates_on_the_same_port(self):
-        port = galah_proxied_port()
-        declared = re.search(
-            r'const GALAH_PROXIED_PORT:\s*&str\s*=\s*"(\d+)";',
-            WORKER_SENSORS.read_text(),
-        )
-        self.assertIsNotNone(declared, "GALAH_PROXIED_PORT missing from sensors.rs")
-        self.assertEqual(
-            port,
-            declared.group(1),
-            f"sensors.rs adjudicates port {declared.group(1)} but config.yaml's second door is {port}",
+            f"stack.yml publishes {published} but the patched listener is on {port}",
         )
 
 

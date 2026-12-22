@@ -509,8 +509,8 @@ def gen_lastlog(out_dir: Path, s: SimState) -> None:
 def gen_nproc(out_dir: Path) -> None:
     # #2926: cowrie ships its own static txtcmds/data/usr/bin/nproc (a
     # hardcoded "2") with no generator overriding it, so it silently
-    # disagreed with gen_lscpu's CPU(s): 128 in the same session -- the
-    # two did not match. Matches gen_lscpu's own
+    # disagreed with gen_lscpu's CPU(s): 128 in the same session .
+    # Matches gen_lscpu's own
     # hardcoded 128 (no shared SimState core-count field exists to derive
     # this from instead).
     _write(out_dir / "usr" / "bin" / "nproc", "128\n")

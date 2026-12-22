@@ -1,0 +1,9 @@
+files:
+  addons/cowrie/images/cowrie/honeyfs/opt/nexusai-inference/.env: decoy file for attackers to find
+history:
+  addons/canarytokens/docs/live-fire-checklist.md: upstream commit id
+  canarytokens/Dockerfile: upstream commit id
+  addons/canarytokens/images/canarytokens-http-router/main_test.go: made-up token label
+  addons/cisco-asa-honeypot/images/cisco-asa-honeypot/credentials_test.go: made-up password, used to prove that none is logged
+  addons/http-honeypot/images/http-honeypot/credentials_test.go: made-up password, used to prove that none is logged
+  addons/citrix-honeypot/images/citrix-honeypot/cve_2026_88771_test.go: made-up token in a test request

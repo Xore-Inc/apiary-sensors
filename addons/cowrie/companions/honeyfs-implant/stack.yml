@@ -1,4 +1,4 @@
-# #3593 (phase 6, #3587 phase B): hp-honeyfs-implant as a stack pinned to the
+# APIARY-3593 (phase 6, APIARY-3587 phase B): hp-honeyfs-implant as a stack pinned to the
 # homeserver. Same container as the honeyfs-implant service in
 # arcane/home/honeypot-cowrie/compose.yml, which stays defined as the rollback
 # under the legacy profile (see README.md next to this file).
@@ -12,15 +12,15 @@
 # Differences a stack forces, and what covers them:
 # - 19428 publishes in `mode: host` on every node address (Compose bound
 #   10.8.0.2 only). home-swarm-host-guard.sh drops NEW DNATed flows to it
-#   unless they come from the VPS hub on wg0 or a local Docker bridge (#3769),
+#   unless they come from the VPS hub on wg0 or a local Docker bridge (APIARY-3769),
 #   so the backend (Compose, HONEYFS_IMPLANT_URL=http://10.8.0.2:19428) keeps
 #   reaching it and the LAN doesn't.
 # - `security_opt` is not supported by `docker stack deploy`; the service sets
 #   it anyway (Arcane carries it into Privileges.NoNewPrivileges, as on
 #   sensor-cowrie), and the homeserver runs daemon-wide no-new-privileges
-#   (#3760). Scratch image, uid 2000 (cowrie's uid), cap_drop ALL, read_only.
+#   (APIARY-3760). Scratch image, uid 2000 (cowrie's uid), cap_drop ALL, read_only.
 # - IMPLANT_TOKEN / IMPLANT_TOKEN_FILE stay unset, as on the live Compose
-#   service: network reachability is the trust boundary (#3690). Adding a token
+#   service: network reachability is the trust boundary (APIARY-3690). Adding a token
 #   later means a swarm secret mounted at /run/secrets and IMPLANT_TOKEN_FILE.
 # - autoheal does not act on swarm tasks; the restart policy and the image's
 #   own healthcheck replace it.
@@ -86,10 +86,10 @@ services:
         apiary.pause.reason: "pauses with sensor-cowrie: cowrie first, implant second; resume implant first (scripts/honeypot-pause.sh)"
 networks:
   # Not internal: a task whose networks are all internal gets no host-mode
-  # port (#3596 gate G1). The implant makes no outbound calls.
+  # port (APIARY-3596 gate G1). The implant makes no outbound calls.
   api:
     driver: overlay
-    # Pinned inside the fleet pool (#3763); unique across stacks.
+    # Pinned inside the fleet pool (APIARY-3763); unique across stacks.
     ipam:
       config:
         - subnet: 10.200.44.0/24

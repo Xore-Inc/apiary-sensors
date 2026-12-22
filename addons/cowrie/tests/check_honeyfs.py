@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Guard the four format errors #2424 found in cowrie's decoy honeyfs and
-#2885 confirmed two of three were still unfixed after #2424 closed.
+"""Guard the four mechanical tells APIARY-2424 found in cowrie's decoy honeyfs and
+APIARY-2885 confirmed two of three were still unfixed after APIARY-2424 closed.
 
-#2424's own body asked for this guard and never wrote it -- the gap is what
+APIARY-2424's own body asked for this guard and never wrote it -- the gap is what
 let two of its three findings regress silently past a closed issue. Four
-checks, each something a tool (hashcat/john, ssh-keygen, or a stock
+checks, each a real tell a tool (hashcat/john, ssh-keygen, or a stock
 Debian/Ubuntu account table) would notice on the live honeypot:
 
 1. every tracked SSH key (authorized_keys entries and standalone *.pub
@@ -15,9 +15,9 @@ Debian/Ubuntu account table) would notice on the live honeypot:
 4. every passwd account has a matching /etc/shadow row;
 5. userdb.txt is pure ASCII -- cowrie's auth.py reads it with
    encoding="ascii", so one non-ASCII byte anywhere (even in a comment)
-   raises UnicodeDecodeError and fails every login attempt (#2927).
+   raises UnicodeDecodeError and fails every login attempt (APIARY-2927).
 
-Usage: python scripts/check-cowrie-honeyfs-realism.py
+Usage: python addons/cowrie/tests/check_honeyfs.py
 """
 
 from __future__ import annotations
@@ -26,8 +26,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-COWRIE = ROOT / "arcane" / "home" / "honeypot-cowrie"
+ROOT = Path(__file__).resolve().parents[3]
+COWRIE = ROOT / "addons" / "cowrie" / "images"
 HONEYFS = COWRIE / "cowrie" / "honeyfs"
 PASSWD = HONEYFS / "etc" / "passwd"
 SHADOW = HONEYFS / "etc" / "shadow"

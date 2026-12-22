@@ -1,6 +1,6 @@
 # Persona design: outbound policy, host naming, and placement
 
-[← back to README](../README.md)
+[← back to README](https://github.com/Xore-Inc/APIARY/blob/main/README.md)
 
 Two related pieces of persona design that were implicit rather than
 documented decisions: whether a honeypot may reach the internet outbound,
@@ -12,7 +12,7 @@ is ~135 lines; it was recorded from an unpinned upstream read and could not be
 re-verified during this reconciliation, so treat the line number as a pointer
 to look up rather than a stable citation. This repo already does
 deep, source-verified realism work for Windows personas
-([#91](https://github.com/Xore/APIARY/issues/91)/[#94](https://github.com/Xore/APIARY/issues/94)/[#96](https://github.com/Xore/APIARY/issues/96))
+([APIARY-91](https://github.com/Xore-Inc/APIARY/issues/91)/[APIARY-94](https://github.com/Xore-Inc/APIARY/issues/94)/[APIARY-96](https://github.com/Xore-Inc/APIARY/issues/96))
 and has a full fictional-organization inventory
 ([`personas/README.md`](personas/README.md)) — this doc is the short
 practical guide those didn't cover.
@@ -50,9 +50,9 @@ The tradeoff is real in both directions:
 | Honeypot | Outbound | Why |
 |---|---|---|
 | Cowrie | Allowed (flag: `COWRIE_AIR_GAPPED`, default `false`) | The one sensor in this stack designed around capturing attacker-fetched malware — its whole SSH/Telnet fake-shell premise is attackers running `wget`/`curl`/`tftp` against real URLs. See `arcane/home/honeypot-cowrie/compose.yml`'s `cowrie_net`. |
-| Dionaea | Allowed (flag: `DIONAEA_AIR_GAPPED`, default `false`) | Same tradeoff as Cowrie (#269/#538): captures shellcode/binaries pushed *to* it over SMB/FTP/TFTP/etc, which both ship enabled by default — this is the attacker's actual malware sample, not just the exploit attempt. See `arcane/home/honeypot-dionaea/compose.yml`'s `dionaea_net` (#541). `internal: true` still permits `tftp-relay`'s inbound forwarding on the same network — it only removes the outbound route. |
+| Dionaea | Allowed (flag: `DIONAEA_AIR_GAPPED`, default `false`) | Same tradeoff as Cowrie (APIARY-269/#538): captures shellcode/binaries pushed *to* it over SMB/FTP/TFTP/etc, which both ship enabled by default — this is the attacker's actual malware sample, not just the exploit attempt. See `arcane/home/honeypot-dionaea/compose.yml`'s `dionaea_net` (APIARY-541). `internal: true` still permits `tftp-relay`'s inbound forwarding on the same network — it only removes the outbound route. |
 | Tanner/Snare | Allowed (flag: `TANNER_AIR_GAPPED`, default `false`) | Same tradeoff as Cowrie and Dionaea: the `template_injection` emulator fetches real RFI payloads when enabled, capturing the attacker's actual payload instead of just the RFI attempt. See `arcane/home/honeypot-tanner/compose.yml`'s `tanner_local`. Setting the flag also breaks the emulator's own `REMOTE_DOCKERFILE` self-maintenance fetch (`raw.githubusercontent.com`) — a real cost, not just a capture-vs-safety tradeoff. |
-| Canarytokens | Allowed (`canarytokens_net`; no air-gap flag exists) | **A different deception category, not a capture-vs-safety call.** This stack is a honeytoken *platform* — it plants fake documents, credentials and DNS names that alert when touched — not a sensor that fetches attacker-supplied content. Its reachability is the product: #1487 made the switchboard's HTTP channel publicly reachable through the VPS precisely so dashboard-created file/doc tokens fire when opened outside our own network, and that stack's compose file is explicit that "inert (internal-only) tokens don't serve it." The tradeoff argued above therefore does not transfer to it, in either direction. Note the asymmetry with the `internal: true` rule below: `internal` removes the *outbound* route, so it would not by itself break the VPS's inbound bridge — whether it is safe on `canarytokens_net` is undecided in-repo. Don't assume either way. |
+| Canarytokens | Allowed (`canarytokens_net`; no air-gap flag exists) | **A different deception category, not a capture-vs-safety call.** This stack is a honeytoken *platform* — it plants fake documents, credentials and DNS names that alert when touched — not a sensor that fetches attacker-supplied content. Its reachability is the product: APIARY-1487 made the switchboard's HTTP channel publicly reachable through the VPS precisely so dashboard-created file/doc tokens fire when opened outside our own network, and that stack's compose file is explicit that "inert (internal-only) tokens don't serve it." The tradeoff argued above therefore does not transfer to it, in either direction. Note the asymmetry with the `internal: true` rule below: `internal` removes the *outbound* route, so it would not by itself break the VPS's inbound bridge — whether it is safe on `canarytokens_net` is undecided in-repo. Don't assume either way. |
 | Everything else (Conpot personas, DNP3, HTTP/API honeypot, multipot, dicompot, dns-honeypot, citrix-honeypot, cisco-asa-honeypot, rdp-honeypot, sonicwall-sma, endlessh, beelzebub, hellpot, elasticpot, galah, sentrypeer, mailoney) | Allowed, no design reason either way | None of these protocols involve the honeypot fetching attacker-supplied URLs — outbound access is unused in the intended interaction, just never explicitly closed off. An operator who wants maximum containment can set `internal: true` directly on that sensor's network in its compose file without losing anything these honeypots actually rely on. |
 | `yara-scanner` (not a honeypot — offline payload analysis) | Blocked (`network_mode: none`) | Already air-gapped; scans captured files at rest, never needs network access at all. The one existing precedent this decision extends. |
 
@@ -60,7 +60,7 @@ The tradeoff is real in both directions:
 fully removing its outbound route — Docker enforces this at the network
 level, not by Cowrie's own config, so it holds even if `cowrie.cfg` changes.
 `DIONAEA_AIR_GAPPED` and `TANNER_AIR_GAPPED` follow the identical pattern
-(#541, #269/#538) on `dionaea_net` and `tanner_local` respectively. Add one
+(APIARY-541, APIARY-269/#538) on `dionaea_net` and `tanner_local` respectively. Add one
 the same way (`internal: ${<SENSOR>_AIR_GAPPED:-false}` on that sensor's
 own network) if a future sensor grows a real design reason to fetch
 attacker-supplied content the way these three do.
@@ -73,8 +73,8 @@ scattering honeypots across random boxes. This stack's placement decision
 is already made and is different in kind from T-Pot's freeform guidance,
 not a gap: every sensor binds `HP_BIND` (the WireGuard tunnel interface)
 and is reached exclusively through the VPS — see
-[`docs/CGNAT-DEPLOYMENT.md`](CGNAT-DEPLOYMENT.md) for the full topology and
-[`docs/honeypot-network-isolation.md`](honeypot-network-isolation.md) for
+[`docs/CGNAT-DEPLOYMENT.md`](https://github.com/Xore-Inc/APIARY/blob/main/docs/CGNAT-DEPLOYMENT.md) for the full topology and
+[`docs/honeypot-network-isolation.md`](https://github.com/Xore-Inc/APIARY/blob/main/docs/honeypot-network-isolation.md) for
 why the VPS/home split *is* the isolation boundary here. There is no "which
 subnet" decision left to make per sensor the way there is on a single flat
 LAN — every sensor already saturates the one interface an attacker can
@@ -121,6 +121,6 @@ you're deciding where a new persona belongs.
 **Background noise.** Ambient traffic (DNS lookups, NTP syncs, low-rate
 outbound chatter) makes a host look occupied rather than dead-silent —
 researched and deliberately left unbuilt here
-([#71](https://github.com/Xore/APIARY/issues/71); the old technique
-reference doc was removed with #1662's stale-doc sweep after its tooling
+([APIARY-71](https://github.com/Xore-Inc/APIARY/issues/71); the old technique
+reference doc was removed with APIARY-1662's stale-doc sweep after its tooling
 never landed).

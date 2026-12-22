@@ -1,0 +1,23 @@
+APIARY sensors
+Copyright 2026 The APIARY authors
+
+This product is licensed under the Apache License, Version 2.0 (see
+LICENSE). The Apache License covers the code written for this repository.
+
+Third-party code fetched at build time (not stored in this repository)
+--------------------------------------------------------------------
+
+These are built into separate sensor images from their public upstream
+sources at the commit or digest pinned in the named file, with the patches
+kept next to that file. Their licences apply to those images; they are
+separate programs and do not change the licence of this repository.
+
+  SentryPeer           GPL-2.0-only OR GPL-3.0-only
+                       addons/sentrypeer/images/sentrypeer/Dockerfile
+  Dionaea              GPL-2.0-or-later (dinotools/dionaea base image)
+                       addons/dionaea/images/dionaea/Dockerfile
+  nsmfoo/dicompot      Apache-2.0 (Go module, pinned in go.mod)
+                       addons/dicompot/images/dicompot/go.mod
+
+Other dependencies (Go modules, Python packages, container base images) are
+used under their own licences as published by their authors.

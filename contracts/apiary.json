@@ -1,0 +1,8 @@
+{
+  "commit": "497063fe279cd2413e93444612541004675cedd0",
+  "files": {
+    "swarm/stacks/elk/configs/filebeat.yml": "854c8ad344cde53ac5bb161b2e9fceed529f8bc81f882fb3122a52599c4ad87c",
+    "swarm/stacks/elk/stack.yml": "a9d32f25311b5ada80e9805ad6745eeb2c0ee08a378c2c3b9d5db0398cc0c464",
+    "arcane/home/honeypot-init/analysis/elasticsearch-setup.sh": "b9158ba72751bbe7f6539153c8bd7fc3bf7b14eae0f61e0139976be00c7e65c0"
+  }
+}

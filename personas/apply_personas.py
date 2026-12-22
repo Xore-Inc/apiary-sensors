@@ -15,7 +15,7 @@ def apply(stack: Path, dionaea: Path, state: Path) -> dict:
 
     copied = []
     for service in ("ftp", "tftp", "upnp", "printer"):
-        source = stack / "arcane/home/honeypot-dionaea/dionaea" / "persona" / service  # #1502
+        source = stack / "addons/dionaea/images/dionaea" / "persona" / service  # APIARY-1502
         target = dionaea / service / "root"
         target.mkdir(parents=True, exist_ok=True)
         if not source.exists():

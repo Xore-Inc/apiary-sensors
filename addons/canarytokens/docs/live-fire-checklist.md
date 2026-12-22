@@ -1,15 +1,15 @@
 # Canarytoken live-fire checklist
 
-Catalogued in [`docs/DECEPTION-EXTENSIONS.md`](DECEPTION-EXTENSIONS.md)'s
-Canarytokens row, alongside [`docs/SENSORS.md`](SENSORS.md)'s description of the
+Catalogued in [`docs/DECEPTION-EXTENSIONS.md`](../../../docs/DECEPTION-EXTENSIONS.md)'s
+Canarytokens row, alongside [`docs/SENSORS.md`](../../../docs/SENSORS.md)'s description of the
 stack this exercises.
 
 **Why this file exists.** Every token type this stack offers has, at some point,
 been confirmed to fire end to end — but that confirmation lives only in closed
-issue threads (#1586, #1587, #1595). There is no artefact in the repo that says
+issue threads (APIARY-1586, APIARY-1587, APIARY-1595). There is no artefact in the repo that says
 which types have been observed firing, when, or how to repeat the observation.
-That is how #1586 came to be closed with the PDF type's fired-status admittedly
-unverified, and how #2136 had to be filed to notice.
+That is how APIARY-1586 came to be closed with the PDF type's fired-status admittedly
+unverified, and how APIARY-2136 had to be filed to notice.
 
 This checklist is the structural thing that was missing. It is a **manual**
 procedure: firing a canarytoken requires a real client (a document reader, a
@@ -17,9 +17,9 @@ browser, a phone camera, Explorer) doing the thing an attacker would do. Nothing
 here is automatable in CI, which is precisely why it needs writing down.
 
 **Run it:** after any change to the vendored canarytokens source
-(`CANARY_PLATFORM_REF` in `arcane/home/honeypot-canarytokens/canarytokens/`), after
+(`CANARY_PLATFORM_REF` in `addons/canarytokens/images/canarytokens/`), after
 any change to `backend-service/src/canarytokens.rs` or
-`canarytokens-adapter/main.go`, and once after the #1609 reinstall.
+`canarytokens-adapter/main.go`, and once after the APIARY-1609 reinstall.
 
 ---
 
@@ -54,7 +54,7 @@ For each type: create → plant/open → observe the fire → confirm it lands.
      and `POST /generate` against the bare origin correctly returns
      `405 Allow: GET`. The value the backend uses is `DEFAULT_API_ROOT` in
      `arcane/home/honeypot-dashboard/backend-service/src/canarytokens.rs`. Guessing
-     paths from outside is the trap that cost #2136 a whole session.
+     paths from outside is the trap that cost APIARY-2136 a whole session.
 2. **Trigger** it the way the per-type notes below describe, from a host that is
    *not* on the honeypot network (so the source IP is meaningful).
 3. **Observe the fire.** The switchboard posts to `canarytokens-adapter` on the
@@ -108,7 +108,7 @@ it as a **self-test token**: `POST /api/v1/canarytokens` with
   keeps `retired_at` and `retired_by`. Retiring real tokens is APIARY#4475.
 
 `scripts/canary-benchmark.py` does all four steps (`mint`, `carrier`, `fires`,
-`retire`) as a signed dev actor (#3866). For a `web_image` token it also
+`retire`) as a signed dev actor (APIARY-3866). For a `web_image` token it also
 writes the HTML carrier page that loads the image.
 
 `canary-benchmark.py cell TYPE ROUTE GUEST MODE` runs one matrix cell end to
@@ -201,7 +201,7 @@ The authoritative list is `TYPES` in
 
 | id | what fires it | notes |
 |---|---|---|
-| `adobe_pdf` | opening the PDF in a client that performs the page-open `/AA` `/S /URI` outbound action — a real reader, or a browser's built-in viewer (see [Known origins](#known-origins)) | **The known-weak one, and now also a known-origin one.** Browser-class viewers do not execute embedded JavaScript and do not open the tracking URL, so a negative result in one is *expected*, not evidence the token is broken. Record which client was used. An `adobe_pdf` token did fire from an external client on 2026-08-17 (callback → sensor log → ES → dashboard, all re-verified 2026-09-03), and what opened it is a browser's built-in PDF viewer — established by recollection on 2026-09-28, not by re-running the event (#3450). **A PDF row whose origin is on the known-origin list is an explained observation whether it fired or did not:** fill in the client-used column and grade it. Do not hold a row open waiting for a "real reader" to turn up — no browser-class client will ever resolve the URL, so that wait has no end. See #2136, #3450. |
+| `adobe_pdf` | opening the PDF in a client that performs the page-open `/AA` `/S /URI` outbound action — a real reader, or a browser's built-in viewer (see [Known origins](#known-origins)) | **The known-weak one, and now also a known-origin one.** Browser-class viewers do not execute embedded JavaScript and do not open the tracking URL, so a negative result in one is *expected*, not evidence the token is broken. Record which client was used. An `adobe_pdf` token did fire from an external client on 2026-08-17 (callback → sensor log → ES → dashboard, all re-verified 2026-09-03), and what opened it is a browser's built-in PDF viewer — established by recollection on 2026-09-28, not by re-running the event (APIARY-3450). **A PDF row whose origin is on the known-origin list is an explained observation whether it fired or did not:** fill in the client-used column and grade it. Do not hold a row open waiting for a "real reader" to turn up — no browser-class client will ever resolve the URL, so that wait has no end. See APIARY-2136, APIARY-3450. |
 | `ms_word` | opening the `.docx` in Word with external content allowed | |
 | `ms_excel` | opening the `.xlsx` in Excel with external content allowed | |
 | `web_image` | loading the image from a page or client that fetches it | requires an upload at creation time |
@@ -231,7 +231,7 @@ procedure.
 Until 2026-09-28 this file had no such list, and the absence cost three review
 passes: each one re-derived the same conclusion from the same observation —
 "no Adobe/Foxit-class reader was installed, so this PDF event is unexplained".
-**That inference is retired** (#3450). Its premise is known false, and a browser
+**That inference is retired** (APIARY-3450). Its premise is known false, and a browser
 built-in PDF viewer is a normal, expected origin for `adobe_pdf`.
 
 | origin class | recognise it as | verdict |
@@ -266,7 +266,7 @@ nothing about whether the technique works. Only a reader-class client answers
 observation explained". Grade the technique on a reader-class run; classify the
 origin on every run.
 
-Adding a viewer to the first row needs the kind of evidence #3450 had — a named
+Adding a viewer to the first row needs the kind of evidence APIARY-3450 had — a named
 client, established rather than assumed. `Safari/` is deliberately absent: every
 browser user agent above ends in `Safari/537.36`, so that substring is not a
 viewer identity, and no Safari-class viewer is in what was recalled.
@@ -294,8 +294,8 @@ reason:              <vendored bump / reinstall / adapter change / routine>
 ```
 run date:            2026-09-03
 CANARY_PLATFORM_REF:    dd92bf29bd0f6d1b446fb41e3b8114c6fc7a6205
-run by:              Xore (via #2136)
-reason:              #2136 -- resolve adobe_pdf's fired-status once and for all
+run by:              Xore (via APIARY-2136)
+reason:              APIARY-2136 -- resolve adobe_pdf's fired-status once and for all
 
 | type         | created | fired | ES doc | dashboard | client used            | alert ts |
 |--------------|---------|-------|--------|-----------|------------------------|----------|
@@ -333,7 +333,7 @@ one link open: which client opened the document. This checklist's own honesty
 rule still applies to *today's* attempt (blank/negative stays blank/negative).
 The historical event's client-used column stayed blank on 2026-09-03 for the
 same reason, and was filled on 2026-09-28 by recollection rather than by
-re-running anything -- see below and #3450.
+re-running anything -- see below and APIARY-3450.
 
 ### `adobe_pdf`: a historical fire, origin a browser viewer (2026-08-17 event, re-verified 2026-09-03, origin established 2026-09-28)
 
@@ -345,12 +345,12 @@ undetected because nothing had ever looked for it (which is the whole reason
 this checklist exists):
 
 ```
-token:      <redacted -- see #2136's comments for handling>
+token:      <redacted -- see APIARY-2136's comments for handling>
 memo:       "Xore verification token (working)"
 timestamp:  2026-08-17T15:48:20Z / :22Z (two hits, 2s apart)
 src_ip:     192.0.2.10 (example value)
 useragent:  Mozilla/5.0 (Windows NT 10.0; Win64; x64) ... Chrome/... Edg/...
-origin:     browser built-in PDF viewer -- recalled 2026-09-28 (#3450), not re-observed
+origin:     browser built-in PDF viewer -- recalled 2026-09-28 (APIARY-3450), not re-observed
 ```
 
 Full path confirmed today, independently, at each link:
@@ -381,7 +381,7 @@ that browser directly. Nothing in the payload distinguishes those two, so on
 that day the client-used column was left blank rather than guessed. The gap was
 always one sentence of recollection, and nothing else could have closed it.
 
-**Which closed it, on 2026-09-28 (#3450).** The maintainer recognised the token and
+**Which closed it, on 2026-09-28 (APIARY-3450).** The maintainer recognised the token and
 recollected that the reader was a **browser's built-in PDF viewer**
 (Chrome/Edge/Firefox). That is the origin recorded for this event now, and it
 is a *recollection*, not a re-observation: the event was not re-run and cannot
@@ -401,21 +401,21 @@ meet in a browser first, not an anomaly to escalate and not a row to hold open.
 ### Known state (updated 2026-09-28)
 
 - `web_image`, `qr_code`, `windows_dir` and the fired-status/download fixes:
-  confirmed live in #1586 / #1587 / #1595.
+  confirmed live in APIARY-1586 / APIARY-1587 / APIARY-1595.
 - `adobe_pdf`: an external client fired one on 2026-08-17, and callback →
   sensor log → ES → dashboard was re-verified on 2026-09-03 from that event
   (above). Its **origin is a browser's built-in PDF viewer**, established by
-  recollection on 2026-09-28 (#3450) and not by re-running the event. The
+  recollection on 2026-09-28 (APIARY-3450) and not by re-running the event. The
   fired-status is real and does not depend on that recollection. What is *not*
   on record is a reader-class client resolving the tracking URL — an expected
   permanent state, not a gap to chase: see [Known origins](#known-origins).
   Do not treat a browser-origin PDF event as unexplained, and do not hold a
   PDF row open waiting for a real reader to appear.
 - `ms_word` / `ms_excel`: still no live-fire record found either way -- this
-  run did not attempt them (out of scope for #2136).
+  run did not attempt them (out of scope for APIARY-2136).
 
 A blank row means "not observed", never "works". That distinction is the entire
-point of this file. The same rule has a corollary, and it is the one #3450 had
+point of this file. The same rule has a corollary, and it is the one APIARY-3450 had
 to add: a **known** origin is an explanation, even when the row is blank and
 even when the client could never have fired. "Not observed" is not the same
 claim as "unexplained".
@@ -425,7 +425,7 @@ claim as "unexplained".
 - **Check the cluster is ingesting before you trust an empty "ES doc" column.**
   A fire that never reaches Elasticsearch looks identical to a token that never
   fired. On 2026-09-03 nothing had been indexed since `2026-08-31T23:59:59Z`
-  (#2820 / #2905 / #2906), so a run that day would have produced a false
+  (APIARY-2820 / APIARY-2905 / APIARY-2906), so a run that day would have produced a false
   negative in that column while the callback itself was fine. Query for *any*
   recent document first; if there are none, the instrument is blind and the
   column is "unknown", not "no".
@@ -434,7 +434,7 @@ claim as "unexplained".
   six to eight seconds apart. Query a window, not an instant, or search on the
   token/memo rather than the time.
 - **A PDF event with a browser origin is explained, not unexplained.** This is
-  the trap that cost three review passes before #3450 retired it. "No
+  the trap that cost three review passes before APIARY-3450 retired it. "No
   Adobe/Foxit-class reader is installed here" says nothing about a token
   event's origin — most people who open a PDF do it in a browser, and a
   browser-class viewer cannot open the tracking URL anyway, so the

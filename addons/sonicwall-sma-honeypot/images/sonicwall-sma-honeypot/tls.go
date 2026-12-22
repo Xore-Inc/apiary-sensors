@@ -16,7 +16,7 @@ import (
 // mounted secret: a real vulnerable Gateway/ASA appliance presents its own
 // self-signed cert the same way (never centrally issued), and a fixed
 // cert baked at build time would give every deployment of this image the
-// identical fingerprint forever not match the product.
+// identical fingerprint forever, itself a fingerprinting tell.
 func selfSignedCert() (tls.Certificate, error) {
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {

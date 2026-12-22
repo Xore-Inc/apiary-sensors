@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.apiary-build/
+.pytest_cache/
+.ruff_cache/
+.env
+# `go build` in a build context must not leave a binary behind.
+addons/*/images/*/*-honeypot

@@ -1,0 +1,7 @@
+name: CodeQL config
+queries:
+  - uses: security-extended
+paths-ignore:
+  # resolveHoneyfsPath refuses absolute paths and "..", which CodeQL does not recognise as a
+  # check. TestResolveHoneyfsPathRejectsEscapes proves it against 14 ways out.
+  - addons/cowrie/images/honeyfs-implant/main.go

@@ -1,4 +1,4 @@
-# example-banner: the worked example add-on (#4112, docs/addons/EXAMPLE.md).
+# example-banner: the worked example add-on (APIARY-4112, docs/addons/EXAMPLE.md).
 # status: example, so it is validated and rendered by CI but never deployed: its files
 # render under addons/example-banner/generated/ instead of swarm/stacks/ and the shared
 # lists. The image digest is a placeholder; no such image is built.
@@ -13,16 +13,16 @@ description: >-
 issues: [4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-example-banner@sha256:0000000000000000000000000000000000000000000000000000000000000000
-  source: addons/example-banner/src
+  source: addons/example-banner/images/example-banner
 stack:
   name: sensor-example-banner
   service: example-banner
   subnet: 10.200.249.0/24
   header: |
-    The example add-on's stack (#4112): a single replicated service pinned to the
+    The example add-on's stack (APIARY-4112): a single replicated service pinned to the
     homeserver (node.labels.sensor == true), its port published in mode: host and
     kept off the LAN by the guard list, read-only, cap_drop ALL, non-root.
-    Rendered by scripts/apiary addon from addons/example-banner/addon.yaml.
+    Rendered by tools/apiary addon from addons/example-banner/addon.yaml.
   environment:
     LISTEN_ADDR: ":2323"
     LOG_PATH: /var/log/honeypot/example-banner.json
