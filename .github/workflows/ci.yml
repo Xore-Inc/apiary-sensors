@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+  schedule:
+    - cron: "37 3 * * 1-6"
+    # Sunday: also rebuild every image without a cache, for security updates.
+    - cron: "37 3 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gates:
+    uses: Xore-Inc/apiary-build/.github/workflows/reuse-gates.yml@ef5d316e3a6ede428c35fe3ee53617cc5a2bac7c
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      render: python3 -m pip install -q jsonschema==4.26.0 && tools/apiary addon check && tools/apiary addon render
+
+  main-green:
+    if: github.event_name == 'pull_request'
+    uses: Xore-Inc/apiary-build/.github/workflows/reuse-main-green.yml@ef5d316e3a6ede428c35fe3ee53617cc5a2bac7c
+    permissions:
+      actions: read
+      contents: read
+    with:
+      workflows: ci.yml
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      # A pull request is checked out as its merge commit, and main gets squash merges only:
+      # HEAD^1 is what the change started from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.x"
+          cache-dependency-path: addons/*/images/*/go.sum
+      - name: Tool, schema and fixtures
+        run: uv run -q --no-project --with pyyaml --with pytest --with jsonschema==4.26.0 python -m pytest -q tools/tests
+      - name: Personas
+        if: ${{ !cancelled() }}
+        run: python3 -m unittest discover -s personas/tests
+      - name: Timestamps are UTC
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_timestamps.py
+      - name: Python locks match their requirements
+        if: ${{ !cancelled() }}
+        run: tools/python-locks.sh
+      - name: Changed add-ons (all of them every night)
+        if: ${{ !cancelled() }}
+        env:
+          ALL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$ALL" = true ]; then tools/test.sh; else tools/test.sh --since HEAD^1; fi
+
+  images:
+    uses: Xore-Inc/apiary-build/.github/workflows/reuse-images.yml@ef5d316e3a6ede428c35fe3ee53617cc5a2bac7c
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      full: ${{ github.event.schedule == '37 3 * * 0' }}
+      render: python3 -m pip install -q jsonschema==4.26.0 && tools/apiary addon render
+
+  gate:
+    name: CI gate
+    needs: [gates, main-green, tests, images]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "gates, main-green, tests, images: $RESULTS"
+          case " $RESULTS " in *failure* | *cancelled*) exit 1 ;; esac

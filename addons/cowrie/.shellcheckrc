@@ -1,0 +1,2 @@
+# The scripts in the decoy file system are props: they keep the flaws of a real admin script.
+disable=SC2034

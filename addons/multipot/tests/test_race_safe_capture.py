@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Regression test for #2209: TestServeSkipsLoggingOwnHealthcheck in
-arcane/home/honeypot-multipot/multipot/protocols_logging_test.go read a plain
+"""Regression test for APIARY-2209: TestServeSkipsLoggingOwnHealthcheck in
+addons/multipot/images/multipot/protocols_logging_test.go read a plain
 bytes.Buffer on the main goroutine while serve()'s emitter wrote the same
 buffer from its own goroutine. `go test -race ./...` flagged it; plain
 `go test ./...` passed, which is why CI (quality.yml runs non-race) never saw
@@ -22,7 +22,7 @@ Two layers of coverage here:
   the regression is still caught on hosts with no Go toolchain: a mutex
   exists, logger.out is not a bare &buf, *every* access to the buffer sits
   inside a held critical section, and neither of the two behavioural
-  assertions from #1677 was weakened while the race was being fixed.
+  assertions from APIARY-1677 was weakened while the race was being fixed.
 """
 
 import os
@@ -33,8 +33,8 @@ import subprocess
 
 import pytest
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-PKG_DIR = REPO_ROOT / "arcane/home/honeypot-multipot/multipot"
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+PKG_DIR = REPO_ROOT / "addons/multipot/images/multipot"
 TEST_FILE = PKG_DIR / "protocols_logging_test.go"
 FUNC_NAME = "TestServeSkipsLoggingOwnHealthcheck"
 
@@ -156,7 +156,7 @@ def test_go_race_detector_reports_no_race():
         pytest.fail(f"`go test -race -run ^{FUNC_NAME}$` timed out after 600s")
     out = proc.stdout + proc.stderr
     assert "WARNING: DATA RACE" not in out, (
-        "the #2209 data race is back -- serve()'s emitter and the test's read "
+        "the APIARY-2209 data race is back -- serve()'s emitter and the test's read "
         f"of the capture buffer are unsynchronised again:\n{out}"
     )
     if proc.returncode != 0:
@@ -186,7 +186,7 @@ def test_logger_out_is_not_the_bare_buffer():
     assert not re.match(r"^&%s\b" % re.escape(buf), out.group(1).strip()), (
         f"logger.out must not be the bare &{buf} -- serve() writes it from "
         "its own goroutine while the assertion reads it, which is exactly "
-        "the #2209 race"
+        "the APIARY-2209 race"
     )
 
 
@@ -210,7 +210,7 @@ def test_serve_still_runs_concurrently():
     """The race is only interesting because serve() runs on its own
     goroutine. Making the call synchronous would silence the detector while
     destroying what the test covers -- it would stop exercising the real
-    accept loop that #1677's guard depends on."""
+    accept loop that APIARY-1677's guard depends on."""
     body = _func_body(_src())
     assert re.search(r"\bgo\s+serve\(", body), (
         f"{FUNC_NAME} must launch serve() in a goroutine so it exercises the "
@@ -221,13 +221,13 @@ def test_serve_still_runs_concurrently():
 
 def test_handler_skip_assertion_preserved():
     """#1677's primary assertion: the protocol handler must not run at all
-    for a loopback-sourced (healthcheck) connection. The #2209 fix touches
+    for a loopback-sourced (healthcheck) connection. The APIARY-2209 fix touches
     buffer access only and must not weaken this."""
     body = _func_body(_src())
     assert re.search(r"case\s*<-\s*handlerCalled\s*:\s*\n\s*t\.Fatal", body), (
         "the assertion that the protocol handler never runs for the "
-        "container's own healthcheck must remain -- #2209 guards the race, "
-        "it does not relax the #1677 contract"
+        "container's own healthcheck must remain -- APIARY-2209 guards the race, "
+        "it does not relax the APIARY-1677 contract"
     )
 
 

@@ -1,11 +1,7 @@
-# __NAME__: a sensor add-on (#4112). Scaffolded by `scripts/apiary addon new __NAME__`.
-# Schema: addons/schema/addon.schema.json. Walkthrough: docs/addons/EXAMPLE.md.
-#
-# Fill in every TODO, then:
-#   scripts/apiary addon validate __NAME__   # schema, uniqueness, ownership
-#   scripts/apiary addon render              # addons/__NAME__/generated/ and addons/catalog.json
-# While status is `example` nothing outside addons/__NAME__/ is touched. `enable` installs
-# it into the repo files (stack, RULES, firewall, guard, Filebeat), never anything live.
+# __NAME__: a sensor add-on. Guide: docs/addons/EXAMPLE.md. Fill in every TODO, then:
+#   tools/apiary addon validate __NAME__
+#   tools/apiary addon render
+# With `status: example` nothing is deployed; set it to `enabled` once the image exists.
 apiVersion: apiary.addon/v1
 name: __NAME__
 kind: sensor
@@ -14,10 +10,9 @@ description: >-
   TODO: what the sensor emulates, what it records, and anything that limits it.
 issues: []
 image:
-  # Pinned by digest. The Containers workflow builds image.source; take the digest from
-  # its image-digest manifest. The zero digest is a placeholder until the first build.
+  # Pinned by digest. The zero digest is a placeholder until the first build.
   ref: ghcr.io/xore-inc/honeypot-__NAME__@sha256:0000000000000000000000000000000000000000000000000000000000000000
-  source: arcane/home/honeypot-__NAME__/__NAME__
+  source: addons/__NAME__/images/__NAME__
 stack:
   name: sensor-__NAME__
   service: __NAME__

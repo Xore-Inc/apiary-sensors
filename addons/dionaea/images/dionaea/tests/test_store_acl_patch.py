@@ -16,6 +16,7 @@ package cannot demonstrate it either way.
 
 import ast
 import os
+import pwd
 import shutil
 import subprocess
 import sys
@@ -162,7 +163,7 @@ class ApplyAcl(unittest.TestCase):
                 "setfacl",
                 "-d",
                 "-m",
-                f"u:{os.getlogin() if os.getuid() else 'nobody'}:r-x",
+                f"u:{pwd.getpwuid(os.getuid()).pw_name if os.getuid() else 'nobody'}:r-x",
                 str(binaries),
             ],
             capture_output=True,

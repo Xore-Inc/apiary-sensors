@@ -1,0 +1,23 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly, day: monday, time: "04:00", timezone: Europe/Berlin}
+    groups:
+      actions-compatible: {patterns: ["*"], update-types: [minor, patch]}
+    labels: [dependencies, github-actions]
+  # The globs cover every add-on. Our own base images move with base-pins.yml.
+  - package-ecosystem: gomod
+    directories: ["/addons/*/images/*"]
+    schedule: {interval: weekly, day: monday, time: "04:15", timezone: Europe/Berlin}
+    groups:
+      go-compatible: {patterns: ["*"], update-types: [minor, patch], group-by: dependency-name}
+    labels: [dependencies, go]
+  - package-ecosystem: docker
+    directories: ["/addons/*/images/*"]
+    schedule: {interval: weekly, day: monday, time: "04:30", timezone: Europe/Berlin}
+    groups:
+      container-compatible: {patterns: ["*"], update-types: [minor, patch], group-by: dependency-name}
+    ignore:
+      - dependency-name: ghcr.io/xore-inc/*
+    labels: [dependencies, containers]

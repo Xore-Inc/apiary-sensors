@@ -74,8 +74,7 @@ const citrixSmbConf = `[global]
 // endpoint (/p/u/doAuthentication.do, #3032) once authSurfaceEvent
 // recognizes an AAA/SAML surface probe. Deliberately distinct from
 // citrixLoginPage: a real AAA/SAML-configured Gateway serves a different
-// login flow than a plain ADC Gateway, and answering both endpoints with
-// the same page would not match the product.
+// login flow than a plain ADC Gateway.
 const citrixAAALoginPage = `<!DOCTYPE html>
 <html><head><title>Citrix Gateway - Authentication</title></head>
 <body class="ns_login_body aaa_tm">

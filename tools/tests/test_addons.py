@@ -1,731 +1,280 @@
-"""Sensor add-ons (#4112): manifest schema, `apiary addon` and the phase-1 parity contract.
-
-The contract (research comment on #4112): for every pilot the manifest, the generated
-route, the Filebeat input, the indexed event and the catalog row have exactly one owner;
-an invalid manifest is rejected; uninstall and reinstall render cleanly and keep the
-history; the golden mail fixture is redacted. The Filebeat/Elasticsearch half of the
-parity proof is addons/tests/test_golden.sh (real images, Docker).
-
-Every mutation runs on a scratch copy of the files the tool reads; the repo is not touched.
-"""
+#!/usr/bin/env python3
+"""Tests for tools/apiary_addon.py and for the committed add-ons."""
 
 from __future__ import annotations
 
-import importlib.util
+import contextlib
 import io
 import ipaddress
 import json
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-pytest.importorskip("jsonschema")
-yaml = pytest.importorskip("yaml")
+sys.path.insert(0, str(ROOT / "tools"))
+import apiary_addon as addon  # noqa: E402
 
-spec = importlib.util.spec_from_file_location("apiary_addon", ROOT / "scripts/apiary_addon.py")
-addon = importlib.util.module_from_spec(spec)
-sys.modules["apiary_addon"] = addon
-spec.loader.exec_module(addon)
-
-# The three ports the cutover, uninstall and rejection tests run on. The repo may have
-# them enabled already; scratch() puts them back to `pilot` with hand-kept wiring.
-PILOTS = ("dns-honeypot", "endlessh", "mailoney")
 EXAMPLE = "example-banner"
-COPY = [
-    "addons",
-    "swarm",
-    addon.GUARD,
-    # #4974: the stack lint also reads the loopback-only guard list (ghidra).
-    "ops/firewall/hosts/homeserver-swarm-loopback-ports.txt",
-    "ops/firewall/hosts/homeserver-swarm-builder-ports.txt",
-    "ops/firewall/hosts/precision-swarm-builder-ports.txt",
-    addon.FILEBEAT,
-    addon.VPS_COMPOSE,
-    addon.FIREWALL,
-    addon.ROSTER,
-    addon.TOPOLOGY,
-]
-# What enable/disable may write. Anything else (log directories, indices, the
-# Compose rollback copies) is out of its reach by construction.
-WRITABLE = {
-    addon.GUARD,
-    addon.FILEBEAT,
-    addon.ELK_FILEBEAT,
-    addon.ELK_STACK,
-    addon.VPS_COMPOSE,
-    addon.VPS_PORTBRIDGE_STACK,
-    addon.FIREWALL,
-    addon.CATALOG,
-    addon.BACKEND_CATALOG,
-}
-
-
-def as_pilots(root: Path, names: tuple[str, ...]) -> None:
-    """Undo the adoption of names in a scratch tree: the hand-written files own them again."""
-    tree = addon.Tree(root)
-    addons = addon.load(tree)
-    mine = [a for a in addons if a["name"] in names and a["status"] == "enabled"]
-    for a in mine:
-        text = addon.set_manifest_field(tree.need(a["_file"]), "status", "pilot")
-        repo = addon.repository(a["image"]["ref"])
-        tree.write(a["_file"], addon.set_manifest_field(text, "ref", repo, indent="  "))
-        stack = tree.need(addon.stack_path(a)).splitlines(keepends=True)
-        tree.write(addon.stack_path(a), "".join(stack[1:]))
-        a["status"], a["image"]["ref"] = "pilot", repo
-    addon.render_regions(tree, addons)
-    guard = tree.need(addon.GUARD)
-    at = guard.find("# BEGIN GENERATED apiary-addon:guard-rows")
-    at = len(guard) if at < 0 else at
-    rows = "".join(f"{row}\n" for a in mine for row in addon.guard_rows(a))
-    tree.write(addon.GUARD, guard[:at] + rows + guard[at:])
-    fb = tree.need(addon.FILEBEAT)
-    paths = "".join(f"      {p}\n" for a in mine for p in addon.filebeat_paths(a))
-    fb = fb.replace("      - /logs/*.json\n", "      - /logs/*.json\n" + paths, 1)
-    addon.write_filebeat(tree, fb)
-    addon.write_catalog(tree, addons)
-    tree.flush()
+DIGEST = "sha256:" + "ab" * 32
 
 
 def scratch() -> Path:
-    tmp = Path(tempfile.mkdtemp(prefix="addon-test-"))
-    for rel in COPY:
-        src = ROOT / rel
-        dst = tmp / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_dir():
-            shutil.copytree(src, dst)
-        else:
-            shutil.copy2(src, dst)
-    as_pilots(tmp, PILOTS)
-    return tmp
-
-
-def elk_version(root: Path) -> int:
-    text = (root / addon.ELK_STACK).read_text(encoding="utf-8")
-    return int(re.search(r"elk_filebeat_config_v(\d+)", text)[1])
+    """A copy of the add-ons to break."""
+    root = Path(tempfile.mkdtemp(prefix="addon-test-"))
+    shutil.copytree(ROOT / "addons", root / "addons", symlinks=True)
+    shutil.copy(ROOT / "platform.json", root)
+    (root / "docs/addons").mkdir(parents=True)
+    shutil.copy(ROOT / addon.INVENTORY, root / addon.INVENTORY)
+    return root
 
 
 def run(root: Path, *argv: str) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
-    with redirect_stdout(out), redirect_stderr(err):
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         rc = addon.main(["--root", str(root), *argv])
     return rc, out.getvalue(), err.getvalue()
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
-    return {
-        p.relative_to(root).as_posix(): p.read_bytes()
-        for p in sorted(root.rglob("*"))
-        if p.is_file()
-    }
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
 def edit(root: Path, rel: str, fn) -> None:
     f = root / rel
-    f.write_text(fn(f.read_text(encoding="utf-8")), encoding="utf-8")
+    old = f.read_text(encoding="utf-8")
+    new = fn(old)
+    assert new != old, f"{rel}: the edit changed nothing"
+    f.write_text(new, encoding="utf-8")
 
 
-class RepoState(unittest.TestCase):
-    """The tree as committed: valid, rendered, every pilot in parity."""
+def platform(root: Path) -> dict:
+    return json.loads((root / "platform.json").read_text(encoding="utf-8"))
 
-    def test_validate(self):
-        rc, out, err = run(ROOT, "validate")
-        self.assertEqual(rc, 0, err)
-        for n in (*PILOTS, EXAMPLE):
-            self.assertIn(n, out)
 
-    def test_render_check_in_sync(self):
-        rc, out, err = run(ROOT, "render", "--check")
-        self.assertEqual(rc, 0, out + err)
+class Scratch(unittest.TestCase):
+    def setUp(self):
+        self.root = scratch()
+        self.addCleanup(shutil.rmtree, self.root)
 
-    def test_every_addon_in_parity(self):
-        rc, out, err = run(ROOT, "parity")
-        self.assertEqual(rc, 0, out + err)
-        self.assertNotIn("FAIL", out)
-        for a in addon.load(addon.Tree(ROOT)):
-            if a["status"] in ("pilot", "enabled"):
-                self.assertIn(f"## {a['name']} ({a['status']})", out)
 
-    def test_parity_can_compare_with_a_commit(self):
-        root = scratch()
-        self.addCleanup(shutil.rmtree, root)
-        git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
-        for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "base", "--no-verify"]):
-            subprocess.run([*git, *args], check=True)
-        rc, out, _ = run(root, "parity", "hellpot", "--against", "HEAD")
-        self.assertEqual(rc, 0, out)
-        self.assertIn("stack.yml at HEAD: the manifest renders the same", out)
+class Repository(unittest.TestCase):
+    """The committed files."""
 
-        edit(root, "addons/hellpot/addon.yaml", lambda t: t.replace("memory: 512M", "memory: 600M"))
-        self.assertEqual(run(root, "render")[0], 0)
-        self.assertEqual(run(root, "parity", "hellpot")[0], 0, "its own output always matches")
-        rc, out, _ = run(root, "parity", "hellpot", "--against", "HEAD")
-        self.assertEqual(rc, 1)
-        self.assertIn("600M", out)
-        self.assertEqual(run(root, "parity", "hellpot", "--against", "nope")[0], 1)
+    def test_check(self):
+        rc, _, err = run(ROOT, "check")
+        self.assertEqual((rc, err), (0, ""))
 
-    def test_the_digest_has_one_owner(self):
-        tree = addon.Tree(ROOT)
-        for a in addon.load(tree):
-            if a["status"] not in ("pilot", "enabled"):
-                continue
-            text = tree.need(addon.stack_path(a))
-            generated = text.startswith("# GENERATED by scripts/apiary addon")
-            pinned = "@sha256:" in a["image"]["ref"]
-            # pilot: the hand-written stack file owns the pin; enabled: the manifest does.
-            self.assertEqual((generated, pinned), (a["status"] == "enabled",) * 2, a["name"])
+    def test_every_folder_is_self_contained(self):
+        for a in addon.enabled(addon.load(addon.Tree(ROOT))):
+            d = ROOT / a["_dir"]
+            for f in ("addon.yaml", "stack.yml", "README.md"):
+                self.assertTrue((d / f).is_file(), f"{a['name']}/{f}")
 
-    def test_elk_copy_follows_filebeat_yml(self):
+    def test_platform_file_covers_every_stack(self):
+        doc = platform(ROOT)
+        files = {p.relative_to(ROOT).as_posix() for p in (ROOT / "addons").glob("*/stack.yml")}
+        files |= {
+            p.relative_to(ROOT).as_posix()
+            for p in (ROOT / "addons").glob("*/companions/*/stack.yml")
+        }
+        self.assertEqual({s["path"] for s in doc["stacks"]}, files)
+        names = {s["name"] for s in doc["stacks"]}
+        self.assertEqual(len(names), len(files))
+        for part in ("ports", "subnets"):
+            self.assertLessEqual({x["stack"] for x in doc[part]}, names)
+        for image in doc["images"]:
+            self.assertRegex(image["digest"], r"^sha256:[0-9a-f]{64}$")
+
+    def test_parity_covers_every_stack(self):
+        rc, out, _ = run(ROOT, "parity", "--against", "HEAD")
+        paths = {s["path"] for s in platform(ROOT)["stacks"]}
         self.assertEqual(
-            (ROOT / addon.ELK_FILEBEAT).read_bytes(), (ROOT / addon.FILEBEAT).read_bytes()
+            {
+                line.split()[-1]
+                for line in out.splitlines()
+                if "addons/" in line and line.startswith(("same", "NEW", "DIFFERENT"))
+            },
+            paths,
         )
 
-    def test_catalog_one_row_per_sensor(self):
-        cat = json.loads((ROOT / addon.CATALOG).read_text(encoding="utf-8"))
-        ids = [s["id"] for s in cat["sensors"]]
-        want = [
-            a["name"]
-            for a in addon.load(addon.Tree(ROOT))
-            # snare ships no events itself (tanner records them), so it has no page.
-            if a["status"] != "example" and a["ingest"]["read_from"] != "none"
-        ]
-        self.assertEqual(ids, want)
+    def test_sensor_ids_are_unique(self):
+        ids = [s["id"] for s in platform(ROOT)["sensors"]]
         self.assertEqual(len(ids), len(set(ids)))
-        for s in cat["sensors"]:
-            self.assertEqual(s["active"], s["status"] in ("pilot", "enabled"), s["id"])
-
-    def test_every_manifest_item_has_one_owner(self):
-        tree = addon.Tree(ROOT)
-        for a in addon.load(tree):
-            if a["status"] == "example":
-                continue
-            rows = addon.ownership(tree, a)
-            bad = [r for r in rows if not r[2]]
-            self.assertEqual(bad, [], a["name"])
-            items = [r[0] for r in rows]
-            self.assertEqual(len(items), len(set(items)), f"{a['name']}: item listed twice")
 
 
-class InvalidManifests(unittest.TestCase):
-    """Each broken manifest is rejected with a message naming the problem."""
-
-    def reject(self, name: str, fn, expect: str, cmd=("validate",)) -> None:
-        root = scratch()
-        try:
-            edit(root, f"addons/{name}/addon.yaml", fn)
-            rc, out, err = run(root, *cmd)
-            self.assertNotEqual(rc, 0, f"accepted: {out}")
-            self.assertRegex(err, expect)
-        finally:
-            shutil.rmtree(root)
+class InvalidManifests(Scratch):
+    def reject(self, name: str, fn, expect: str) -> None:
+        edit(self.root, f"addons/{name}/addon.yaml", fn)
+        rc, _, err = run(self.root, "validate")
+        self.assertEqual(rc, 1)
+        self.assertIn(expect, err)
 
     def test_unknown_key(self):
-        self.reject("endlessh", lambda t: t + "surprise: 1\n", "Additional properties")
+        self.reject("endlessh", lambda t: t + "surprise: 1\n", "surprise")
 
     def test_bad_status(self):
-        self.reject("endlessh", lambda t: t.replace("status: pilot", "status: live"), "status")
+        self.reject(
+            "endlessh", lambda t: t.replace("status: enabled", "status: live"), "is not one of"
+        )
 
-    def test_port_out_of_range(self):
-        self.reject("endlessh", lambda t: t.replace("public: 2022", "public: 70000"), "70000")
+    def test_unpinned_image(self):
+        self.reject("endlessh", lambda t: re.sub(r"@sha256:[0-9a-f]{64}", "", t), "does not match")
 
     def test_secret_looking_environment(self):
         self.reject(
             "endlessh",
-            lambda t: t.replace("    TZ: Europe/Berlin", "    TZ: Europe/Berlin\n    API_TOKEN: x"),
+            lambda t: re.sub(r"(\n  environment:\n)", r"\1    API_TOKEN: abc\n", t, count=1),
             "API_TOKEN",
         )
 
-    def test_unpinned_example(self):
-        self.reject(EXAMPLE, lambda t: re.sub(r"@sha256:[0-9a-f]+", "", t), "pinned by digest")
-
-    def test_pilot_must_not_carry_the_digest(self):
+    def test_raw_read_with_roster_ships_twice(self):
         self.reject(
             "endlessh",
-            lambda t: t.replace(
-                "honeypot-endlessh-honeypot\n",
-                "honeypot-endlessh-honeypot@sha256:" + "a" * 64 + "\n",
-            ),
-            "digest is owned by",
+            lambda t: t.replace("roster: none", "roster: enrich_flat"),
+            "would ship twice",
         )
-
-    def test_raw_read_with_roster_ships_twice(self):
-        self.reject("endlessh", lambda t: t.replace("roster: none", "roster: enrich_line"), "ship")
 
     def test_duplicate_host_port(self):
-        self.reject("endlessh", lambda t: t.replace("host: 19024", "host: 25"), "also claimed")
+        other = str(addon.load(addon.Tree(self.root), ["mailoney"])[0]["ports"][0]["host"])
+        self.reject("endlessh", lambda t: t.replace("19024", other), "also claimed by")
 
-    def test_subnet_of_a_hand_written_stack(self):
-        # 10.200.42.0 is dns-honeypot's; take one a non-add-on stack uses instead.
-        theirs = yaml.safe_load((ROOT / "swarm/stacks/kibana/stack.yml").read_text())
-        subnet = theirs["networks"]["front"]["ipam"]["config"][0]["subnet"]
-        self.reject("endlessh", lambda t: t.replace("10.200.9.0/24", subnet), "also used by")
-
-    def test_manifest_drifts_from_the_stack_file(self):
-        self.reject(
-            "endlessh",
-            lambda t: t.replace('DELAY_MS: "10000"', 'DELAY_MS: "5000"'),
-            "DELAY_MS",
-            ("check",),
-        )
-
-    def test_wrong_attribution_breaks_ownership(self):
-        # tunnel-join renders a token without :pp; RULES has the :pp one.
-        self.reject(
-            "endlessh",
-            lambda t: t.replace("attribution: proxy-protocol", "attribution: tunnel-join"),
-            "RULES",
-        )
-
-    def test_compose_form_replaces_the_single_service_fields(self):
-        self.reject(
-            "dionaea",
-            lambda t: t.replace("  service: dionaea\n", "  service: dionaea\n  pause: safe\n", 1),
-            "stack.compose carries the whole stack; drop pause",
-        )
-
-    def test_compose_ports_must_match_the_declared_ones(self):
-        self.reject(
-            "dionaea", lambda t: t.replace("    host: 1069\n", "    host: 1070\n"), "publishes"
-        )
+    def test_duplicate_subnet(self):
+        other = addon.load(addon.Tree(self.root), ["mailoney"])[0]["stack"]["subnet"]
+        self.reject("endlessh", lambda t: t.replace("10.200.9.0/24", other), "also claimed by")
 
     def test_public_port_needs_an_attribution(self):
         self.reject(
-            "hellpot",
-            lambda t: t.replace("    attribution: tunnel-join\n", ""),
+            "endlessh",
+            lambda t: re.sub(r"\n *attribution: [a-z-]+", "", t),
             "public and attribution go together",
         )
 
-    def test_event_less_sensor_has_no_dashboard_entry(self):
-        self.reject(
-            "endlessh", lambda t: t.replace("read_from: raw", "read_from: none"), "ships no events"
+    def test_build_context_without_dockerfile(self):
+        (self.root / "addons/endlessh/images/endlessh-honeypot/Dockerfile").unlink()
+        rc, _, err = run(self.root, "validate")
+        self.assertEqual(rc, 1)
+        self.assertIn("has no Dockerfile", err)
+
+    def test_stack_inside_the_build_context(self):
+        (self.root / "addons/endlessh/images/endlessh-honeypot/stack.yml").write_text("x: 1\n")
+        rc, _, err = run(self.root, "validate")
+        self.assertEqual(rc, 1)
+        self.assertIn("keep it out of the build context", err)
+
+
+class Render(Scratch):
+    def test_hand_edit_of_a_generated_stack_is_caught(self):
+        edit(self.root, "addons/endlessh/stack.yml", lambda t: t.replace("19024", "19025"))
+        rc, out, err = run(self.root, "check")
+        self.assertEqual(rc, 1)
+        self.assertIn("19025", out)
+        self.assertIn("out of sync", err)
+
+    def test_hand_edit_of_the_platform_file_is_caught(self):
+        edit(self.root, "platform.json", lambda t: t.replace("19024", "19025", 1))
+        self.assertEqual(run(self.root, "check")[0], 1)
+
+    def test_disable_and_enable_restore_every_byte(self):
+        before = snapshot(self.root)
+        rc, _, err = run(self.root, "disable", "endlessh")
+        self.assertEqual((rc, err), (0, ""))
+        self.assertFalse((self.root / "addons/endlessh/stack.yml").exists())
+        doc = platform(self.root)
+        for part in ("ports", "subnets"):
+            self.assertNotIn("sensor-endlessh", {x["stack"] for x in doc[part]})
+        self.assertNotIn("/logs/endlessh/*.json", doc["filebeat"]["paths"])
+        entry = next(s for s in doc["sensors"] if s["id"] == "endlessh")
+        self.assertFalse(entry["active"])
+        self.assertEqual(run(self.root, "check")[0], 0)
+        self.assertEqual(run(self.root, "enable", "endlessh")[0], 0)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_dry_run_and_unknown_name_change_nothing(self):
+        before = snapshot(self.root)
+        self.assertEqual(run(self.root, "disable", "endlessh", "--dry-run")[0], 0)
+        self.assertEqual(run(self.root, "disable", "endlessh", "nope")[0], 1)
+        self.assertEqual(run(self.root, "enable", EXAMPLE)[0], 1)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_filebeat_regions(self):
+        begin, end = "# BEGIN GENERATED apiary-addon:", "# END GENERATED apiary-addon:"
+        text = "".join(
+            f"{i}{begin}{r} (x)\n{i}- old\n{i}{end}{r}\n"
+            for i, r in (("      ", "filebeat-paths"), ("  ", "filebeat-personas"))
         )
-
-    def test_conpot_persona_needs_the_roster_loop(self):
-        self.reject(
-            "conpot-guardian",
-            lambda t: t.replace("roster: enrich_line", "roster: enrich_galah_line"),
-            "enrichment roster",
-        )
-
-    def test_scaffold_needs_filling_in(self):
-        root = scratch()
-        try:
-            rc, out, err = run(root, "new", "fresh-sensor")
-            self.assertEqual(rc, 0, err)
-            rc, out, err = run(root, "validate", "fresh-sensor")
-            self.assertNotEqual(rc, 0)
-            self.assertIn("minimum", err)  # the TODO ports are 0
-            rc, _, _ = run(root, "new", "Bad_Name")
-            self.assertEqual(rc, 2)
-        finally:
-            shutil.rmtree(root)
+        out = addon.filebeat_with(text, addon.load(addon.Tree(self.root)))
+        self.assertIn("      - /logs/endlessh/*.json\n", out)
+        self.assertNotIn("- old", out)
+        with self.assertRaises(addon.Problem):
+            addon.filebeat_with("nothing here\n", [])
 
 
-class OneOwner(unittest.TestCase):
-    """A second copy, or a missing copy, of a pilot's item is a failure."""
-
-    def broken(self, rel: str, fn, expect: str) -> None:
-        root = scratch()
-        try:
-            edit(root, rel, fn)
-            rc, out, err = run(root, "validate")
-            self.assertNotEqual(rc, 0, out)
-            self.assertRegex(err, expect)
-        finally:
-            shutil.rmtree(root)
-
-    def test_duplicate_guard_row(self):
-        self.broken(addon.GUARD, lambda t: t + "tcp 19024\n", r"guard tcp 19024: 2x")
-
-    def test_missing_rules_token(self):
-        self.broken(
-            addon.VPS_COMPOSE,
-            lambda t: t.replace(" tcp:25:10.8.0.2:25 ", " "),
-            r"RULES tcp:25:.*0x",
-        )
-
-    def test_missing_firewall_port(self):
-        self.broken(addon.FIREWALL, lambda t: t.replace(" 2022 ", " "), r"firewall tcp 2022: 0x")
-
-    def test_enriched_sensor_tailed_raw(self):
-        self.broken(
-            addon.FILEBEAT,
-            lambda t: t.replace(
-                "      - /logs/dnp3/*.json\n",
-                "      - /logs/dnp3/*.json\n      - /logs/mailoney/*.json\n",
-            ),
-            "ships twice",
-        )
-
-    def test_raw_path_tailed_twice(self):
-        self.broken(
-            addon.FILEBEAT,
-            lambda t: t.replace(
-                "      - /logs/dnp3/*.json\n",
-                "      - /logs/dnp3/*.json\n      - /logs/endlessh/*.json\n",
-            ),
-            r"filebeat path /logs/endlessh/\*.json: 2x",
-        )
-
-
-EXPOSURE_HEAD = "const EXPOSURE: &[SensorExposure] = &[\n"
-EXAMPLE_ROW = (
-    "    SensorExposure {\n"
-    '        sensor: "example-banner",\n'
-    '        stack: "sensor-example-banner",\n'
-    "        containers: &[],\n"
-    "        ingress: &[PORTBRIDGE],\n"
-    "        ports: &[tcpx(8023, 19623)],\n"
-    "        hostnames: &[],\n"
-    "    },\n"
-)
-
-
-class InstallCycle(unittest.TestCase):
-    """adopt (cutover) -> disable (uninstall) -> enable (reinstall) on a scratch tree."""
+class OwnRepository(unittest.TestCase):
+    """An add-on that lives alone in another repository works with this tool."""
 
     def setUp(self):
-        self.root = scratch()
-        self.orig = snapshot(self.root)
-
-    def tearDown(self):
-        shutil.rmtree(self.root)
-
-    def stack(self, name: str) -> dict:
-        return yaml.safe_load((self.root / f"swarm/stacks/sensor-{name}/stack.yml").read_text())
-
-    def guard_rows(self) -> list:
-        return addon.guard_row_list((self.root / addon.GUARD).read_text())
-
-    def lint_stacks(self) -> None:
-        """The stack lint, after recording the config version the edit made (as the
-        docs say to). The record is put back, so byte comparisons stay about the add-on."""
-        lock = self.root / "swarm/stacks/config-versions.json"
-        before = lock.read_bytes()
-        lint = subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "scripts/check-swarm-stacks.py"),
-                "--root",
-                str(self.root),
-                "--record-configs",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        lock.write_bytes(before)
-        self.assertEqual(lint.returncode, 0, lint.stdout + lint.stderr)
-
-    def tailed(self) -> list:
-        return addon.honeypot_json_paths((self.root / addon.FILEBEAT).read_text())
-
-    def rules(self) -> list:
-        return addon.compose_rules((self.root / addon.VPS_COMPOSE).read_text())
-
-    def fw(self) -> dict:
-        return addon.firewall_lists((self.root / addon.FIREWALL).read_text())
-
-    def changed(self, before: dict[str, bytes]) -> set[str]:
-        after = snapshot(self.root)
-        return {p for p in set(before) | set(after) if before.get(p) != after.get(p)}
-
-    def test_pilot_cycle(self):
-        before = {n: self.stack(n) for n in PILOTS}
-        rows, tailed = sorted(self.guard_rows()), sorted(self.tailed())
-        rules, fw = sorted(self.rules()), self.fw()
-        version = elk_version(self.root)
-        for n in PILOTS:
-            rc, out, err = run(self.root, "enable", n)
-            self.assertNotEqual(rc, 0, "a pilot is cut over with --adopt only")
-        rc, out, err = run(self.root, "enable", *PILOTS, "--adopt")
-        self.assertEqual(rc, 0, err)
-        # The elk stack mounts a copy as an immutable config: same content, one new version.
-        self.assertEqual(
-            (self.root / addon.ELK_FILEBEAT).read_bytes(), (self.root / addon.FILEBEAT).read_bytes()
-        )
-        self.assertEqual(elk_version(self.root), version + 1)
-        # Cutover is a no-op on everything deployed: same service specs, same rows.
-        for n in PILOTS:
-            self.assertEqual(self.stack(n), before[n], n)
-        self.assertEqual(sorted(self.guard_rows()), rows)
-        self.assertEqual(sorted(self.tailed()), tailed)
-        self.assertEqual(sorted(self.rules()), rules)
-        self.assertEqual(self.fw(), fw)
-        rc, out, err = run(self.root, "check")
-        self.assertEqual(rc, 0, out + err)
-        self.lint_stacks()
-        adopted = snapshot(self.root)
-        cat = json.loads((self.root / addon.CATALOG).read_text())
-        states = {s["id"]: s["status"] for s in cat["sensors"]}
-        self.assertEqual({states[n] for n in PILOTS}, {"enabled"})
-
-        for n in PILOTS:
-            snap = snapshot(self.root)
-            rc, out, err = run(self.root, "disable", n)
-            self.assertEqual(rc, 0, err)
-            allowed = WRITABLE | {f"addons/{n}/addon.yaml", f"swarm/stacks/sensor-{n}/stack.yml"}
-            self.assertLessEqual(self.changed(snap), allowed)
-            self.assertFalse((self.root / f"swarm/stacks/sensor-{n}/stack.yml").exists())
-            self.assertTrue((self.root / f"swarm/stacks/sensor-{n}/README.md").exists())
-            rc, out, err = run(self.root, "validate", n)
-            self.assertEqual(rc, 0, f"uninstalled {n} leaves an item behind: {err}")
-            row = next(
-                s
-                for s in json.loads((self.root / addon.CATALOG).read_text())["sensors"]
-                if s["id"] == n
-            )
-            self.assertEqual(
-                (row["status"], row["active"]), ("disabled", False), "history stays listed"
-            )
-        for p in ("tcp", 19024), ("tcp", 25), ("udp", 19053):
-            self.assertNotIn(p, self.guard_rows())
-        self.assertNotIn("/logs/endlessh/*.json", self.tailed())
-
-        for n in PILOTS:
-            rc, out, err = run(self.root, "enable", n)
-            self.assertEqual(rc, 0, err)
-        again = snapshot(self.root)
-        diff = {p for p in set(adopted) | set(again) if adopted.get(p) != again.get(p)}
-        # Reinstall renders byte-identical to the cutover. The one exception is the
-        # RULES string: a reinstalled token is appended, so only its position moves
-        # (portbridge opens one listener per token; order carries no meaning).
-        # The elk config version only moves forward (swarm configs are immutable).
-        self.assertEqual(
-            diff, {addon.VPS_COMPOSE, addon.VPS_PORTBRIDGE_STACK, addon.ELK_STACK}, diff
-        )
-        self.assertEqual(sorted(self.rules()), rules)
-        # #3595: the vps-portbridge stack's copy follows the compose file.
-        stack_rules = addon.compose_rules(
-            (self.root / addon.VPS_PORTBRIDGE_STACK).read_text(encoding="utf-8")
-        )
-        self.assertEqual(
-            stack_rules, addon.compose_rules((self.root / addon.VPS_COMPOSE).read_text())
-        )
-
-    def test_adopting_everything_changes_no_deployed_value(self):
-        """The rest of the migration, batch by batch or at once, is a no-op on the live specs."""
-        names = [a["name"] for a in addon.load(addon.Tree(self.root)) if a["status"] == "pilot"]
-        self.assertGreaterEqual(set(names), set(PILOTS))
-        paths = {
-            a["name"]: self.root / addon.stack_path(a)
-            for a in addon.load(addon.Tree(self.root), names)
-        }
-
-        def stacks() -> dict:
-            return {
-                n: addon.without_extensions(yaml.safe_load(p.read_text())) for n, p in paths.items()
-            }
-
-        def shared() -> tuple:
-            fb = yaml.safe_load((self.root / addon.FILEBEAT).read_text())
-            keyed = [json.dumps(x, sort_keys=True) for x in fb.pop("processors")]
-            paths_of = sorted(fb["filebeat.inputs"][0].pop("paths"))
-            # A persona rule matches one file, so its place among the processors is free.
-            rest = [x for x in keyed if '"target": "honeypot"' not in x]
-            return sorted(self.guard_rows()), paths_of, sorted(keyed), rest, fb, self.fw()
-
-        before, rules = (stacks(), shared()), self.rules()
-        version = elk_version(self.root)
-        rc, out, err = run(self.root, "enable", *names, "--adopt")
-        self.assertEqual(rc, 0, err)
-        self.assertEqual((stacks(), shared()), before)
-        self.assertEqual(self.rules(), rules)
-        self.assertEqual(elk_version(self.root), version + 1)
-        rc, out, err = run(self.root, "check")
-        self.assertEqual(rc, 0, out + err)
-        for f in paths.values():
-            text = f.read_text()
-            self.assertTrue(text.startswith("# GENERATED by scripts/apiary addon"), f)
-            self.assertNotRegex(text, r"(?m)[&*]id\d+", "aliases")
-        self.lint_stacks()
-
-    def test_fresh_addon_cycle_restores_every_byte(self):
+        self.root = Path(tempfile.mkdtemp(prefix="addon-own-"))
+        self.addCleanup(shutil.rmtree, self.root)
+        shutil.copy(ROOT / "addons" / EXAMPLE / "addon.yaml", self.root)
+        src = "addons/example-banner/images/example-banner"
         edit(
             self.root,
-            f"addons/{EXAMPLE}/addon.yaml",
-            lambda t: t.replace("status: example", "status: disabled"),
+            "addon.yaml",
+            lambda t: t.replace("status: example", "status: enabled").replace(src, "image"),
         )
-        # The EXPOSURE row is code (checked, not generated): a new sensor adds it by hand.
-        edit(
-            self.root,
-            addon.TOPOLOGY,
-            lambda t: t.replace(EXPOSURE_HEAD, EXPOSURE_HEAD + EXAMPLE_ROW, 1),
-        )
-        self.assertEqual(run(self.root, "render")[0], 0)  # the catalog lists it as disabled
-        base = snapshot(self.root)
-        rc, out, err = run(self.root, "enable", EXAMPLE)
-        self.assertEqual(rc, 0, err)
-        self.assertIn("tcp:8023:10.8.0.2:19623:pp", self.rules())
-        self.assertIn(8023, self.fw()["tcp"])
-        self.assertIn(("tcp", 19623), self.guard_rows())
-        self.assertIn("/logs/example-banner/*.json", self.tailed())
-        fb = (self.root / addon.FILEBEAT).read_text()
-        self.assertIn("persona_id: meridian-iot-gw", fb)
-        doc = yaml.safe_load(fb)
-        self.assertTrue(doc["filebeat.inputs"], "filebeat.yml still parses")
-        rc, out, err = run(self.root, "validate", EXAMPLE)
-        self.assertEqual(rc, 0, err)
-        self.lint_stacks()
-        installed = snapshot(self.root)
-        rc, out, err = run(self.root, "disable", EXAMPLE)
-        self.assertEqual(rc, 0, err)
-        after = snapshot(self.root)
-        # Byte for byte the pre-install tree.
-        diff = {p for p in set(base) | set(after) if base.get(p) != after.get(p)}
-        self.assertIn(addon.ELK_STACK, diff, "the elk config version only moves forward")
-        diff.remove(addon.ELK_STACK)
-        self.assertEqual(
-            diff,
-            set(),
-            [
-                (
-                    p,
-                    addon.diff_text(
-                        p, (base.get(p) or b"").decode(), (after.get(p) or b"").decode()
-                    ),
-                )
-                for p in diff
-            ],
-        )
-        rc, out, err = run(self.root, "enable", EXAMPLE)
-        again = snapshot(self.root)
-        for snap in (again, installed):
-            snap.pop(addon.ELK_STACK)
-        self.assertEqual(again, installed)
+        (self.root / "image").mkdir()
+        (self.root / "image/Dockerfile").write_text("FROM scratch\n")
 
-    def test_unknown_name_in_a_list_changes_nothing(self):
-        rc, out, err = run(self.root, "enable", "endlessh", "no-such-sensor", "--adopt")
-        self.assertNotEqual(rc, 0)
-        self.assertIn("no-such-sensor", err)
-        self.assertEqual(snapshot(self.root), self.orig)
-
-    def test_dry_run_writes_nothing(self):
-        edit(
-            self.root,
-            f"addons/{EXAMPLE}/addon.yaml",
-            lambda t: t.replace("status: example", "status: disabled"),
-        )
-        base = snapshot(self.root)
-        rc, out, err = run(self.root, "enable", EXAMPLE, "--dry-run")
-        self.assertEqual(rc, 0, err)
-        self.assertIn("+tcp 19623", out)
-        self.assertEqual(snapshot(self.root), base)
-
-    def test_example_is_never_enabled(self):
-        rc, out, err = run(self.root, "enable", EXAMPLE)
-        self.assertNotEqual(rc, 0)
-        self.assertIn("never deployed", err)
-
-    def test_cutover_preview_is_outside_the_tree(self):
-        out_dir = Path(tempfile.mkdtemp(prefix="addon-preview-"))
-        try:
-            rc, out, err = run(self.root, "render", "--out", str(out_dir))
-            self.assertEqual(rc, 0, err)
-            self.assertEqual(snapshot(self.root), self.orig)
-            fb = (out_dir / addon.FILEBEAT).read_text()
-            self.assertEqual(addon.honeypot_json_paths(fb).count("/logs/endlessh/*.json"), 1)
-            self.assertIn("BEGIN GENERATED apiary-addon:filebeat-paths", fb)
-        finally:
-            shutil.rmtree(out_dir)
-
-
-class Repin(unittest.TestCase):
-    """After the cutover the manifest owns the digest: re-pins edit it and render."""
-
-    def setUp(self):
-        self.root = scratch()
-
-    def tearDown(self):
-        shutil.rmtree(self.root)
-
-    def digests(self, refs: dict[str, str]) -> Path:
-        f = self.root / "image-digests.json"
-        images = {
-            repo.rsplit("/", 1)[1]: {"repository": repo, "digest": ref.split("@")[1], "ref": ref}
-            for repo, ref in refs.items()
-        }
-        f.write_text(json.dumps({"schema": 1, "commit": "0" * 40, "images": images}))
-        return f
-
-    def test_enabled_addon_follows_the_digest_list(self):
-        self.assertEqual(run(self.root, "enable", "endlessh", "--adopt")[0], 0)
-        repo = "ghcr.io/xore-inc/honeypot-endlessh-honeypot"
-        new = f"{repo}@sha256:{'c' * 64}"
-        mail = "ghcr.io/xore-inc/honeypot-mailoney"
-        mail_before = (self.root / "swarm/stacks/sensor-mailoney/stack.yml").read_bytes()
-        f = self.digests({repo: new, mail: f"{mail}@sha256:{'d' * 64}"})
-        rc, out, err = run(self.root, "repin", "--digests", str(f))
-        self.assertEqual(rc, 0, err)
-        self.assertRegex(out, r"endlessh\s+re-pinned")
-        self.assertRegex(out, r"mailoney\s+skipped\s+pilot")
-        man = yaml.safe_load((self.root / "addons/endlessh/addon.yaml").read_text())
-        self.assertEqual(man["image"]["ref"], new)
-        stack = yaml.safe_load((self.root / "swarm/stacks/sensor-endlessh/stack.yml").read_text())
-        self.assertEqual(stack["services"]["endlessh"]["image"], new)
-        # A pilot's pin stays with its stack file; repin never touches it.
-        self.assertEqual(
-            (self.root / "swarm/stacks/sensor-mailoney/stack.yml").read_bytes(), mail_before
-        )
-        rc, out, err = run(self.root, "check")
-        self.assertEqual(rc, 0, out + err)
-        rc, out, err = run(self.root, "repin", "--digests", str(f))
-        self.assertRegex(out, r"endlessh\s+unchanged\s+already pinned")
-
-    def test_every_image_of_a_multi_service_addon_moves(self):
-        if addon.load(addon.Tree(self.root), ["dionaea"])[0]["status"] == "pilot":
-            self.assertEqual(run(self.root, "enable", "dionaea", "--adopt")[0], 0)
-        repos = [f"ghcr.io/xore-inc/honeypot-{x}" for x in ("dionaea", "tftp-relay")]
-        refs = {repo: f"{repo}@sha256:{c * 64}" for repo, c in zip(repos, "ab", strict=True)}
-        rc, out, err = run(self.root, "repin", "dionaea", "--digests", str(self.digests(refs)))
-        self.assertEqual(rc, 0, err)
-        stack = yaml.safe_load((self.root / "swarm/stacks/sensor-dionaea/stack.yml").read_text())
-        self.assertEqual(
-            {n: s["image"] for n, s in stack["services"].items()},
-            {"dionaea": refs[repos[0]], "tftp-relay": refs[repos[1]]},
-        )
+    def test_render_check_repin(self):
+        self.assertEqual(run(self.root, "render")[0], 0)
+        self.assertEqual(run(self.root, "check")[0], 0)
+        doc = platform(self.root)
+        self.assertEqual([s["path"] for s in doc["stacks"]], ["stack.yml"])
+        self.assertEqual([s["id"] for s in doc["sensors"]], [EXAMPLE])
+        repo = doc["images"][0]["name"]
+        self.assertEqual(run(self.root, "repin", EXAMPLE, "--ref", f"{repo}@{DIGEST}")[0], 0)
+        self.assertIn(DIGEST, (self.root / "stack.yml").read_text())
         self.assertEqual(run(self.root, "check")[0], 0)
 
-    def test_hand_edit_of_a_generated_stack_is_caught(self):
-        self.assertEqual(run(self.root, "enable", "endlessh", "--adopt")[0], 0)
-        edit(
-            self.root,
-            "swarm/stacks/sensor-endlessh/stack.yml",
-            lambda t: re.sub(r"@sha256:[0-9a-f]{64}", "@sha256:" + "e" * 64, t),
-        )
-        rc, out, err = run(self.root, "check")
-        self.assertNotEqual(rc, 0)
-        self.assertIn("addon repin", err)
 
-    def test_single_ref_and_dry_run(self):
-        good = f"ghcr.io/xore-inc/honeypot-example-banner@sha256:{'a' * 64}"
-        before = snapshot(self.root)
-        rc, out, err = run(self.root, "repin", EXAMPLE, "--ref", good, "--dry-run")
-        self.assertEqual(rc, 0, err)
-        self.assertIn("re-pinned", out)
-        self.assertEqual(snapshot(self.root), before)
-        rc, out, err = run(self.root, "repin", EXAMPLE, "--ref", good)
-        self.assertEqual(rc, 0, err)
-        gen = (self.root / f"addons/{EXAMPLE}/generated/stack.yml").read_text()
-        self.assertIn(good, gen)
+class Repin(Scratch):
+    def digests(self, refs: dict[str, str]) -> Path:
+        f = self.root / "image-digests.json"
+        images = {r: {"repository": r, "ref": ref} for r, ref in refs.items()}
+        f.write_text(json.dumps({"schema": 1, "images": images}))
+        return f
+
+    def test_one_image_moves_every_add_on_that_runs_it(self):
+        repo = "ghcr.io/xore-inc/honeypot-conpot"
+        f = self.digests({repo: f"{repo}@{DIGEST}"})
+        rc, out, err = run(self.root, "repin", "--digests", str(f))
+        self.assertEqual((rc, err), (0, ""))
+        self.assertEqual(out.count("re-pinned"), 6)
+        f.unlink()
+        image = next(i for i in platform(self.root)["images"] if i["name"] == repo)
+        self.assertEqual(image["digest"], DIGEST)
+        self.assertEqual(len(image["stacks"]), 6)
+        self.assertEqual(run(self.root, "check")[0], 0)
+
+    def test_companion_stacks_move_too(self):
+        repo = "ghcr.io/xore-inc/honeypot-honeyfs-implant"
+        f = self.digests({repo: f"{repo}@{DIGEST}"})
+        self.assertEqual(run(self.root, "repin", "--digests", str(f))[0], 0)
+        stack = self.root / "addons/cowrie/companions/honeyfs-implant/stack.yml"
+        self.assertIn(DIGEST, stack.read_text())
         self.assertEqual(run(self.root, "check")[0], 0)
 
     def test_wrong_repository_or_tag_is_refused(self):
-        for bad in (
-            f"ghcr.io/xore-inc/honeypot-other@sha256:{'a' * 64}",
-            "ghcr.io/xore-inc/honeypot-example-banner:latest",
-        ):
-            rc, out, err = run(self.root, "repin", EXAMPLE, "--ref", bad)
-            self.assertNotEqual(rc, 0, bad)
-        rc, out, err = run(self.root, "repin", EXAMPLE)
-        self.assertEqual(rc, 2)
+        for ref in (f"ghcr.io/xore-inc/other@{DIGEST}", "ghcr.io/xore-inc/honeypot-mailoney:v1"):
+            rc, _, err = run(self.root, "repin", "mailoney", "--ref", ref)
+            self.assertEqual(rc, 1)
+            self.assertIn("digest-pinned ref of", err)
 
 
 class SafeWrites(unittest.TestCase):
@@ -794,7 +343,7 @@ class CustomIndex(unittest.TestCase):
             )
             rc, out, err = run(root, "enable", EXAMPLE)
             self.assertNotEqual(rc, 0)
-            self.assertIn("phase 2", err)
+            self.assertIn("reads no add-on files yet", err)
         finally:
             shutil.rmtree(root)
 

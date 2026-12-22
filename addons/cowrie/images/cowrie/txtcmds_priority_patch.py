@@ -10,7 +10,7 @@ keys by its absolute path, which is every builtin. Attackers overwhelmingly
 type bare names, so eleven of this repo's persona overlay entries were
 silently dead at the pinned commit (netstat, ps, uname, free, id, last,
 lspci, uptime, w, who, plus the generated bin/dd): `nproc` disagreeing with
-`lscpu` in the same session (#2926's own reproduction) is what this fixes,
+`lscpu` in the same session (#2926's own reproduction) is one case,
 but `free`/`uptime`/`lspci` leaking the real container host's stats instead
 of the gpu01 persona's are the ones that actually cost a session.
 
@@ -36,8 +36,7 @@ dropped (measured against the live hp-cowrie container, not assumed):
   informational commands, where a static text file is a faithful stand-in
   for the builtin. ``uname`` and ``dd`` are the counter-examples that set
   the rule: ``Command_uname`` renders the persona from cowrie.cfg's
-  ``[shell]`` keys (a canned "Linux" overlay is a worse match than the
-  one #2926 was filed for) and ``Command_dd`` parses if=/of=/bs=/count=
+  ``[shell]`` keys (a canned "Linux" overlay loses them) and ``Command_dd`` parses if=/of=/bs=/count=
   and captures ``input_data`` -- ``cat payload | dd of=/tmp/x`` is a live
   capture path. Their overlays are retired rather than promoted; see
   bin/gen-dynamic-txtcmds.py.

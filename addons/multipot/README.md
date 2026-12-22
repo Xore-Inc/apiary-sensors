@@ -1,4 +1,4 @@
-# sensor-multipot (#3593, phase 6)
+# sensor-multipot
 
 The multi-protocol decoy `hp-multipot` as a swarm stack pinned to the homeserver
 (`node.labels.sensor == true`). Same image (GHCR, pinned by digest from the
@@ -30,22 +30,3 @@ All ten are `:pp` rules on the VPS (PROXY_PROTOCOL=1). The new ports are in
 `ops/firewall/hosts/homeserver-swarm-host-ports.txt`, so
 `home-swarm-host-guard.sh` drops NEW flows to them from anywhere except the VPS
 hub on wg0. The same mapping is in `vps/docker-compose.yml` (RULES).
-
-## Cutover
-
-1. `home-swarm-host-guard` has the ten new ports in `/etc/apiary/homeserver-swarm-host-ports.txt` (backup first).
-2. `ops/swarm/stackctl.py ensure sensor-multipot --dry-run`, then `ensure` (creation deploys) while the Compose copy still answers on the old ports.
-3. Prove the new ports answer from the VPS (`10.8.0.2:<new>`), then switch portbridge.
-4. `docker stop hp-multipot` on the homeserver (the container is kept, as the rollback copy).
-
-## Rollback
-
-```bash
-ops/swarm/stackctl.py pause sensor-multipot   # scale to 0, GitOps gate closed
-# on the homeserver:
-docker start hp-multipot
-# on the VPS: restore the RULES line from the backup, then recreate portbridge
-```
-
-`stackctl.py remove sensor-multipot --yes` deletes the stack and its sync once
-the Compose service is serving again.

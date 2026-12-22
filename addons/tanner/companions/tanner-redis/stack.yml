@@ -1,4 +1,4 @@
-# #3596 (swarm phase 9 leg C): tanner's Redis as a stack pinned to the
+# APIARY-3596 (swarm phase 9 leg C): tanner's Redis as a stack pinned to the
 # homeserver.
 #
 # A pure LRU cache, ephemeral by design: no RDB, no AOF, no volume. A new
@@ -6,12 +6,12 @@
 # session keys are rebuilt from new traffic.
 #
 # The image is the upstream base the Compose build uses
-# (arcane/home/honeypot-tanner/tanner/redis/Dockerfile, same digest), and the
+# (addons/tanner/images/tanner-redis/Dockerfile, same digest), and the
 # flags below are that build's redis.conf line by line, so nothing is built
 # for the swarm.
 #
 # Tanner (tanner, tanner_api, tanner_web) stays on Compose: its nested,
-# privileged Docker daemon cannot move (#3837 options). Those services keep
+# privileged Docker daemon cannot move (APIARY-3837 options). Those services keep
 # REDIS host `tanner_redis` (tanner/tanner/config.yaml): the Compose
 # project's `tanner_redis_relay`, a socat on tanner_local with that alias,
 # forwards to `tanner-redis_redis:6379` here. Only the relay joins this
@@ -21,7 +21,7 @@
 #
 # The Compose tanner_redis stays as the rollback (profile legacy, container
 # hp-tanner-redis kept stopped). README.md has the cutover and the rollback,
-# and why the honeypot-tanner project is never synced by Arcane (#3878).
+# and why the honeypot-tanner project is never synced by Arcane (APIARY-3878).
 services:
   redis:
     image: ghcr.io/xore-inc/base-redis:8.12.2-alpine3.23@sha256:e44f95c12d3f2456181748288a3f4481b619bbdb30bd86d08b9d5700313c3d67
@@ -54,7 +54,7 @@ services:
       - 64mb
       - --maxmemory-policy
       - allkeys-lru
-    # #4838: the tanner stack's services join `store` directly and reach
+    # APIARY-4838: the tanner stack's services join `store` directly and reach
     # this service by the name in tanner/config.yaml (`tanner_redis`), so
     # no relay is needed in front of it.
     networks:
@@ -72,7 +72,7 @@ services:
     deploy:
       mode: replicated
       # Landed at 0 and was scaled to 1 by hand after the Compose
-      # hp-tanner-redis stopped (#3596 leg C cutover 2026-11-20, 9 s without
+      # hp-tanner-redis stopped (APIARY-3596 leg C cutover 2026-11-20, 9 s without
       # a cache); this records the result.
       replicas: 1
       # No VIP: IPVS drops idle TCP after 900 s, which breaks tanner's
@@ -111,7 +111,7 @@ networks:
     driver: overlay
     attachable: true
     internal: true
-    # Pinned inside the fleet pool (#3763); unique across stacks.
+    # Pinned inside the fleet pool (APIARY-3763); unique across stacks.
     ipam:
       config:
         - subnet: 10.200.36.0/24

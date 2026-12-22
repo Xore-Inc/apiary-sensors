@@ -66,8 +66,7 @@ func TestSwitchvoxPAResponseLeaksNothingAboutTheHoneypot(t *testing.T) {
 			t.Fatalf("/pa response leaks %q: %s", leak, w.Body.String())
 		}
 	}
-	// The header set must stay the persona's -- a /pa that advertised a
-	// different server than / is not match the product.
+	// The header set must stay the persona's.
 	if got := w.Header().Get("Server"); got != "nginx" {
 		t.Fatalf("/pa Server header = %q, want the persona's %q", got, "nginx")
 	}

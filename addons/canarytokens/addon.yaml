@@ -1,6 +1,6 @@
-# canarytokens as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# canarytokens as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: canarytokens
 kind: sensor
@@ -11,12 +11,12 @@ description: >-
 issues: [1426, 4839, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-canarytokens-adapter@sha256:64545c5a7ccf8f585ee55823c28da938362ef5a43273db88428057818fe7be05
-  source: arcane/home/honeypot-canarytokens/canarytokens-adapter
+  source: addons/canarytokens/images/canarytokens-adapter
 stack:
   name: canarytokens
   service: adapter
   header: |
-    #4839 (#3587 phase G): the canarytokens platform as a stack pinned to the
+    APIARY-4839 (APIARY-3587 phase G): the canarytokens platform as a stack pinned to the
     homeserver. Same four services as arcane/home/honeypot-canarytokens/
     compose.yml (frontend, switchboard, http-router, adapter), which keeps them
     defined behind `profiles: [legacy]` as the rollback; see README.md.
@@ -27,7 +27,7 @@ stack:
       NS host and A/AAAA answers) are one external secret,
       `canarytokens_settings_vN`, KEY=VALUE lines. The entrypoint below reads
       only those six names from it and exports the settings the Compose file
-      derived from them. Nothing of it is in git (#3790).
+      derived from them. Nothing of it is in git (APIARY-3790).
     - The store is the canarytokens-redis stack. The services join its overlay
       directly and call it `canarytokens-redis_redis`, so the socat relay
       (hp-canarytokens-redis-relay) is no longer in the path.
@@ -133,7 +133,7 @@ stack:
         networks: [canary, redis_store]
         security_opt: [no-new-privileges:true]
         # uid 0 (the image sets no USER); /logs is 65534:65534 0755, so writes
-        # need DAC_OVERRIDE and nothing else (measured, #2825).
+        # need DAC_OVERRIDE and nothing else (measured, APIARY-2825).
         cap_drop: [ALL]
         cap_add: [DAC_OVERRIDE]
         healthcheck:
@@ -162,14 +162,14 @@ stack:
           LOG_FILE: /logs/switchboard.log
           CANARY_REDIS_HOST: canarytokens-redis_redis
           CANARY_CHANNEL_HTTP_PORT: "8083"
-          # #4615: the client address of a public hit (Cloudflare's header).
+          # APIARY-4615: the client address of a public hit (Cloudflare's header).
           CANARY_REAL_IP_HEADER: cf-connecting-ip
         secrets:
           - source: settings
             target: canarytokens_settings
             mode: 0400
         ports:
-          # #4779: the DNS channel for the delegated token zone, reached by the
+          # APIARY-4779: the DNS channel for the delegated token zone, reached by the
           # VPS's IPv6 53/udp bridge. SMTP and WireGuard stay unpublished.
           - target: 5354
             published: 19354
@@ -207,7 +207,7 @@ stack:
             apiary.pause.reason: "UNIT honeypot-canarytokens in scripts/honeypot-pause.sh: router->adapter->switchboard->redis"
 
       # Rewrites the Host-header token into the path before switchboard sees it,
-      # and alerts the two types switchboard has no HTTP handler for (#1487).
+      # and alerts the two types switchboard has no HTTP handler for (APIARY-1487).
       http-router:
         image: ghcr.io/xore-inc/honeypot-canarytokens-http-router@sha256:74468a539c08aa28200e33b6764a1955ed5e7b7dc8b4defecb74f894fd004178
         environment:
@@ -296,7 +296,7 @@ stack:
             - subnet: 10.200.49.0/24
         driver_opts:
           com.docker.network.driver.mtu: "1310"
-      # swarm/stacks/canarytokens-redis (internal, encrypted, attachable).
+      # addons/canarytokens/companions/canarytokens-redis (internal, encrypted, attachable).
       redis_store:
         external: true
         name: canarytokens-redis_store

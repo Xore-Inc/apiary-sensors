@@ -1,0 +1,16 @@
+name: Base image pins
+
+on:
+  schedule:
+    - cron: "10 4 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  pins:
+    uses: Xore-Inc/apiary-build/.github/workflows/reuse-base-pins.yml@ef5d316e3a6ede428c35fe3ee53617cc5a2bac7c
+    permissions:
+      contents: write
+    with:
+      render: python3 -m pip install -q jsonschema==4.26.0 && tools/apiary addon render

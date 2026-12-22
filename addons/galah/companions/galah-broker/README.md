@@ -1,4 +1,4 @@
-# Galah broker migration (#3591)
+# Galah broker migration (APIARY-3591)
 
 This stack moves the existing stateless `galah-llm-broker` process from the
 homeserver Compose project into Arcane GitOps Swarm. It deliberately has no
@@ -16,11 +16,11 @@ That job succeeded. The run as a whole is red only because of the unrelated
 `tanner-phpox` row, so it published no `image-digests` artifact. The digest
 is taken from the job's push log and the GHCR tag instead. Its BuildKit
 provenance records `vcs:revision` `8e71cee4…` and build context
-`arcane/home/honeypot-galah/galah-llm-broker`. That commit contains
-#3688 (`60a03cb6`): fail fast when Ollama is unavailable, plus the #3666
+`addons/galah/images/galah-llm-broker`. That commit contains
+APIARY-3688 (`60a03cb6`): fail fast when Ollama is unavailable, plus the APIARY-3666
 `MAX_INFLIGHT` cap that this stack sets. The broker build context has not
 changed since `60a03cb6`. The previous pin (`sha256:5f6ce56a…`, built from
-`81a8d574`) predates #3688 and has no in-flight cap. With that image,
+`81a8d574`) predates APIARY-3688 and has no in-flight cap. With that image,
 `MAX_INFLIGHT` below would be silently ignored.
 
 ## Compose coupling: Swarm must exist before Ollama and Galah start
@@ -30,10 +30,10 @@ Two Compose files outside this stack now attach to its overlays as
 
 | Compose file | service | overlay | alias |
 |---|---|---|---|
-| `analysis/ghidra/docker-compose.ghidra.yml` | `ollama` (legacy profile, rollback only since #3594) | `galah-broker_back` | `ollama` |
+| `analysis/ghidra/docker-compose.ghidra.yml` | `ollama` (legacy profile, rollback only since APIARY-3594) | `galah-broker_back` | `ollama` |
 | `arcane/home/honeypot-galah/compose.yml` | `galah` | `galah-broker_front` | (broker answers as `galah-llm-broker`) |
 
-Since #3594 the broker reaches Ollama on the `llm` stack's overlay
+Since APIARY-3594 the broker reaches Ollama on the `llm` stack's overlay
 `llm_ollama` (external network `llm` in this stack), so the `llm` stack must
 be deployed before this one. `back` is kept for the rollback to the Compose
 Ollama.
@@ -52,7 +52,7 @@ ml-worker, rex86-eval) without a model backend. Galah will not start either. So 
    `overlay`/`swarm`.
 3. Only then start the Ghidra/Ollama stack, then `honeypot-galah`.
 
-**Why `active` (#3722).** A standalone (Compose) container that joins an
+**Why `active` (APIARY-3722).** A standalone (Compose) container that joins an
 attachable overlay asks the swarm for a network-attachment task on its node,
 and the scheduler only places tasks on `active` nodes. On a `pause` node the
 attach fails with `attaching to network failed ... context deadline
@@ -60,13 +60,13 @@ exceeded`, **even when the overlay is already materialized there** (proved
 2026-10-31: the probe failed while `hp-galah` sat on `galah-broker_front`, and
 succeeded after a 1 s `active` window with no throwaway task). The old
 workaround (active, throwaway task, start, remove, pause) only worked because
-of its `active` window. Since #3722 the homeserver stays `active`, and every
+of its `active` window. Since APIARY-3722 the homeserver stays `active`, and every
 stack's placement decides explicitly whether it may run there
 (`scripts/check-swarm-stacks.py`), so `pause` is no longer needed to keep
 generic services off the sensor host.
 
 If an attach still fails, check the availability first; `pause` and `drain`
-both reject it. [`docs/STACK-REBUILD.md`](../../../docs/STACK-REBUILD.md)
+both reject it. [`docs/STACK-REBUILD.md`](https://github.com/Xore-Inc/APIARY/blob/main/docs/STACK-REBUILD.md)
 carries the same ordering for a full reset.
 
 ## Live state (2026-10-12)
@@ -85,7 +85,7 @@ pinned image through Arcane. Do not make the package public to bypass auth.
 created the Arcane GitOps sync and converged at 2/2 on precision. The two
 encrypted, attachable overlays have MTU 1310. A temporary Swarm task on the
 then Paused homeserver was used to attach standalone Compose containers (the
-`active` window is what mattered, see #3722 above). The task was removed and homeserver
+`active` window is what mattered, see APIARY-3722 above). The task was removed and homeserver
 returned to Pause.
 
 Galah is now attached to `galah-broker_front`, and Ollama is attached to
@@ -114,58 +114,20 @@ was restored to Pause, and both the broker and existing canary returned to
 with 2/2 replicas and no Ollama restart. An intentionally unhealthy broker
 update and automatic rollback remain untested.
 
-## Remaining work before closing #3591
+## Remaining work before closing APIARY-3591
 
 1. After the model benchmark finishes, exercise an intentionally unhealthy
    broker update and verify automatic rollback without touching Ollama.
 2. Replace the interim Arcane GHCR credential with a classic PAT limited to
    `read:packages`, then prove pulls on both managers.
-3. Done 2026-10-24 (#3639): canary and broker syncs on `main`, both 2/2.
-4. Done (#3722): the homeserver is `active` and placement keeps generic
+3. Done 2026-10-24 (APIARY-3639): canary and broker syncs on `main`, both 2/2.
+4. Done (APIARY-3722): the homeserver is `active` and placement keeps generic
    services off it, so Galah and Ollama recreate without a temporary task.
    The broker carries `apiary.homeserver: allow`, so after a resume its two
    replicas spread over the homeserver and precision.
 
 The old **Compose service** stays stopped. The old `honeypot-galah` **project**
 cannot stay stopped: it also owns the live Galah sensor. This is a literal
-exception to the wording of #3591 and must be resolved explicitly before
+exception to the wording of APIARY-3591 and must be resolved explicitly before
 closing the issue; splitting the sensor into a new project would add another
 cutover and is not part of this change.
-
-## Rollback
-
-The old Compose broker is still defined in
-`arcane/home/honeypot-galah/compose.yml`. It sits behind the `legacy`
-profile, so a default `up` does not start it. It joins `galah_net` (which
-Galah shares) and `honeypot-llm` (which Ollama still joins), so it needs
-neither overlay.
-
-**Broker-only rollback (Swarm healthy, broker tasks bad):**
-
-```bash
-# on the homeserver, in the deployed honeypot-galah project dir
-docker compose --profile legacy up -d galah-llm-broker
-# wait for hp-galah-llm-broker to be (healthy), then take the Swarm broker
-# out of the name `galah-llm-broker`, so Galah resolves only the legacy one:
-docker service scale galah-broker_broker=0      # from any manager
-```
-
-Galah keeps its `broker_front` attachment. With no broker task left on the
-overlay, the alias resolves only through `galah_net`. Verify with a decoy
-request. To return to the Swarm broker, scale `galah-broker_broker` back to
-2, wait for 2/2 healthy, then run
-`docker compose --profile legacy stop galah-llm-broker`.
-
-**Full rollback (Swarm or the overlays unavailable):** the profile alone is
-not enough, because Galah and Ollama still declare the external overlays and
-will not be recreated without them. Revert the `broker_front` network on
-`galah` and the `broker_back` network on `ollama` in both Compose files to
-their pre-#3591 state. For Galah, that also restores
-`depends_on: galah-llm-broker`, so the legacy broker becomes the default
-again. Redeploy Galah and start its legacy broker with
-`--profile legacy`, then redeploy Ollama. Restore the Ollama definition
-only after Galah is using the legacy broker. Keep the stack and overlays until
-no Compose container references them.
-
-Never use `docker compose down -v` here: the Ollama model volume and Galah
-logs/state must survive this migration.

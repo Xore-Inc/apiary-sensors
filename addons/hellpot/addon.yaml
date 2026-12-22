@@ -1,6 +1,6 @@
-# hellpot as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# hellpot as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: hellpot
 kind: sensor
@@ -11,13 +11,13 @@ description: >-
 issues: [1419, 1908, 3593, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-hellpot@sha256:b89b0ba76dd0713e18b327432b99603415b3e78c4a9d91cda3167bc9d5732c05
-  source: arcane/home/honeypot-hellpot/hellpot
+  source: addons/hellpot/images/hellpot
 stack:
   name: sensor-hellpot
   service: hellpot
   subnet: 10.200.21.0/24
   header: |
-    #3593 (phase 6): the HTTP tarpit hp-hellpot as a sensor stack, pinned to
+    APIARY-3593 (phase 6): the HTTP tarpit hp-hellpot as a sensor stack, pinned to
     the homeserver. Same container as arcane/home/honeypot-hellpot/compose.yml,
     which stays defined as the rollback (see README.md next to this file).
 
@@ -27,9 +27,9 @@ stack:
       and 8090 unless they come from the VPS hub on wg0 (or a local container to
       10.8.0.2); both are listed in ops/firewall/hosts/homeserver-swarm-host-ports.txt.
       The guard matches only flows whose original destination was a host
-      address (#3769), so keycloak/canarytokens-adapter traffic
+      address (APIARY-3769), so keycloak/canarytokens-adapter traffic
       on 8080/8090 inside their own networks is not affected.
-    - `security_opt` is not supported. Gate (#3593): non-root (65534), cap_drop
+    - `security_opt` is not supported. Gate (APIARY-3593): non-root (65534), cap_drop
       ALL, read_only, and no setuid/setgid file or file capability in the image
       (checked on this digest 2026-11-07).
     - The healthcheck is restated from the Compose service because the lint
@@ -39,7 +39,7 @@ stack:
     Source attribution is unchanged: host-mode DNAT keeps the tunnel peer
     (10.8.0.1) and its source port as RemoteAddr, so ip-enrichment-worker's
     portbridge via_port join keeps working on 8080, and 8090 stays the
-    Traefik-only listener behind socat-hp-hellpot (#1908).
+    Traefik-only listener behind socat-hp-hellpot (APIARY-1908).
   environment:
     TZ: Europe/Berlin
   read_only: true

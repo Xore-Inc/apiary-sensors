@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# apiary: operator entry point. Today it has one command family:
-#   scripts/apiary addon new|validate|render|parity|check|enable|disable|inventory ...
-#   (#4112, docs/addons/EXAMPLE.md)
+# apiary: operator entry point for the add-ons (docs/addons/EXAMPLE.md).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-case "${1:-}" in
-  addon)
-    shift
-    exec python3 "$here/apiary_addon.py" "$@"
-    ;;
-  *)
-    echo "usage: apiary addon new|validate|render|parity|check|enable|disable|inventory ..." >&2; exit 2
-    ;;
-esac
+if [ "${1:-}" != addon ]; then
+  echo "usage: tools/apiary addon new|validate|render|check|parity|enable|disable|repin|filebeat ..." >&2
+  exit 2
+fi
+shift
+exec python3 "$here/apiary_addon.py" "$@"

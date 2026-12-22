@@ -1,6 +1,6 @@
-# sentrypeer as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# sentrypeer as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: sentrypeer
 kind: sensor
@@ -11,13 +11,13 @@ description: >-
 issues: [1424, 3593, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-sentrypeer@sha256:641b5404f1d009d5b72945aad40401e08a53aaddb403b41945e0fb1f8afb5138
-  source: arcane/home/honeypot-sentrypeer/sentrypeer
+  source: addons/sentrypeer/images/sentrypeer
 stack:
   name: sensor-sentrypeer
   service: sentrypeer
   subnet: 10.200.38.0/24
   header: |
-    #3593 (phase 6): the SIP honeypot hp-sentrypeer as a sensor stack, pinned to
+    APIARY-3593 (phase 6): the SIP honeypot hp-sentrypeer as a sensor stack, pinned to
     the homeserver. Same image and environment as the sentrypeer service in
     arcane/home/honeypot-sentrypeer/compose.yml, which stays defined as the
     rollback (see README.md next to this file).
@@ -28,7 +28,7 @@ stack:
       udp) unless they come from the VPS hub on wg0; both are listed in
       ops/firewall/hosts/homeserver-swarm-host-ports.txt. 5070 is unique on the
       homeserver (dionaea keeps 5060), so the guard's port match cannot hit
-      unrelated traffic (#3769).
+      unrelated traffic (APIARY-3769).
     - The database volume is the existing Compose volume
       honeypot-sentrypeer_sentrypeer-db (external), so the SIP bad-actor history
       carries over and the rollback copy still sees the same data.
@@ -49,7 +49,7 @@ stack:
 
     Swarm reads this integer as decimal: 1023 is octal 1777 (sticky,
     world-writable). `mode: 1777` mounted as octal 3361, so the
-    sentrypeer user could not create its config directory (#3593).
+    sentrypeer user could not create its config directory (APIARY-3593).
   environment:
     TZ: Europe/Berlin
   volumes:

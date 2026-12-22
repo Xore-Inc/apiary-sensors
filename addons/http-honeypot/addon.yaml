@@ -1,6 +1,6 @@
-# http-honeypot as an add-on (#4112). Enabled: this manifest owns the stack file, the image digests,
-# the guard rows and the Filebeat entries; edit it and run `scripts/apiary addon render`.
-# Re-pin with `scripts/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
+# http-honeypot as an add-on (APIARY-4112). Enabled: this manifest owns the stack file, the image digests,
+# the guard rows and the Filebeat entries; edit it and run `tools/apiary addon render`.
+# Re-pin with `tools/apiary addon repin` (docs/addons/EXAMPLE.md, "Re-pins").
 apiVersion: apiary.addon/v1
 name: http-honeypot
 kind: sensor
@@ -11,13 +11,13 @@ description: >-
 issues: [3593, 4112]
 image:
   ref: ghcr.io/xore-inc/honeypot-http-honeypot@sha256:d091f79a311f2f7df5c8c7eeaa2451e27dfa25d5898ef585aec3bce43d1f370a
-  source: arcane/home/honeypot-http/http-honeypot
+  source: addons/http-honeypot/images/http-honeypot
 stack:
   name: sensor-http
   service: http
   subnet: 10.200.10.0/24
   header: |
-    #3593 (phase 6): the web decoy hp-http (http-honeypot) as a sensor stack,
+    APIARY-3593 (phase 6): the web decoy hp-http (http-honeypot) as a sensor stack,
     pinned to the homeserver. Same container as the http-honeypot service in
     arcane/home/honeypot-http/compose.yml, which stays defined as the rollback
     (see README.md next to this file). api-honeypot, the second service of that
@@ -28,9 +28,9 @@ stack:
       10.8.0.2 only). home-swarm-host-guard.sh drops NEW flows to 19081 unless
       they come from the VPS hub on wg0; the port is listed in
       ops/firewall/hosts/homeserver-swarm-host-ports.txt. 19081 is a unique
-      host port, so the guard's port match cannot hit unrelated traffic (#3769).
+      host port, so the guard's port match cannot hit unrelated traffic (APIARY-3769).
     - `security_opt` is not supported. Gate for moving before the homeserver
-      gets daemon-wide no-new-privileges (#3593): non-root (65534), cap_drop
+      gets daemon-wide no-new-privileges (APIARY-3593): non-root (65534), cap_drop
       ALL, read_only, and no setuid/setgid file in the image (FROM scratch,
       checked on this digest 2026-11-01).
     - The healthcheck is restated (the image's HEALTHCHECK is the same) because
