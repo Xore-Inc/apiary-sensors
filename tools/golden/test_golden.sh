@@ -36,6 +36,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 ES_IMAGE="docker.elastic.co/elasticsearch/elasticsearch:9.6.0@sha256:af6b869f3145a0f58406a780a6a212e50f54ab52f7eee94b402790d45858cb17"
+
 cannot_run() {
   if [ -n "${CI:-}" ]; then
     echo "FAIL: $*; nothing was compared" >&2; exit 1

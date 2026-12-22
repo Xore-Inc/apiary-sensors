@@ -10,8 +10,7 @@ homeserver. Same image digest and flags as the Compose Redis it replaced:
   volume. `analysis/backup-honeypot.sh` and `scripts/backup-essentials.sh` back
   it up by volume name, so nothing changes there.
 - **One writer:** two Redis on one AOF directory corrupt it. The stack landed
-  with `replicas: 0`, updates and rollbacks are stop-first, and the Compose
-  `canarytokens-redis` sits behind `profiles: [legacy]`.
+  with `replicas: 0`, and updates and rollbacks are stop-first.
 - **Network:** overlay `canarytokens-redis_store` (10.200.35.0/24, internal,
   encrypted, attachable), `endpoint_mode: dnsrr`. Never a published port: 6379
   is a decoy port that portbridge forwards to 10.8.0.2.

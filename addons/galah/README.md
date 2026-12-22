@@ -9,7 +9,7 @@ The image is the GHCR build of `addons/galah/images/galah`.
 Privilege gate (APIARY-3593 audit, 2026-11-08): the image keeps Debian's stock
 setuid/setgid tools (`su`, `passwd`, `mount`, `chfn`, ...) and has no file
 capability (`getcap -r` on the exported image). The running service never
-execs them: the live Compose container already runs with
+execs them: the service runs with
 `no-new-privileges`, which makes them inert, and works. The stack sets
 `security_opt: [no-new-privileges:true]` per service (Arcane's stack deploy
 carries it into the service spec), with `cap_drop: ALL`, `read_only` and the

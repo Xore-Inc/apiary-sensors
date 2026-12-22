@@ -12,8 +12,7 @@ GHCR build of the same source as the Compose service
 (`addons/conpot/images/conpot`), like the five persona
 stacks.
 
-This was the last Compose sensor without a recorded exception. It was held
-because its ports are low or shared (APIARY-3769); since APIARY-3805 the guard drops only
+Since APIARY-3805 the guard drops only
 DNATed flows, so listing these ports no longer touches container-to-container
 traffic, and no other service on the homeserver binds them.
 

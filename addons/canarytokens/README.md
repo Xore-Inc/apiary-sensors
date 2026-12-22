@@ -11,9 +11,6 @@ stack; the three Redis clients join its overlay and call it
 `canarytokens-redis_redis`, so `hp-canarytokens-redis-relay` is out of the
 path. The images are the GHCR builds of the Compose `build:` directories.
 
-The Compose services stay as `legacy` rollback copies, and the
-`honeypot-canarytokens` sync is files-only (`redeployPolicy: never`).
-
 | Port | Service | Reached by |
 |---|---|---|
 | tcp 19426 | frontend :8082 | the dashboard backend (local bridge) |
