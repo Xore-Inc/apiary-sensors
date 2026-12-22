@@ -30,7 +30,7 @@
 # (docs/community-threat-intel-sharing.md).
 # uv (#4460): the official image, pinned by digest. It is copied into the
 # build stage only; the final image gets the venv, not uv.
-FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 FROM ghcr.io/xore-inc/base-python:3.15-slim@sha256:da3c44e44a68c7b1404d5a54e053d24cef3ef22c941c50705576eaeab2cb11e7 AS build
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
