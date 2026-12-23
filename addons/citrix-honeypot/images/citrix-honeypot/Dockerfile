@@ -1,6 +1,6 @@
 # Citrix ADC/NetScaler Gateway decoy (CVE-2019-19781), Go port of
 # t3chn0m4g3/CitrixHoneypot (#238, #414) -- see main.go's own doc comment.
-FROM ghcr.io/xore-inc/base-golang:1.27-alpine@sha256:70318abd95aac5fd9f24cc7dd7a7c72b400cdada7b8c750cd3088be61d285707 AS build
+FROM ghcr.io/xore-inc/base-golang:1.27-alpine@sha256:f8a78bed8dd70c18bfb7147d906a13b8089868a2a3241e5a8c6ee8e69044dc98 AS build
 WORKDIR /src
 COPY go.mod .
 COPY *.go ./

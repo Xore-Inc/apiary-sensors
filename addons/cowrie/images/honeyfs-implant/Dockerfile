@@ -2,7 +2,7 @@
 # and why. Matches canarytokens-adapter/Dockerfile's own scratch-based
 # shape (this repo's own small internal-only service, nothing to vendor).
 
-FROM ghcr.io/xore-inc/base-golang:1.27-alpine@sha256:70318abd95aac5fd9f24cc7dd7a7c72b400cdada7b8c750cd3088be61d285707 AS builder
+FROM ghcr.io/xore-inc/base-golang:1.27-alpine@sha256:f8a78bed8dd70c18bfb7147d906a13b8089868a2a3241e5a8c6ee8e69044dc98 AS builder
 WORKDIR /src
 COPY go.mod ./
 COPY main.go ./
