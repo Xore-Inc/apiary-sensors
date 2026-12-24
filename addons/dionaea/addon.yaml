@@ -10,7 +10,7 @@ description: >-
   connections, and the incident stream with its own index.
 issues: [565, 747, 3587, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-dionaea@sha256:33365d8d55951aacbb945123774c489e8dd1012cfaacd733e8f53caf4179c249
+  ref: ghcr.io/xore-inc/honeypot-dionaea@sha256:351e4adc322f171b39a0b97ba05a2bb05f5e273fe0cc8f203dd44b0c9e4228c8
   source: addons/dionaea/images/dionaea
 stack:
   name: sensor-dionaea
@@ -70,7 +70,7 @@ stack:
   compose:
     services:
       dionaea:
-        image: ghcr.io/xore-inc/honeypot-dionaea@sha256:33365d8d55951aacbb945123774c489e8dd1012cfaacd733e8f53caf4179c249
+        image: ghcr.io/xore-inc/honeypot-dionaea@sha256:351e4adc322f171b39a0b97ba05a2bb05f5e273fe0cc8f203dd44b0c9e4228c8
         entrypoint:
           - /bin/sh
           - -c
