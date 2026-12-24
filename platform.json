@@ -1053,7 +1053,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-endlessh-honeypot",
-      "digest": "sha256:31eee466d163280bf139335a43c8a33a2409ba705e5810fe6659a2db9364d476",
+      "digest": "sha256:37c79249b580c9f3266eb19a13d9e237f3e126d0efe00f42db8b08ac566b2f6e",
       "stacks": [
         "sensor-endlessh"
       ]
