@@ -9,7 +9,7 @@ description: >-
   Adaptive SSH, LDAP, HTTP and MCP decoy (vendored beelzebub).
 issues: [1418, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-beelzebub@sha256:7e84a6137af34aeec08e6a806c0254c765b524c48740b685efa81ef19832e9de
+  ref: ghcr.io/xore-inc/honeypot-beelzebub@sha256:317784d5c480e9c4d513a783520d85e213c462b96064a0d80a8a59fb7af58bcf
   source: addons/beelzebub/images/beelzebub
 stack:
   name: sensor-beelzebub

@@ -10,7 +10,7 @@ description: >-
   application entity titles.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-dicompot@sha256:ab3c628bf265137c0ea637fd2e21de67edcc00ac9206d2f0721cb574253f6508
+  ref: ghcr.io/xore-inc/honeypot-dicompot@sha256:9e5faa4c470937b13379f936e49ada445b08eb955564407a069a03234c62e4ee
   source: addons/dicompot/images/dicompot
 stack:
   name: sensor-dicompot

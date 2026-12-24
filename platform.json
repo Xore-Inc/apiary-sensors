@@ -952,42 +952,42 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-beelzebub",
-      "digest": "sha256:7e84a6137af34aeec08e6a806c0254c765b524c48740b685efa81ef19832e9de",
+      "digest": "sha256:317784d5c480e9c4d513a783520d85e213c462b96064a0d80a8a59fb7af58bcf",
       "stacks": [
         "sensor-beelzebub"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-canarytokens-adapter",
-      "digest": "sha256:64545c5a7ccf8f585ee55823c28da938362ef5a43273db88428057818fe7be05",
+      "digest": "sha256:16ee09ce91d18db7da650de220e0c3021b8e126fa5824dd496395f79d85fb1fc",
       "stacks": [
         "canarytokens"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-canarytokens-http-router",
-      "digest": "sha256:74468a539c08aa28200e33b6764a1955ed5e7b7dc8b4defecb74f894fd004178",
+      "digest": "sha256:018469d0c1561681e4327d9b000b535b6620212ce65654a739fb2f5b476e9cd3",
       "stacks": [
         "canarytokens"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-canarytokens",
-      "digest": "sha256:d03f9513ba36f94e9ad62f6caffa7c85b972baf3563b0583f6dda09c20b8560a",
+      "digest": "sha256:3b3c22756635ee22dfc169b4b25564cad4ba5154aba218be39f8f1fa668e1e14",
       "stacks": [
         "canarytokens"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-cisco-asa-honeypot",
-      "digest": "sha256:a64cd14736f394b34240b121e28e4235a2a8decc95bf1f8747ecdbbe89cb843a",
+      "digest": "sha256:703eed87039dd1c6e326713e416dfddf4f0d013462a8ea054090ae9f4ef75ace",
       "stacks": [
         "sensor-cisco-asa"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-citrix-honeypot",
-      "digest": "sha256:64cedd830cfebb9045acd3a63089d8e422c9f82b72942869e24d5193f62a5d9e",
+      "digest": "sha256:526008dd6f3f950ba450d7ecfa6c18ebec3d1dfd2bcd690776535ac58161270c",
       "stacks": [
         "sensor-citrix"
       ]
@@ -1006,14 +1006,14 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-cowrie",
-      "digest": "sha256:a798456ca5cffe5c04c1e51c287a3a4de12aaf3206f58e581d14ab1708c702fd",
+      "digest": "sha256:d9775ab5d2e1c69d8653317e0bc1d06e2c6ef2b5ba95d087e4b6d4decb8a27f1",
       "stacks": [
         "sensor-cowrie"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-dicompot",
-      "digest": "sha256:ab3c628bf265137c0ea637fd2e21de67edcc00ac9206d2f0721cb574253f6508",
+      "digest": "sha256:9e5faa4c470937b13379f936e49ada445b08eb955564407a069a03234c62e4ee",
       "stacks": [
         "sensor-dicompot"
       ]
@@ -1034,7 +1034,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-dns-honeypot",
-      "digest": "sha256:3a935ac49031099a51d74a7bdac238edbf8e0f5a3b6aeab2168343429551bde9",
+      "digest": "sha256:d899c3fcdf587f15a8de576dd81f8ab71e7f8acb2db80a3456917e0ec0c23392",
       "stacks": [
         "sensor-dns-honeypot"
       ]
@@ -1055,35 +1055,35 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-galah-llm-broker",
-      "digest": "sha256:c220e13d5a116e3ca46f54b8f1dafa24f76638282881c7d2550cacc6173f0d0d",
+      "digest": "sha256:e75c9e0fb8f8c4fe6bb01d9b5a8062293f9743d4ffd30cff22e0df813881e919",
       "stacks": [
         "galah-broker"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-galah",
-      "digest": "sha256:fe01be2f6fa151ba50d2660f52fec228c2a70969b9262ba22d67fca2742a1a79",
+      "digest": "sha256:cb452afcd6e5788601e867b2cbaf3bc2653b6de11f45c1147cbb0c049da810f2",
       "stacks": [
         "sensor-galah"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-hellpot",
-      "digest": "sha256:b89b0ba76dd0713e18b327432b99603415b3e78c4a9d91cda3167bc9d5732c05",
+      "digest": "sha256:8078b335004ef855b2010d96a5b3189188e1fea89ffd12a5307af2f65f2c0ca1",
       "stacks": [
         "sensor-hellpot"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-honeyfs-implant",
-      "digest": "sha256:f5e63aee1bdb5c9962eddf971cfa132b4a041f9b9c7533a29b5bb1d7967144c3",
+      "digest": "sha256:7776e89f4489d4d90da1706fb8ab781af5b7052be0170eb432c6ade7c71f9832",
       "stacks": [
         "honeyfs-implant"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-http-honeypot",
-      "digest": "sha256:d091f79a311f2f7df5c8c7eeaa2451e27dfa25d5898ef585aec3bce43d1f370a",
+      "digest": "sha256:ed65fa1fdeb663ec45929aafbda9c20fac8da185d60b96fa2f4fe486052811d4",
       "stacks": [
         "sensor-api-honeypot",
         "sensor-http"
@@ -1091,7 +1091,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-mailoney",
-      "digest": "sha256:ce92e88771fe97d2f0a7edb57c66d29dd138c757558d73d681b12bdedee6c154",
+      "digest": "sha256:0022035ed58d9ef777610d4c2db09d280a0e23a1192a830c66f67388c73411fa",
       "stacks": [
         "sensor-mailoney"
       ]
@@ -1105,7 +1105,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-rdp-honeypot",
-      "digest": "sha256:97c9846e9f2aa3cc2101c2e074499f88a92f5183e282e4f67bd6a73e1d12b8b8",
+      "digest": "sha256:256a18e3a47efa71fb8f2e82687eea71cd855e72ffa482a8bb4ac3fa2a82434a",
       "stacks": [
         "sensor-rdp"
       ]
@@ -1119,35 +1119,35 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-snare",
-      "digest": "sha256:2ac7129524b3e65a6aae0be3f4e32bd336110469afbb795eba7c58028597d2f9",
+      "digest": "sha256:eba98dbe43e58acfdc24bcbb16d7d83f03eaff798a726226da8fb48f1313caba",
       "stacks": [
         "sensor-snare"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-sonicwall-sma-honeypot",
-      "digest": "sha256:67ca2bf926a4a4c86562bf315b72399161255634fb3bf8d52acf5e425c70082b",
+      "digest": "sha256:be311db2ad9ff973f1937ec8b399c5b414dc48bab7bf2cbff55fe58f99aff2fc",
       "stacks": [
         "sensor-sonicwall-sma"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-tanner-phpox",
-      "digest": "sha256:a6ea2c4f49ee49f3eacb01ed77b1157813f49e4c73bb4e269a1ad36f07e6bd27",
+      "digest": "sha256:384cc125f7e8f3ee46de7ebe17985b00add009c7c097f368847c1fb1a855d965",
       "stacks": [
         "tanner"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-tanner",
-      "digest": "sha256:80a582a9279bca7fb7e6bb07394f6848aad25532d65ccf8b0594ea4fcb296a2b",
+      "digest": "sha256:d66587a8f391bfc259a5c5f4d1c0a8b5e85227472952219c0e76cc90b967ab5e",
       "stacks": [
         "tanner"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-tftp-relay",
-      "digest": "sha256:d2275ab54a17a0e290cab0861fe502c02a602be426341607e0989ef8b2f7e79b",
+      "digest": "sha256:7cc13e57f61e94adfc871da6f23cbf4909f884d2969bb7d286e3024caf2c77b9",
       "stacks": [
         "sensor-dionaea"
       ]
