@@ -952,7 +952,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-beelzebub",
-      "digest": "sha256:6501357c4877ed89dafd8e6cace28222b2e67829b8b291d0c52d94e00df4891d",
+      "digest": "sha256:7e84a6137af34aeec08e6a806c0254c765b524c48740b685efa81ef19832e9de",
       "stacks": [
         "sensor-beelzebub"
       ]
@@ -1041,7 +1041,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-elasticpot",
-      "digest": "sha256:fe378abe1c0c4f949118211852b16f6705d50978beff8b175aaa577df6910d8d",
+      "digest": "sha256:f004125cac83b7f939f3c651ae95e7b38a3bf3a1a95752af01c81556147e11d9",
       "stacks": [
         "sensor-elasticpot"
       ]
@@ -1105,14 +1105,14 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-rdp-honeypot",
-      "digest": "sha256:a51ed0bb5ad2a2fd748071d72c3cade7216f7ab630bc38ef934fb9e4bfd62581",
+      "digest": "sha256:97c9846e9f2aa3cc2101c2e074499f88a92f5183e282e4f67bd6a73e1d12b8b8",
       "stacks": [
         "sensor-rdp"
       ]
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-sentrypeer",
-      "digest": "sha256:641b5404f1d009d5b72945aad40401e08a53aaddb403b41945e0fb1f8afb5138",
+      "digest": "sha256:86c9c3fe4ec1d7b16e35b968150c5d41bba98761401830f41238d894de0a4c80",
       "stacks": [
         "sensor-sentrypeer"
       ]
