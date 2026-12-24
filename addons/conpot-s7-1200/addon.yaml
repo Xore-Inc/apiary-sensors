@@ -9,7 +9,7 @@ description: >-
   Conpot, Siemens S7-1200 persona.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-conpot@sha256:d72ce0f9aa2ba726cd1d08d8bc6b56bec489fbb9306d13855df855b52adb9677
+  ref: ghcr.io/xore-inc/honeypot-conpot@sha256:5b9b23524d8a4b63c64a3416e67c246130ecf34bd97c586acd403d0e97e54c99
   source: addons/conpot/images/conpot
 stack:
   name: sensor-conpot-s7-1200
