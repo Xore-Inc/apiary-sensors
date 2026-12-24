@@ -3,8 +3,7 @@
 The multi-protocol decoy `hp-multipot` as a swarm stack pinned to the homeserver
 (`node.labels.sensor == true`). Same image (GHCR, pinned by digest from the
 `image-digests` manifest of the Containers run on main `40cb3fa6`) and the same
-environment as the Compose service in `arcane/home/honeypot-multipot/compose.yml`.
-That file stays as the rollback copy on the `legacy` profile.
+environment as under Compose before.
 
 ## Port remap (decided 2026-11-30, Xore approved)
 
@@ -29,7 +28,7 @@ the ports the sensor expects, so events keep `honeypot.port` = the emulated port
 All ten are `:pp` rules on the VPS (PROXY_PROTOCOL=1). The new ports are in
 `ops/firewall/hosts/homeserver-swarm-host-ports.txt`, so
 `home-swarm-host-guard.sh` drops NEW flows to them from anywhere except the VPS
-hub on wg0. The same mapping is in `vps/docker-compose.yml` (RULES).
+hub on wg0. The same mapping is in `swarm/stacks/vps-portbridge/stack.yml` (RULES).
 
 ## Settings of the installation
 
@@ -73,3 +72,8 @@ Elasticsearch answers at any time; all other protocols together get half a
 processor, shared equally between addresses. Commands are answered by a model with
 a fixed amount of work and time; no process is started and no outgoing connection
 is made. A session ends when its client leaves.
+
+## Rollback
+
+`stackctl rollback sensor-multipot` in APIARY brings the previous image digest back.
+Revert the change of the pin as well, or the next deploy applies it again.
