@@ -2896,6 +2896,10 @@
         {
           "label": "record types",
           "field": "qtype"
+        },
+        {
+          "label": "EDNS profiles",
+          "field": "edns_profile"
         }
       ],
       "measures": [
