@@ -4,7 +4,7 @@
 # isolated tanner_docker nested daemon; the homeserver Docker socket is never
 # mounted into an attacker-facing container.
 
-# APIARY-4278: the read-only data files are installed into /opt/tanner/data by the
+# #4278: the read-only data files are installed into /opt/tanner/data by the
 # Dockerfile. /opt/tanner/db is NOT one of them: it is the SQLite emulator's
 # writable working directory (EMULATORS.root_dir + "db/"), a tmpfs in compose.
 DATA:
