@@ -18,7 +18,7 @@
 # the attacker's address instead of the hub peer 10.8.0.1.
 services:
   dicompot:
-    image: ghcr.io/xore-inc/honeypot-dicompot@sha256:ab3c628bf265137c0ea637fd2e21de67edcc00ac9206d2f0721cb574253f6508
+    image: ghcr.io/xore-inc/honeypot-dicompot@sha256:9e5faa4c470937b13379f936e49ada445b08eb955564407a069a03234c62e4ee
     ports:
     - target: 11112
       published: 11112
