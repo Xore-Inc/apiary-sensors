@@ -1,0 +1,7 @@
+# One entry per hash-pinned lock: the requirements file, then extra resolver flags
+# (apiary-build tools/python-locks.sh). cowrie builds on trixie's python3.
+addons/cowrie/images/cowrie/requirements.cowrie.txt --python-version 3.13
+addons/elasticpot/images/elasticpot/requirements.elasticpot.txt
+addons/tanner/images/tanner/requirements.tanner.txt
+addons/snare/images/snare/requirements.snare.txt --no-annotate
+addons/mailoney/images/mailoney/requirements.mailoney.txt

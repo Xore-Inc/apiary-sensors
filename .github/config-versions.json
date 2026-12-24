@@ -1,0 +1,12 @@
+{
+  "sensor-cowrie_dmi_board_name_v1": "6bbc4e1d8b2d5d5cc5ec62ff393970552ad6e5581f190fdee38db5670e3d0aaf",
+  "sensor-cowrie_dmi_product_name_v1": "65d863e59c54cf15c8c48c39e75869bd1dc82d4af43d06dcd9b1d8a3b1129014",
+  "sensor-cowrie_dmi_sys_vendor_v1": "4efe6e1c8605ffa4df55fbe331e1bf16327a10e4d0de82ccda69c2565efdbcfa",
+  "sensor-dionaea_svc_ftp_v1": "1843f6015b9b50224e9b2fde3e4b2244e5f2297c04e7d827891829e51e886529",
+  "sensor-dionaea_svc_printer_v1": "756591407e944af7f8c77924859f8f05c0ca5ce0cec861e255bc5a5c45ddceed",
+  "sensor-dionaea_svc_sip_v1": "6b1aa2c1b288ab10fd3af6d467764faed9a52cac2a8350bd86b0079699a6a8a3",
+  "sensor-dionaea_svc_smb_v1": "dd51552facf5cd92fcec0ae93356d1a899f26082337e02b232d3a1540a9bd43d",
+  "sensor-dionaea_svc_tftp_v1": "4c6d61025efa144acbfdfe9ab02779bc568b9db254acc9cf3e6c6ee6d68cc786",
+  "sensor-dionaea_svc_upnp_v1": "620c480bbb9474bdbe030b87dd720721e94577bae8d7731c985f08ba36c75fa9",
+  "tanner_config_v1": "98768b884e465ab9282291a89e86532c835cbd612809e56512adb3e56674ca04"
+}
