@@ -126,7 +126,8 @@ than left to be re-derived:
   fidelity, isolation, provenance, maintenance cost, and an explicit
   out-of-scope list (no auth bypass, no deserialization, no command execution,
   no network callbacks, no vulnerable FMC image) — is documented in
-  [`docs/research/3214-fmc-inert-persona.md`](https://github.com/Xore-Inc/APIARY/blob/main/docs/research/3214-fmc-inert-persona.md).
+  [the rules for such a decoy](https://github.com/Xore-Inc/APIARY/blob/main/docs/understand/decisions.md#rules-for-a-decoy-that-imitates-a-management-console)
+  and in [APIARY-3214](https://github.com/Xore-Inc/APIARY/issues/3214).
   The build is undecided and the note deliberately does not argue for one: the
   coverage it would add is attraction and product context, and it
   structurally cannot add bypass-success or policy-change evidence.
