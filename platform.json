@@ -3549,6 +3549,10 @@
         {
           "label": "Captured bytes",
           "field": "data"
+        },
+        {
+          "label": "Kept file (SHA-256)",
+          "field": "shasum"
         }
       ],
       "tops": [
