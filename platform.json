@@ -973,7 +973,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-canarytokens",
-      "digest": "sha256:629f23d356bcfab53c571bb3d0847af95af738c360c3c663691745671ecf9cd0",
+      "digest": "sha256:d03f9513ba36f94e9ad62f6caffa7c85b972baf3563b0583f6dda09c20b8560a",
       "stacks": [
         "canarytokens"
       ]
@@ -994,7 +994,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-conpot",
-      "digest": "sha256:51aebb2632bb4abc43dc5b278eb41395175a4e6df82f65f7c6cddab495325d6d",
+      "digest": "sha256:d72ce0f9aa2ba726cd1d08d8bc6b56bec489fbb9306d13855df855b52adb9677",
       "stacks": [
         "sensor-conpot",
         "sensor-conpot-guardian",
@@ -1020,7 +1020,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-dionaea",
-      "digest": "sha256:71ff02cbae5dc7cc8daf2c6a314bcd52eb734b8a541c6c9887220587f39e4d22",
+      "digest": "sha256:33365d8d55951aacbb945123774c489e8dd1012cfaacd733e8f53caf4179c249",
       "stacks": [
         "sensor-dionaea"
       ]
@@ -1034,7 +1034,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-dns-honeypot",
-      "digest": "sha256:e7e4563d5537c4234998377dada49e5a0b6e8364600764db3ca7381c4df6985e",
+      "digest": "sha256:3a935ac49031099a51d74a7bdac238edbf8e0f5a3b6aeab2168343429551bde9",
       "stacks": [
         "sensor-dns-honeypot"
       ]
@@ -1119,7 +1119,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-snare",
-      "digest": "sha256:2e31a27cfaf30f411ecf2e51b962bb693033e827e27f33e4f9b3da5ae62bc109",
+      "digest": "sha256:2ac7129524b3e65a6aae0be3f4e32bd336110469afbb795eba7c58028597d2f9",
       "stacks": [
         "sensor-snare"
       ]
@@ -1963,7 +1963,7 @@
       "columns": [
         {
           "header": "protocol",
-          "field": "data_type",
+          "field": "protocol",
           "badge": "info"
         },
         {
@@ -1985,7 +1985,7 @@
       "tops": [
         {
           "label": "protocols",
-          "field": "data_type"
+          "field": "protocol"
         },
         {
           "label": "requests",
@@ -2040,7 +2040,7 @@
       "columns": [
         {
           "header": "protocol",
-          "field": "data_type",
+          "field": "protocol",
           "badge": "info"
         },
         {
@@ -2062,7 +2062,7 @@
       "tops": [
         {
           "label": "protocols",
-          "field": "data_type"
+          "field": "protocol"
         },
         {
           "label": "requests",
@@ -2117,10 +2117,7 @@
       "columns": [
         {
           "header": "protocol",
-          "field": [
-            "data_type",
-            "protocol"
-          ],
+          "field": "protocol",
           "badge": "info"
         },
         {
@@ -2187,7 +2184,7 @@
       "columns": [
         {
           "header": "protocol",
-          "field": "data_type",
+          "field": "protocol",
           "badge": "info"
         },
         {
@@ -2209,7 +2206,7 @@
       "tops": [
         {
           "label": "protocols",
-          "field": "data_type"
+          "field": "protocol"
         },
         {
           "label": "requests",
@@ -2269,7 +2266,7 @@
       "columns": [
         {
           "header": "protocol",
-          "field": "data_type",
+          "field": "protocol",
           "badge": "info"
         },
         {
@@ -2291,7 +2288,7 @@
       "tops": [
         {
           "label": "protocols",
-          "field": "data_type"
+          "field": "protocol"
         },
         {
           "label": "requests",
@@ -2351,7 +2348,7 @@
       "columns": [
         {
           "header": "protocol",
-          "field": "data_type",
+          "field": "protocol",
           "badge": "info"
         },
         {
@@ -2373,7 +2370,7 @@
       "tops": [
         {
           "label": "protocols",
-          "field": "data_type"
+          "field": "protocol"
         },
         {
           "label": "requests",

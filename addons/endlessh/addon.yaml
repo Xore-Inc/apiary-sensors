@@ -20,8 +20,6 @@ stack:
   subnet: 10.200.9.0/24
   header: |
     APIARY-3593 (phase 6): the endlessh SSH tarpit as a sensor stack, pinned to the homeserver.
-    arcane/home/honeypot-endlessh/compose.yml stays defined as the Compose rollback
-    (addons/endlessh/README.md).
 
     Differences a stack forces, and what covers them:
     - The port publishes in `mode: host` on every node address (Compose bound

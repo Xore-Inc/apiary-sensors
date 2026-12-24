@@ -3,9 +3,8 @@
 This stack moves the existing stateless `galah-llm-broker` process from the
 homeserver Compose project into Arcane GitOps Swarm. It deliberately has no
 published port or host mount. The front overlay contains Galah and the broker;
-the back overlay contains the broker and Ollama. Galah never joins the Ollama
-network. Both overlays are attachable (for the remaining Compose containers),
-encrypted, and use the fleet's 1310 overlay MTU.
+the broker reaches Ollama on the `llm` stack's overlay. Galah never joins the Ollama
+network. Both overlays are encrypted and use the fleet's 1310 overlay MTU.
 
 The image is pinned to
 `sha256:e7f48b58804f3c19766190eba95c33aa96df5a83cb7e5e17d091a107cc032886`,
@@ -23,7 +22,7 @@ changed since `60a03cb6`. The previous pin (`sha256:5f6ce56a…`, built from
 `81a8d574`) predates APIARY-3688 and has no in-flight cap. With that image,
 `MAX_INFLIGHT` below would be silently ignored.
 
-## Compose coupling: Swarm must exist before Ollama and Galah start
+## Networks
 
 Two Compose files outside this stack now attach to its overlays as
 `external: true` networks:

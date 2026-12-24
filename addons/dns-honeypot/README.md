@@ -5,8 +5,7 @@
 The DNS reflection bait `hp-dns-honeypot` as a swarm stack pinned to the
 homeserver (`node.labels.sensor == true`). Same image (GHCR, pinned by digest from
 the `image-digests` manifest of the Containers run on main `40cb3fa6`) and the same
-environment as the Compose service in `arcane/home/honeypot-dns-honeypot/compose.yml`.
-That file stays as the rollback copy on the `legacy` profile.
+environment as under Compose before.
 
 ## Port remap (decided 2026-11-30, Xore approved)
 
