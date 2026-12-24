@@ -3,3 +3,25 @@
 images:
   - image: endlessh-honeypot
     context: addons/endlessh/images/endlessh-honeypot
+  - image: http-honeypot # also runs as api-honeypot
+    context: addons/http-honeypot/images/http-honeypot
+  - image: cisco-asa-honeypot
+    context: addons/cisco-asa-honeypot/images/cisco-asa-honeypot
+  - image: citrix-honeypot
+    context: addons/citrix-honeypot/images/citrix-honeypot
+  - image: dnp3-honeypot
+    context: addons/dnp3/images/dnp3-honeypot
+  - image: rdp-honeypot
+    context: addons/rdp-honeypot/images/rdp-honeypot
+  - image: sonicwall-sma-honeypot
+    context: addons/sonicwall-sma-honeypot/images/sonicwall-sma-honeypot
+  - image: beelzebub
+    context: addons/beelzebub/images/beelzebub
+  - image: galah
+    context: addons/galah/images/galah
+  - image: galah-llm-broker
+    context: addons/galah/images/galah-llm-broker
+  - image: sentrypeer
+    context: addons/sentrypeer/images/sentrypeer
+  - image: hellpot
+    context: addons/hellpot/images/hellpot
