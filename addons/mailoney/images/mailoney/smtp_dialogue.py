@@ -38,7 +38,7 @@ MAX_RECORDED_LINES = 20
 MAX_RECORDED_CHARS = 512
 BASE64_LINE = re.compile(r"[A-Za-z0-9+/]{4,}={0,2}")
 URL_LOGIN = re.compile(r"(?<=://)([^/@\s:]*):([^/@\s]*)@")
-ASSIGNED_PASSWORD = re.compile(r"(?i)\b(pass(?:word|wd)?|pwd)=([^&;\s]+)")
+PASSWORD_ASSIGNMENT = re.compile(r"(?i)\b(pass(?:word|wd)?|pwd)=([^&;\s]+)")
 
 
 def wire(text):
@@ -144,9 +144,9 @@ def separate_secret(line, auth_tried):
     found = URL_LOGIN.search(line)
     if found:
         return URL_LOGIN.sub("", line), {"username": found[1], "password": found[2]}
-    found = ASSIGNED_PASSWORD.search(line)
+    found = PASSWORD_ASSIGNMENT.search(line)
     if found:
-        return ASSIGNED_PASSWORD.sub(r"\1=", line), {"password": found[2]}
+        return PASSWORD_ASSIGNMENT.sub(r"\1=", line), {"password": found[2]}
     return line, {}
 
 

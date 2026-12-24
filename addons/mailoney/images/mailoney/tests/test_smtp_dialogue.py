@@ -250,8 +250,8 @@ class UnknownLines(unittest.TestCase):
                 "AGJvYgBTZWNyZXQ=",
             ),
             (
-                "GET http://bob:Secret@example.org/ HTTP/1.1",
-                "get http://example.org/ http/1.1",
+                "GET http://bob:Secret@host.test/ HTTP/1.1",
+                "get http://host.test/ http/1.1",
                 "bob",
                 "Secret",
             ),
