@@ -45,6 +45,10 @@ cannot_run() {
 }
 command -v docker >/dev/null 2>&1 || cannot_run "docker is not installed"
 docker info >/dev/null 2>&1 || cannot_run "docker daemon is not reachable"
+# Filebeat's files have to belong to whoever runs this test. A rootless engine maps every
+# user of a container to a sub-user of the account, except root, which is the account itself.
+fb_user="$(id -u)"
+[[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]] || fb_user=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 apiary="$tmp/apiary"
@@ -153,7 +157,7 @@ run_pass() {
   while IFS= read -r -d '' f; do
     [ "$(stat -c %s "$f")" -ge 1024 ] || fail "addons/$name: ${f#"$work/"} is under 1 KiB (Filebeat would ignore it)"
   done < <(find "$work/logs" -type f -print0)
-  docker run --rm --user "$(id -u)" \
+  docker run --rm --user "$fb_user" \
     -v "$work/logs:/logs:ro" -v "$config:/usr/share/filebeat/filebeat.yml:ro" \
     -v "$work/out:/out" -v "$work/data:/fbdata" \
     "$FB_IMAGE" filebeat --once -e --strict.perms=false -E path.data=/fbdata \
