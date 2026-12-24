@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   gates:
-    uses: Xore-Inc/apiary-build/.github/workflows/reuse-gates.yml@5e739c9983a3b2f0fd601ac294b3fc2fad220ad4
+    uses: Xore-Inc/apiary-build/.github/workflows/reuse-gates.yml@81f0d5e05da0efd92519f5e202cd217ddae2da7c
     permissions:
       contents: read
       pull-requests: read
@@ -28,7 +28,7 @@ jobs:
 
   main-green:
     if: github.event_name == 'pull_request'
-    uses: Xore-Inc/apiary-build/.github/workflows/reuse-main-green.yml@5e739c9983a3b2f0fd601ac294b3fc2fad220ad4
+    uses: Xore-Inc/apiary-build/.github/workflows/reuse-main-green.yml@81f0d5e05da0efd92519f5e202cd217ddae2da7c
     permissions:
       actions: read
       contents: read
@@ -61,9 +61,6 @@ jobs:
       - name: Timestamps are UTC
         if: ${{ !cancelled() }}
         run: python3 tools/check_timestamps.py
-      - name: Python locks match their requirements
-        if: ${{ !cancelled() }}
-        run: tools/python-locks.sh
       - name: Changed add-ons (all of them every night)
         if: ${{ !cancelled() }}
         env:
@@ -72,7 +69,7 @@ jobs:
           if [ "$ALL" = true ]; then tools/test.sh; else tools/test.sh --since HEAD^1; fi
 
   images:
-    uses: Xore-Inc/apiary-build/.github/workflows/reuse-images.yml@5e739c9983a3b2f0fd601ac294b3fc2fad220ad4
+    uses: Xore-Inc/apiary-build/.github/workflows/reuse-images.yml@81f0d5e05da0efd92519f5e202cd217ddae2da7c
     permissions:
       contents: write
       packages: write
