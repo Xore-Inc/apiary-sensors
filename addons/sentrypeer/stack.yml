@@ -33,7 +33,7 @@
 # sentrypeer user could not create its config directory (APIARY-3593).
 services:
   sentrypeer:
-    image: ghcr.io/xore-inc/honeypot-sentrypeer@sha256:86c9c3fe4ec1d7b16e35b968150c5d41bba98761401830f41238d894de0a4c80
+    image: ghcr.io/xore-inc/honeypot-sentrypeer@sha256:14a8fb3fc0772cf4e81a0064dfe0c976b4dc19267700c2e1524e0abed642f8f5
     ports:
     - target: 5060
       published: 5070
