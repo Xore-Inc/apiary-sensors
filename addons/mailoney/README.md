@@ -15,6 +15,14 @@ execs them: the live Compose container already runs with
 carries it into the service spec), with `cap_drop: ALL`, `read_only` and the
 image's non-root user.
 
+## Events
+
+`envelope` (`MAIL FROM`, `RCPT TO`), `login`, `mail-body` and `unknown-command`,
+a line that is no SMTP command: at most 20 per session, 512 characters each,
+with `after_message` saying whether a message came first. A password in such a
+line goes into `password`, as from AUTH. The answer to the client is the same
+with and without this logging.
+
 ## Check after a deploy
 
 - the task runs on `supermicro`, `healthy`, with `NoNewPrivs: 1` in
