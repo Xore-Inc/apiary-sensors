@@ -1091,7 +1091,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-mailoney",
-      "digest": "sha256:026200b6a084f2e8842947f82a11367058364aa78ef51abe60749d5101747aa8",
+      "digest": "sha256:ce92e88771fe97d2f0a7edb57c66d29dd138c757558d73d681b12bdedee6c154",
       "stacks": [
         "sensor-mailoney"
       ]
