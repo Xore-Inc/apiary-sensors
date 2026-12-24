@@ -1,5 +1,5 @@
-# One row per image (rules: README.md of Xore-Inc/apiary-build). An image is listed here only
-# once this repository publishes it; until then APIARY does, and never both.
+# One row per image (rules: README.md of Xore-Inc/apiary-build). All sensor images are
+# published here, none in APIARY.
 images:
   - image: endlessh-honeypot
     context: addons/endlessh/images/endlessh-honeypot
