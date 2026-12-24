@@ -1,5 +1,5 @@
-# One row per image (rules: README.md of Xore-Inc/apiary-build). An image is listed here only
-# once this repository publishes it; until then APIARY does, and never both.
+# One row per image (rules: README.md of Xore-Inc/apiary-build). All sensor images are
+# published here, none in APIARY.
 images:
   - image: endlessh-honeypot
     context: addons/endlessh/images/endlessh-honeypot
@@ -25,3 +25,44 @@ images:
     context: addons/sentrypeer/images/sentrypeer
   - image: hellpot
     context: addons/hellpot/images/hellpot
+  - image: conpot
+    context: addons/conpot/images/conpot
+  - image: dicompot
+    context: addons/dicompot/images/dicompot
+  - image: dionaea
+    context: addons/dionaea/images/dionaea
+  - image: tftp-relay
+    context: addons/dionaea/images/tftp-relay
+  - image: dns-honeypot
+    context: addons/dns-honeypot/images/dns-honeypot
+  - image: mailoney
+    context: addons/mailoney/images/mailoney
+  - image: cowrie
+    context: addons/cowrie/images/cowrie
+  - image: honeyfs-implant
+    context: addons/cowrie/images/honeyfs-implant
+  - image: canarytokens
+    context: addons/canarytokens/images/canarytokens
+    findings: "CVE-2025-47273 is reported for the part of setuptools 70.3.0 that pip 26.3 carries; the affected PackageIndex code is not in it"
+  - image: canarytokens-adapter
+    context: addons/canarytokens/images/canarytokens-adapter
+  - image: canarytokens-http-router
+    context: addons/canarytokens/images/canarytokens-http-router
+  - image: snare
+    context: addons/snare/images/snare
+    findings: "CVE-2025-47273 is reported for the part of setuptools 70.3.0 that pip 26.3 carries; the affected PackageIndex code is not in it"
+  - image: tanner
+    context: addons/tanner/images/tanner
+  - image: tanner-phpox
+    context: addons/tanner/images/tanner-phpox
+  - image: tanner-redis
+    context: addons/tanner/images/tanner-redis
+  - image: tanner-sandbox
+    context: addons/tanner/images/tanner-sandbox
+    hold: "the root file system of the emulator VM; its installer in APIARY moves the pin"
+  - image: elasticpot
+    context: addons/elasticpot/images/elasticpot
+    hold: "every restart is a person's decision"
+  - image: multipot
+    context: addons/multipot/images/multipot
+    hold: "every restart is a person's decision"
