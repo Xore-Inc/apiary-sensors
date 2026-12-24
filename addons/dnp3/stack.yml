@@ -20,7 +20,7 @@
 # the attacker's address instead of the hub peer 10.8.0.1.
 services:
   dnp3:
-    image: ghcr.io/xore-inc/honeypot-dnp3-honeypot@sha256:7472f5194610171a1b67d46cfea0bd2f66b87669099ba44725e53fbcabe096c0
+    image: ghcr.io/xore-inc/honeypot-dnp3-honeypot@sha256:f79768a045f4db8310ee44e2f8408348361aee4ec9dc1d30721e144a5fea1043
     ports:
     - target: 20000
       published: 20000

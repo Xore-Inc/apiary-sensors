@@ -10,7 +10,7 @@ description: >-
   malformed frames.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-dnp3-honeypot@sha256:7472f5194610171a1b67d46cfea0bd2f66b87669099ba44725e53fbcabe096c0
+  ref: ghcr.io/xore-inc/honeypot-dnp3-honeypot@sha256:f79768a045f4db8310ee44e2f8408348361aee4ec9dc1d30721e144a5fea1043
   source: addons/dnp3/images/dnp3-honeypot
 stack:
   name: sensor-dnp3
