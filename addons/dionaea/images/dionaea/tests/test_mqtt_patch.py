@@ -22,15 +22,14 @@ SPEC.loader.exec_module(MODULE)
 STAND_IN = (
     "class Handler:\n"
     "\tdef __init__(self):\n"
-    "\t\tself.sent, self.closed = [], False\n"
+    "\t\tself.sent, self.closed, self.passed = [], False, []\n"
     "\tdef send(self, data):\n"
     "\t\tself.sent.append(data)\n"
     "\tdef close(self):\n"
     "\t\tself.closed = True\n"
     + MODULE.OLD_ENTRY
-    + '\t\treturn "upstream path"\n'
-    + MODULE.OLD_METHOD
-    + "\t\tpass\n"
+    + "\t\tself.passed.append(data)\n"
+    + "\t\treturn len(data)\n"
 )
 
 
@@ -97,15 +96,32 @@ def subscribe(mid, *filters):
     return packet(0x82, body)
 
 
+CONNECT = packet(0x10, string(b"MQTT") + b"\x04\x02\x00\x1e" + string(b"c"))
+PING = packet(0xC0, b"")
+
+
+def connected():
+    h = handler()
+    h.handle_io_in(CONNECT)
+    h.passed.clear()
+    return h
+
+
 class MqttPatchTest(unittest.TestCase):
     def replies(self, data):
-        h = handler()
+        h = connected()
         self.assertEqual(h.handle_io_in(data), len(data))
         self.assertFalse(h.closed)
         return [strict(r) for r in h.sent]
 
+    def refused(self, data, h=None):
+        h = h or connected()
+        self.assertEqual(h.handle_io_in(data), len(data))
+        self.assertEqual((h.sent, h.closed), ([], True))
+        return h
+
     def test_suback_has_one_code_per_filter(self):
-        data = subscribe(7, (b"#", 2), (b"$SYS/#", 0), (b"a/+", 1))
+        data = subscribe(7, (b"#", 2), (b"$SYS/#", 0), (b"+/a/#", 1))
         self.assertEqual(self.replies(data), [(0x90, b"\x00\x07\x02\x00\x01")])
         self.assertEqual(Incident.seen[0].subscribetopic, b"#")
         self.assertEqual(Incident.seen[0].subscribemessageid, 7)
@@ -118,6 +134,11 @@ class MqttPatchTest(unittest.TestCase):
         self.assertEqual(self.replies(data), [(0x40, b"\x00\x09")])
         self.assertEqual(Incident.seen[0].publishmessage, b"x" * 300)
 
+    def test_a_long_message_is_cut_and_marked(self):
+        for size, kept in ((8192, b"x" * 8192), (9000, b"x" * 8192 + b" [cut]")):
+            self.replies(packet(0x30, string(b"a") + b"x" * size))
+            self.assertEqual(Incident.seen[0].publishmessage, kept)
+
     def test_unsubscribe_gets_unsuback(self):
         data = packet(0xA2, b"\x00\x05" + string(b"#") + string(b"a/b"))
         self.assertEqual(self.replies(data), [(0xB0, b"\x00\x05")])
@@ -129,31 +150,66 @@ class MqttPatchTest(unittest.TestCase):
             data = packet(head, string(b"a") + b"\x00\x03m")
             self.assertEqual(self.replies(data), [(reply, b"\x00\x03")])
 
-    def test_pipelined_requests_are_all_answered(self):
-        data = subscribe(1, (b"a", 0)) + packet(0x32, string(b"a") + b"\x00\x02m")
-        self.assertEqual([r[0] for r in self.replies(data)], [0x90, 0x40])
+    def test_release_and_stray_acknowledgments(self):
+        for head, reply in ((0x50, 0x62), (0x62, 0x70)):
+            self.assertEqual(self.replies(packet(head, b"\x00\x09")), [(reply, b"\x00\x09")])
+        for head in (0x40, 0x70):
+            self.assertEqual(self.replies(packet(head, b"\x00\x09")), [])
+
+    def test_every_packet_of_a_segment_is_handled(self):
+        h = connected()
+        h.handle_io_in(subscribe(1, (b"a", 0)) + PING)
+        self.assertEqual((len(h.sent), h.passed), (1, [PING]))
+        data = packet(0x34, string(b"a") + b"\x00\x02m") + packet(0x62, b"\x00\x02")
+        self.assertEqual([r[0] for r in self.replies(data)], [0x50, 0x70])
+        h = handler()
+        h.handle_io_in(CONNECT + subscribe(1, (b"a", 0)))
+        self.assertEqual((h.passed, len(h.sent)), ([CONNECT], 1))
 
     def test_a_partial_request_waits(self):
-        h = handler()
-        self.assertEqual(h.handle_io_in(subscribe(1, (b"abc", 0))[:-2]), 0)
-        self.assertEqual((h.sent, h.closed), ([], False))
+        data = subscribe(1, (b"abc", 0))
+        for end, used in ((1, 0), (len(data) - 2, 0)):
+            h = connected()
+            self.assertEqual(h.handle_io_in(data[:end]), used)
+            self.assertEqual((h.sent, h.closed), ([], False))
+        h = connected()
+        self.assertEqual(h.handle_io_in(PING + data[:-1]), len(PING))
 
-    def test_malformed_requests_close_the_connection(self):
-        bad = [
+    def test_refused_packets_close_the_connection(self):
+        heads = (0x83, 0x86, 0x92, 0xA3, 0xC2, 0x00, 0xF0, 0x20, 0x90, 0xB0, 0xD0)
+        heads += (0x80, 0xA0, 0x60, 0x11, 0xE1, 0x41, 0x61, 0x71)
+        bad = [bytes([head, 2, 0, 1]) for head in heads]
+        bad += [
             subscribe(1),
+            subscribe(0, (b"a", 0)),
             subscribe(1, (b"a", 3)),
             packet(0x82, b"\x00\x01\x00\x09a"),
+            packet(0xA2, b"\x00\x00" + string(b"a")),
+            packet(0x32, string(b"a") + b"\x00\x00m"),
             packet(0x36, string(b"a") + b"\x00\x01"),
+            packet(0x62, b"\x00\x00"),
+            packet(0x62, b"\x00\x01x"),
+            packet(0xC0, b"x"),
             b"\x30\xff\xff\xff\xff\x01",
+            CONNECT,
         ]
+        for topic in (b"", b"a#", b"a+", b"#/a", b"\xff\xfe", b"a\x00b"):
+            bad.append(subscribe(1, (topic, 0)))
+        for topic in (b"", b"a/#", b"+"):
+            bad.append(packet(0x32, string(topic) + b"\x00\x03m"))
         for data in bad:
             with self.subTest(data=data.hex()):
-                h = handler()
-                h.handle_io_in(data)
-                self.assertEqual((h.sent, h.closed), ([], True))
+                self.refused(data)
 
-    def test_other_packets_take_the_upstream_path(self):
-        self.assertEqual(handler().handle_io_in(b"\xc0\x00"), "upstream path")
+    def test_before_connect_nothing_is_answered(self):
+        for data in (PING, subscribe(1, (b"a", 0)), packet(0x30, string(b"a") + b"m")):
+            with self.subTest(data=data.hex()):
+                self.refused(data, handler())
+        self.assertEqual(Incident.seen[0].publishtopic, b"a")
+
+    def test_disconnect_closes(self):
+        h = self.refused(packet(0xE0, b"") + PING)
+        self.assertEqual(h.passed, [])
 
     def test_an_unknown_source_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
