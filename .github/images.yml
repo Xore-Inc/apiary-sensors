@@ -43,12 +43,14 @@ images:
     context: addons/cowrie/images/honeyfs-implant
   - image: canarytokens
     context: addons/canarytokens/images/canarytokens
+    findings: "CVE-2025-47273 is reported for the part of setuptools 70.3.0 that pip 26.3 carries; the affected PackageIndex code is not in it"
   - image: canarytokens-adapter
     context: addons/canarytokens/images/canarytokens-adapter
   - image: canarytokens-http-router
     context: addons/canarytokens/images/canarytokens-http-router
   - image: snare
     context: addons/snare/images/snare
+    findings: "CVE-2025-47273 is reported for the part of setuptools 70.3.0 that pip 26.3 carries; the affected PackageIndex code is not in it"
   - image: tanner
     context: addons/tanner/images/tanner
   - image: tanner-phpox
