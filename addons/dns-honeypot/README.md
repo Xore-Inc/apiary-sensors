@@ -22,3 +22,12 @@ The VPS portbridge rule is `udp:53:10.8.0.2:19053` (no `:pp`, DNS has no PROXY
 header). Source attribution: the backend join compares the logged port (53) with
 the dialled port (19053) through `topology::portbridge_host_port` (EXPOSURE). The
 backend change must be live before the cutover, or the join loses the source.
+
+## EDNS profile in events
+
+Each query event says whether the request had an EDNS record (`edns`: `absent`, `present` or
+`malformed`; `edns_schema` versions the meaning). For a well-formed record it also has
+`edns_version`, `edns_do`, `edns_udp_size` (a size class), `edns_options` (option codes only,
+never values) and `edns_profile`, the same as one string for counting. The profile describes the
+DNS software that sent the query on this hop. Relays change it and unrelated clients share
+defaults, so it does not identify a sender.
