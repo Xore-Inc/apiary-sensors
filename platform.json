@@ -1041,7 +1041,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-elasticpot",
-      "digest": "sha256:fe378abe1c0c4f949118211852b16f6705d50978beff8b175aaa577df6910d8d",
+      "digest": "sha256:f004125cac83b7f939f3c651ae95e7b38a3bf3a1a95752af01c81556147e11d9",
       "stacks": [
         "sensor-elasticpot"
       ]
