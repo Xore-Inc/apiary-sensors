@@ -2,12 +2,14 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -168,5 +170,33 @@ func TestSnapshotHitPrefersCloudflareClientAddress(t *testing.T) {
 	r.Header.Del("X-Forwarded-For")
 	if got := snapshotHit(r).srcIP; got != "172.16.36.9" {
 		t.Fatalf("srcIP = %q, want the peer address", got)
+	}
+}
+
+// Switchboard answers a visit to a DNS token's name but reports nothing, so the
+// router does. A type with a handler of its own must not be reported twice.
+func TestBackstopReportsAVisitToADNSToken(t *testing.T) {
+	for kind, want := range map[string]int{"dns": 1, "ms_word": 0} {
+		var got []map[string]any
+		adapter := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			var hit map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&hit); err != nil {
+				t.Error(err)
+			}
+			got = append(got, hit)
+		}))
+		rt := &router{
+			redisAddr:  fakeRedis(t, map[string]string{"type": kind, "memo": "m"}),
+			adapterURL: adapter.URL,
+			httpClient: adapter.Client(),
+		}
+		rt.maybeBackstopAlert(strings.Repeat("a", 25), hitInfo{srcIP: "198.51.100.7"})
+		adapter.Close()
+		if len(got) != want {
+			t.Fatalf("%s: %d reports, want %d", kind, len(got), want)
+		}
+		if want == 1 && (got[0]["src_ip"] != "198.51.100.7" || got[0]["channel"] != "HTTP" || got[0]["token_type"] != kind) {
+			t.Fatalf("report = %v", got[0])
+		}
 	}
 }
