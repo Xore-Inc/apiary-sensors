@@ -12,6 +12,7 @@ import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 MODULE_PATH = Path(__file__).resolve().parent.parent / "mqtt_patch.py"
 SPEC = importlib.util.spec_from_file_location("mqtt_patch", MODULE_PATH)
@@ -153,21 +154,40 @@ class MqttPatchTest(unittest.TestCase):
         self.assertEqual(len(Incident.seen), 257)
         self.assertEqual(Incident.seen[-1].limit, "records")
 
-    def test_the_connection_closes_at_the_packet_limit(self):
+    def test_many_packets_keep_the_connection(self):
         h = connected()
-        data = PING * 20000
-        self.assertEqual(h.handle_io_in(data), len(data))
-        # CONNECT was the first packet.
-        self.assertEqual((len(h.sent), h.closed), (9999, True))
-        self.assertEqual([i.limit for i in Incident.seen], ["packets"])
-
-    def test_the_packet_limit_spans_segments(self):
-        h = connected()
-        for _ in range(9999):
+        h.handle_io_in(PING * 15000)
+        for _ in range(100):
             h.handle_io_in(PING)
-        self.assertFalse(h.closed)
-        h.handle_io_in(PING)
-        self.assertEqual((len(h.sent), h.closed), (9999, True))
+        self.assertEqual((len(h.sent), h.closed, Incident.seen), (15100, False, []))
+
+    @mock.patch("time.monotonic", return_value=1000.0)
+    def test_the_record_budget_is_shared_by_all_connections(self, clock):
+        first = connected()
+        others = [type(first)() for _ in range(3)]
+        big = packet(0x32, string(b"a") + b"\x00\x03" + b"x" * 8000)
+        first.handle_io_in(big * 200)
+        for h in others:
+            h._connected = True
+            h.handle_io_in(big * 100)
+            self.assertEqual((len(h.sent), h.closed), (100, False))
+        limits = [i.limit for i in Incident.seen if i.name.endswith(".limit")]
+        self.assertEqual(limits, ["budget"])
+        spent = len(CONNECT) + 256
+        records = len(Incident.seen) - 1
+        self.assertEqual(records, (2097152 - spent) // (8000 + 1 + 256))
+        clock.return_value = 1060.0
+        others[0].handle_io_in(big)
+        self.assertEqual(Incident.seen[-1].name, "dionaea.modules.python.mqtt.publish")
+
+    def test_a_connect_past_the_budget_is_still_accepted(self):
+        h = handler()
+        type(h)._window, type(h)._spent, type(h)._told = 1000.0, 2097152, False
+        with mock.patch("time.monotonic", return_value=1001.0):
+            h.handle_io_in(CONNECT)
+        self.assertEqual((h.sent, h.passed, h.closed), ([b"\x20\x02\x00\x00"], [], False))
+        self.assertEqual([i.limit for i in Incident.seen], ["budget"])
+        self.assertTrue(h._connected)
 
     def test_pingreq_is_answered_without_the_upstream_code(self):
         h = connected()

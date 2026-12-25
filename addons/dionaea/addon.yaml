@@ -91,6 +91,8 @@ stack:
                      var/lib/dionaea/roots/www var/lib/dionaea/roots/upnp
             mkdir -p etc/dionaea/ihandlers-enabled
 
+            rm -f etc/dionaea/ihandlers-enabled/log_sqlite.yaml
+
             printf -- '- name: log_json\n  config:\n    handlers:\n      - file:///opt/dionaea/var/log/dionaea/dionaea.json\n' \
                     > etc/dionaea/ihandlers-enabled/log_json.yaml
 

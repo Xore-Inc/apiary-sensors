@@ -4,10 +4,14 @@
 The receive buffer is read packet by packet, by the MQTT "remaining length",
 until it is used up. PUBLISH, SUBSCRIBE and UNSUBSCRIBE are read and
 acknowledged here, and PINGREQ is answered here; CONNECT goes to the upstream
-code. UNSUBSCRIBE is recorded as its own incident. Per connection, records stop
-after 256 and the connection is closed after 10000 packets; either limit is
-recorded once. A packet a broker does not accept closes the connection. Recorded
-topics and messages are cut after 8 KiB and marked " [cut]".
+code. UNSUBSCRIBE is recorded as its own incident. A packet a broker does not
+accept closes the connection. Recorded topics and messages are cut after 8 KiB
+and marked " [cut]".
+
+Records are limited, replies are not: at most 256 per connection, and 2 MiB per
+minute for the whole service (each record counts its bytes plus 256; a CONNECT
+counts its whole frame). Either limit is recorded once, the second once per
+minute. A CONNECT past the budget is answered here, with the upstream CONNACK.
 """
 
 from pathlib import Path
@@ -46,11 +50,6 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				return self._reject(data)
 			if pos + size > len(data):
 				return used
-			self._packets = getattr(self, "_packets", 0) + 1
-			if self._packets > 10000:
-				self._limit("packets")
-				self.close()
-				return len(data)
 			frame, body = data[used:pos + size], data[pos:pos + size]
 			if kind in (3, 8, 10):
 				done = self._reply(head, body, early)
@@ -58,7 +57,10 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				done = not getattr(self, "_connected", False)
 				if done:
 					self._connected = True
-					self._upstream(frame)
+					if self._affordable(len(frame)):
+						self._upstream(frame)
+					else:
+						self.send(bytes([0x20, 2, 0, 0]))
 			elif kind in (4, 5, 6, 7):
 				done = len(body) == 2 and body != bytes(2)
 				if done and kind in (5, 6):
@@ -149,11 +151,28 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 			if self._records == 257:
 				self._limit("records")
 			return
+		if not self._affordable(sum(len(v) for v in fields.values() if isinstance(v, bytes))):
+			return
 		i = incident("dionaea.modules.python.mqtt." + kind)
 		i.con = self
 		for name, value in fields.items():
 			setattr(i, name, value)
 		i.report()
+
+	def _affordable(self, size):
+		# One budget for all connections, so it is kept on the class.
+		from time import monotonic
+
+		service, now = type(self), monotonic()
+		if now - getattr(service, "_window", now - 60) >= 60:
+			service._window, service._spent, service._told = now, 0, False
+		if service._spent + size + 256 <= 2097152:
+			service._spent += size + 256
+			return True
+		if not service._told:
+			service._told = True
+			self._limit("budget")
+		return False
 
 	def _limit(self, what):
 		logger.warning("MQTT %s limit reached", what)
