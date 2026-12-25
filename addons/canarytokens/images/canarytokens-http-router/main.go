@@ -113,6 +113,7 @@ type router struct {
 	redisAddr  string
 	adapterURL string
 	httpClient *http.Client
+	reports    reports
 }
 
 func extractToken(host string) (string, bool) {
@@ -199,6 +200,10 @@ func (rt *router) maybeBackstopAlert(token string, hit hitInfo) {
 	if !unsupportedHTTPTypes[tokenType] {
 		return // switchboard's own handler covers this type; don't double-alert
 	}
+	key := newReportKey(token, hit.srcIP)
+	if !rt.reports.due(key, time.Now()) {
+		return
+	}
 
 	payload := map[string]any{
 		"channel":    "HTTP",
@@ -221,10 +226,14 @@ func (rt *router) maybeBackstopAlert(token string, hit hitInfo) {
 	}
 	resp, err := rt.httpClient.Post(rt.adapterURL, "application/json", bytes.NewReader(body))
 	if err != nil {
+		rt.reports.failed(key)
 		log.Printf("backstop alert POST for %s (%s) failed: %v", token, tokenType, err)
 		return
 	}
 	resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		rt.reports.failed(key)
+	}
 	log.Printf("backstop alert sent for %s (%s), adapter responded %d", token, tokenType, resp.StatusCode)
 }
 
