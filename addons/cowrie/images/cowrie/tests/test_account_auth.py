@@ -210,7 +210,9 @@ def admit(user, password, src_ip, accounts):
             (b"a", "x\u2028root:y".encode()),
             (b"", b"x"),
             (b"a", b""),
-            (b"a" * 65, b"x"),
+            (b"a" * 33, b"x"),
+            (b"a", b"x" * 65),
+            ("\u00e4".encode(), b"x"),
         ):
             with self.subTest(user=user, password=password):
                 self.assertFalse(self.login(user, password))

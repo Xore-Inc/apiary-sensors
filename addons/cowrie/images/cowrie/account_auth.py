@@ -24,6 +24,7 @@ selected with `auth_class = AccountList`.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import stat
 from datetime import UTC, datetime
@@ -70,7 +71,9 @@ CANDIDATES: dict[str, tuple[int, tuple[str, ...]]] = {
     "git": (30, ("git", "git123", "123456")),
 }
 
-# An added account must fit on a line of the file and in a login prompt.
+# An added account needs a name that /etc/passwd can hold and a password that
+# fits on a line of the file.
+NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}")
 MAX_LENGTH = 64
 MAX_ACCOUNTS = 100
 
@@ -97,12 +100,9 @@ def parse(text: str) -> dict[str, str]:
 def storable(user: str, password: str) -> bool:
     """Whether parse() reads this pair back exactly as it was."""
     return (
-        0 < len(user) <= MAX_LENGTH
+        NAME.fullmatch(user) is not None
         and 0 < len(password) <= MAX_LENGTH
-        and user.isprintable()
         and password.isprintable()
-        and ":" not in user
-        and not user.startswith("#")
     )
 
 
