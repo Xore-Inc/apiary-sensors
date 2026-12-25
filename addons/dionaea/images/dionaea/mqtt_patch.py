@@ -3,9 +3,17 @@
 
 The receive buffer is read packet by packet, by the MQTT "remaining length",
 until it is used up. PUBLISH, SUBSCRIBE and UNSUBSCRIBE are read and
-acknowledged here; CONNECT and PINGREQ go to the upstream code, one packet at
-a time. A packet a broker does not accept closes the connection. Recorded
-topics and messages are cut after 8 KiB and marked " [cut]".
+acknowledged here, and PINGREQ is answered here; CONNECT goes to the upstream
+code. UNSUBSCRIBE is recorded as its own incident. A packet a broker does not
+accept closes the connection. Recorded topics and messages are cut after 8 KiB
+and marked " [cut]".
+
+The limits only decide what is recorded, never what is answered: at most 256
+records per connection, and 8 MiB per minute for the whole service (each record
+counts its bytes plus 256). Past the service budget, a connection's first two
+records, each value cut to 256 bytes, still come out of a reserve of 1 MiB per
+minute. Either limit is recorded once, the second once per minute. The upstream
+CONNECT record is made through the same path.
 """
 
 from pathlib import Path
@@ -15,6 +23,22 @@ TARGET = Path("/opt/dionaea/lib/dionaea/python/dionaea/mqtt/mqtt.py")
 
 OLD_ENTRY = """	def handle_io_in(self, data):
 		l=0
+"""
+
+OLD_CONNECT = """				i = incident("dionaea.modules.python.mqtt.connect")
+				i.con = self
+				i.clientid = x.ClientID
+				i.willtopic = x.WillTopic
+				i.willmessage = x.WillMessage
+				i.username = x.Username
+				i.password = x.Password
+				i.report()
+"""
+
+NEW_CONNECT = """				self._record(
+					"connect", clientid=x.ClientID, willtopic=x.WillTopic, willmessage=x.WillMessage,
+					username=x.Username, password=x.Password,
+				)
 """
 
 NEW_ENTRY = f"""	# --- {MARKER} ---
@@ -59,7 +83,7 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 			else:
 				done = not body and kind == 12
 				if done:
-					self._upstream(frame)
+					self.send(bytes([0xd0, 0]))
 			if not done:
 				return self._reject(data)
 			used = pos + size
@@ -99,11 +123,7 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				mid = body[at:at + 2] if qos else b""
 				if qos == 3 or (qos and len(mid) != 2):
 					return False
-				i = incident("dionaea.modules.python.mqtt.publish")
-				i.con = self
-				i.publishtopic = cut(topic)
-				i.publishmessage = cut(body[at + len(mid):])
-				i.report()
+				self._record("publish", publishtopic=cut(topic), publishmessage=cut(body[at + len(mid):]))
 				if early or mid == bytes(2) or not named(topic, False):
 					return False
 				if qos:
@@ -125,11 +145,8 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 		except ValueError:
 			return False
 
-		i = incident("dionaea.modules.python.mqtt.subscribe")
-		i.con = self
-		i.subscribemessageid = int.from_bytes(mid, "big")
-		i.subscribetopic = cut(topics[0])
-		i.report()
+		kind = "subscribe" if subscribe else "unsubscribe"
+		self._record(kind, **{{kind + "messageid": int.from_bytes(mid, "big"), kind + "topic": cut(topics[0])}})
 		if early or mid == bytes(2) or not all(named(t, True) for t in topics):
 			return False
 
@@ -142,6 +159,51 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				break
 		self.send(bytes([0x90 if subscribe else 0xb0]) + bytes(length) + payload)
 		return True
+
+	def _record(self, kind, **fields):
+		self._records = getattr(self, "_records", 0) + 1
+		if self._records > 256:
+			if self._records == 257:
+				self._limit("records")
+			return
+		if not self._affordable("main", fields):
+			if not self._told:
+				type(self)._told = True
+				self._limit("budget")
+			if self._records > 2:
+				return
+			fields = {{
+				k: v[:256] + b" [cut]" if isinstance(v, bytes) and len(v) > 256 else v
+				for k, v in fields.items()
+			}}
+			if not self._affordable("reserve", fields):
+				return
+		i = incident("dionaea.modules.python.mqtt." + kind)
+		i.con = self
+		for name, value in fields.items():
+			setattr(i, name, value)
+		i.report()
+
+	def _affordable(self, pot, fields):
+		from time import monotonic
+
+		# One budget for all connections, so it is kept on the class.
+		service, now = type(self), monotonic()
+		if now - getattr(service, "_window", now - 60) >= 60:
+			service._window, service._told = now, False
+			service._left = {{"main": 8388608, "reserve": 1048576}}
+		size = 256 + sum(len(v) for v in fields.values() if isinstance(v, bytes))
+		if size > service._left[pot]:
+			return False
+		service._left[pot] -= size
+		return True
+
+	def _limit(self, what):
+		logger.warning("MQTT %s limit reached", what)
+		i = incident("dionaea.modules.python.mqtt.limit")
+		i.con = self
+		i.limit = what
+		i.report()
 
 	def _reject(self, data):
 		logger.warning("Bad MQTT packet")
@@ -159,9 +221,11 @@ def apply_patch(target=TARGET):
     text = target.read_text()
     if MARKER in text:
         return f"mqtt_patch: {target} already patched, skipping"
-    if text.count(OLD_ENTRY) != 1:
-        raise SystemExit("mqtt_patch: expected exactly one handle_io_in, refusing to patch blind")
-    text = text.replace(OLD_ENTRY, NEW_ENTRY, 1)
+    if text.count(OLD_ENTRY) != 1 or text.count(OLD_CONNECT) != 1:
+        raise SystemExit(
+            "mqtt_patch: expected exactly one handle_io_in and CONNECT record, refusing to patch blind"
+        )
+    text = text.replace(OLD_CONNECT, NEW_CONNECT, 1).replace(OLD_ENTRY, NEW_ENTRY, 1)
     target.write_text(text)
     return f"mqtt_patch: replies are framed by their real length in {target}"
 
