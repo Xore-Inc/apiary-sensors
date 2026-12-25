@@ -20,8 +20,8 @@ WELL_KNOWN = {
     "embodiment.json": "application/json",
 }
 
-# The portal's public host name, set per installation. security.txt gives its contact
-# there and is only served when the name is set.
+# The portal's public host name, set per installation. The documents give their contact
+# there and are only served when the name is set.
 HOST_SETTING = "SNARE_PUBLIC_HOST"
 HOST_NAME = re.compile(
     r"(?=.{4,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})"
@@ -74,19 +74,14 @@ def build(source=SOURCE, destination=DESTINATION, now=None, setting=""):
     host = public_host(setting)
     if host is None:
         reason = "is not set" if not setting.strip() else "is not a public host name"
-        print(f"security.txt is not served: {HOST_SETTING} {reason}", file=sys.stderr)
-    values = {
-        "{host}": host,
-        "{expires}": expiry((now or datetime.now(UTC)).date()).strftime("%Y-%m-%dT00:00:00Z"),
-    }
-    for name, content_type in WELL_KNOWN.items():
-        content = (source / "well-known" / name).read_bytes()
-        if b"{host}" in content and host is None:
-            continue
-        for placeholder, value in values.items():
-            if value is not None:
-                content = content.replace(placeholder.encode(), value.encode())
-        meta[f"/.well-known/{name}"] = store(destination, content, content_type)
+        print(f"/.well-known/ is not served: {HOST_SETTING} {reason}", file=sys.stderr)
+    else:
+        expires = expiry((now or datetime.now(UTC)).date()).strftime("%Y-%m-%dT00:00:00Z")
+        for name, content_type in WELL_KNOWN.items():
+            content = (source / "well-known" / name).read_bytes()
+            content = content.replace(b"{host}", host.encode())
+            content = content.replace(b"{expires}", expires.encode())
+            meta[f"/.well-known/{name}"] = store(destination, content, content_type)
 
     (destination / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
 

@@ -61,7 +61,11 @@ class BuildPersonaTest(unittest.TestCase):
         self.assertIn("Contact: mailto:security@portal.shop-front.net", lines)
         self.assertIn("Expires: 2027-07-01T00:00:00Z", lines)
 
-    def test_no_security_txt_without_a_public_host_name(self):
+    def test_embodiment_json_gives_its_contact_at_the_public_name(self):
+        document = json.loads(self.body("/.well-known/embodiment.json"))
+        self.assertEqual(document["contact"], "security@portal.shop-front.net")
+
+    def test_nothing_under_well_known_without_a_public_host_name(self):
         for setting in (
             "",
             "   ",
@@ -78,9 +82,8 @@ class BuildPersonaTest(unittest.TestCase):
         ):
             with self.subTest(setting=setting), contextlib.redirect_stderr(io.StringIO()) as said:
                 self.build(setting)
-                self.assertNotIn("/.well-known/security.txt", self.meta)
-                self.assertIn("/.well-known/embodiment.json", self.meta)
-                self.assertIn("security.txt is not served: SNARE_PUBLIC_HOST", said.getvalue())
+                self.assertEqual(sorted(self.meta), ["/", "/index.html", "/status_404"])
+                self.assertIn("/.well-known/ is not served: SNARE_PUBLIC_HOST", said.getvalue())
 
     def test_expiry_is_a_calendar_date_less_than_a_year_ahead(self):
         for offset in range(800):
