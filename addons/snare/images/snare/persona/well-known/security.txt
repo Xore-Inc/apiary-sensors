@@ -1,0 +1,3 @@
+Contact: mailto:security@{host}
+Expires: {expires}
+Preferred-Languages: de, en
