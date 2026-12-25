@@ -17,11 +17,21 @@ image's non-root user.
 
 ## Events
 
-`envelope` (`MAIL FROM`, `RCPT TO`), `login`, `mail-body` and `unknown-command`,
-a line that is no SMTP command: at most 20 per session, 512 characters each,
-with `after_message` saying whether a message came first. A password in such a
-line goes into `password`, as from AUTH. The answer to the client is the same
-with and without this logging.
+`envelope` (`MAIL FROM`, `RCPT TO`, at most 1000 per session), `login`, `mail-body`,
+`unknown-command` and `greeting`.
+
+- Every `envelope` carries `greeting`, the name the client gave with `HELO` or `EHLO`
+  (255 characters at most), empty when it had not greeted. A term query
+  for `honeypot.greeting` with the value `""` finds the lines sent without a greeting.
+- An `envelope` line with shell command substitution also carries `as_sent`, the line
+  with its case kept (512 characters at most). `command` is lowercased, as before.
+- A `greeting` event is a `HELO` or `EHLO` whose name no host can have, at most 5 per session.
+- `unknown-command` is a line that is no SMTP command: at most 20 per session, 512
+  characters each, with `after_message` saying whether a message came first. A password
+  in such a line goes into `password`, as from AUTH.
+
+Nothing a client sends is run, resolved or fetched, and the answer to the client is the
+same with and without this logging.
 
 ## Check after a deploy
 

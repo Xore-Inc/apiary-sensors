@@ -282,5 +282,48 @@ class UnknownLines(unittest.TestCase):
         self.assertEqual((fields["command"], fields["username"]), ("user bob", "bob"))
 
 
+class Recorded(unittest.TestCase):
+    """What a session leaves in the record (#3489). None of it changes a reply."""
+
+    def test_an_envelope_says_whether_the_visitor_greeted(self):
+        conversation = dialogue.Conversation()
+        self.assertEqual(conversation.envelope("MAIL FROM:<a@example.org>")["greeting"], "")
+        conversation.greet("EHLO Client.example.org")
+        fields = conversation.envelope("RCPT TO:<b@example.org>")
+        self.assertEqual(
+            fields,
+            {"command": "rcpt to:<b@example.org>", "greeting": "Client.example.org"},
+        )
+
+    def test_a_command_in_an_address_is_kept_as_sent(self):
+        line = 'RCPT TO:<"$(echo QUJD)"@example.org>'
+        fields = dialogue.Conversation().envelope(line)
+        self.assertEqual(fields["command"], line.lower())
+        self.assertEqual(fields["as_sent"], line)
+
+    def test_a_host_name_in_the_greeting_is_no_event(self):
+        conversation = dialogue.Conversation()
+        for line in ("EHLO mail.example.org", "HELO [192.0.2.1]", "EHLO [IPv6:2001:db8::1]"):
+            self.assertIsNone(conversation.greet(line))
+        self.assertIsNone(conversation.greet("NOOP"))
+        self.assertIsNone(conversation.greet("EHLO"))
+
+    def test_any_other_greeting_is_an_event(self):
+        conversation = dialogue.Conversation()
+        fields = conversation.greet("EHLO $(Id)")
+        self.assertEqual(fields["as_sent"], "EHLO $(Id)")
+        self.assertEqual(fields["greeting"], "$(Id)")
+
+    def test_the_record_of_one_session_is_bounded(self):
+        conversation = dialogue.Conversation()
+        line = "EHLO `" + "a" * 4000
+        events = [conversation.greet(line) for _ in range(50)]
+        self.assertEqual(sum(e is not None for e in events), dialogue.MAX_RECORDED_GREETINGS)
+        self.assertEqual(len(conversation.greeting), dialogue.MAX_GREETING_CHARS)
+        self.assertEqual(len(events[0]["as_sent"]), dialogue.MAX_RECORDED_CHARS)
+        kept = [conversation.envelope("RCPT TO:<a@example.org>") for _ in range(1500)]
+        self.assertEqual(sum(e is not None for e in kept), dialogue.MAX_RECORDED_ENVELOPES)
+
+
 if __name__ == "__main__":
     unittest.main()
