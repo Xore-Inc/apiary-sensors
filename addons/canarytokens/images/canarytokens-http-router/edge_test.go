@@ -75,8 +75,8 @@ func startEdge(t *testing.T) (dir, plain, secure string, got *http.Header) {
 		t.Fatal(err)
 	}
 	srv := e.server()
-	go srv.Serve(ls[0])
-	go srv.ServeTLS(ls[1], "", "")
+	go srv.Serve(e.listener(ls[0], false))
+	go srv.Serve(e.listener(ls[1], true))
 	t.Cleanup(func() { srv.Close() })
 	return dir, ls[0].Addr().String(), ls[1].Addr().String(), got
 }
@@ -88,6 +88,9 @@ func TestEdgeForwardsATokenNameWithTheRealAddress(t *testing.T) {
 	req.Header.Set("CF-Connecting-IP", "203.0.113.9")
 	req.Header.Set("CF-IPCountry", "XX")
 	req.Header.Set("X-Forwarded-For", "203.0.113.9")
+	for _, name := range []string{"X-Real-IP", "True-Client-IP", "X-Client-Ip", "X-Forwarded-Client"} {
+		req.Header.Set(name, "203.0.113.9")
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -99,6 +102,7 @@ func TestEdgeForwardsATokenNameWithTheRealAddress(t *testing.T) {
 	}
 	for name, want := range map[string]string{
 		"Host": req.Host, "CF-Connecting-IP": "127.0.0.1", "X-Forwarded-For": "127.0.0.1", "CF-IPCountry": "",
+		"X-Real-IP": "", "True-Client-IP": "", "X-Client-Ip": "", "X-Forwarded-Client": "", "X-Forwarded-Proto": "http",
 	} {
 		if got.Get(name) != want {
 			t.Errorf("%s = %q, want %q", name, got.Get(name), want)
@@ -124,6 +128,143 @@ func TestEdgeGivesOtherNamesNoAnswer(t *testing.T) {
 		if err == nil {
 			tc.Close()
 			t.Errorf("tls %s: got a certificate", host)
+		}
+	}
+}
+
+// answer sends raw bytes and returns everything that comes back.
+func answer(t *testing.T, addr, send string) string {
+	t.Helper()
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(8 * time.Second))
+	io.WriteString(conn, send)
+	got, err := io.ReadAll(conn)
+	if ne, ok := err.(net.Error); ok && ne.Timeout() {
+		t.Fatalf("%.30q: the connection stayed open", send)
+	}
+	return string(got)
+}
+
+func TestEdgeSaysNothingToWhatIsNotATokenRequest(t *testing.T) {
+	dir, plain, secure, _ := startEdge(t)
+	writeCert(t, dir, 1, time.Now())
+	good := "Host: " + edgeToken + ".t.example.test\r\n"
+	for _, send := range []string{
+		"GET / HTTP/1.1\r\nHost: a b\r\n\r\n", "GET / HTTP/1.1\r\n\r\n", "GET / HTTP/9.9\r\n" + good + "\r\n",
+		"nonsense\r\n\r\n", "OPTIONS * HTTP/1.1\r\nHost: x\r\n\r\n", "GET / HTTP/1.1\r\nbad header\r\n\r\n",
+		"GET / HTTP/1.1\r\nX: " + strings.Repeat("a", 32<<10) + "\r\n\r\n",
+	} {
+		if got := answer(t, plain, send); got != "" {
+			t.Errorf("plain %.40q: %q", send, got)
+		}
+	}
+	for _, send := range []string{"GET / HTTP/1.1\r\n" + good + "\r\n", "nonsense\r\n\r\n", "\x16\x03\x01\x00\x05hello"} {
+		if got := answer(t, secure, send); got != "" {
+			t.Errorf("tls %.40q: %q", send, got)
+		}
+	}
+	// A real handshake for another name: not even an alert comes back.
+	client, server := net.Pipe()
+	go tls.Client(client, &tls.Config{ServerName: "www.example.test"}).Handshake()
+	hello := make([]byte, 8<<10)
+	n, _ := server.Read(hello)
+	client.Close()
+	if got := answer(t, secure, string(hello[:n])); n == 0 || got != "" {
+		t.Errorf("other name (%d bytes): %q", n, got)
+	}
+}
+
+func TestEdgeAnswersOneRequestPerConnection(t *testing.T) {
+	_, plain, _, _ := startEdge(t)
+	good := "GET /a HTTP/1.1\r\nHost: " + edgeToken + ".t.example.test\r\n\r\n"
+	got := answer(t, plain, good+"GET / HTTP/1.1\r\nHost: a b\r\n\r\n")
+	if strings.Count(got, "HTTP/1.1") != 1 || !strings.HasSuffix(got, "gif") {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestEdgeWorksForEveryTLSClient(t *testing.T) {
+	dir, _, secure, got := startEdge(t)
+	writeCert(t, dir, 1, time.Now())
+	for name, cfg := range map[string]*tls.Config{
+		"1.2":         {MaxVersion: tls.VersionTLS12},
+		"1.3":         {MinVersion: tls.VersionTLS13},
+		"1.3 retried": {MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.CurveP521, tls.X25519}},
+	} {
+		cfg.InsecureSkipVerify, cfg.ServerName = true, edgeToken+".t.example.test"
+		client := http.Client{Transport: &http.Transport{TLSClientConfig: cfg}}
+		req, _ := http.NewRequest("POST", "https://"+secure+"/x", strings.NewReader("a=b"))
+		req.Host = cfg.ServerName
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if string(body) != "gif" || got.Get("X-Forwarded-Proto") != "https" {
+			t.Errorf("%s: %q %v", name, body, got)
+		}
+	}
+}
+
+func TestEdgeLimitsPerSourceAndInTotal(t *testing.T) {
+	var l limiter
+	now := time.Now()
+	one := peerOf(&net.TCPAddr{IP: net.ParseIP("192.0.2.1"), Port: 1})
+	for i := range edgeMaxPerPeer {
+		if !l.take(one, now) {
+			t.Fatalf("connection %d refused", i)
+		}
+	}
+	if l.take(one, now) {
+		t.Fatal("no limit on open connections")
+	}
+	for range edgeMaxPerPeer {
+		l.release(one)
+	}
+	taken := edgeMaxPerPeer
+	for l.take(one, now) {
+		l.release(one)
+		taken++
+	}
+	if taken != edgeBurst {
+		t.Fatalf("%d new connections at once, want %d", taken, edgeBurst)
+	}
+	if !l.take(one, now.Add(2*time.Second)) {
+		t.Fatal("the budget does not come back")
+	}
+	l.release(one)
+	if a, b := peerOf(&net.TCPAddr{IP: net.ParseIP("2001:db8::1")}), peerOf(&net.TCPAddr{IP: net.ParseIP("2001:db8::ffff:2")}); a != b {
+		t.Fatal("one IPv6 network counts as two sources")
+	}
+	total := 0
+	for i := range edgeMaxOpen + 10 {
+		if l.take(peerOf(&net.TCPAddr{IP: net.IPv4(198, 18, byte(i>>8), byte(i))}), now) {
+			total++
+		}
+	}
+	if total != edgeMaxOpen {
+		t.Fatalf("%d open, want %d", total, edgeMaxOpen)
+	}
+	for i := range edgeMaxOpen {
+		l.release(peerOf(&net.TCPAddr{IP: net.IPv4(198, 18, byte(i>>8), byte(i))}))
+	}
+	l.take(one, now.Add(5*time.Minute))
+	if len(l.peers) != 1 || l.total != 1 {
+		t.Fatalf("%d sources and %d connections remembered", len(l.peers), l.total)
+	}
+}
+
+func TestEdgeGivesConnectionsBack(t *testing.T) {
+	_, plain, _, _ := startEdge(t)
+	for i := range edgeMaxPerPeer * 3 {
+		if got := answer(t, plain, "GET /a HTTP/1.1\r\nHost: "+edgeToken+".t.example.test\r\n\r\n"); !strings.HasSuffix(got, "gif") {
+			t.Fatalf("request %d: %q", i, got)
 		}
 	}
 }
