@@ -14,7 +14,8 @@ Usage: python -m cowrie.core.account_files <honeyfs-dir>
 
 from __future__ import annotations
 
-import hashlib
+import ctypes
+import ctypes.util
 import os
 import re
 import shutil
@@ -29,34 +30,11 @@ ALPHABET = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 
 def sha512_crypt(password: str, salt: str) -> str:
-    """crypt(3) $6$ with the default 5000 rounds, written from the
-    description of the algorithm (Drepper, "Unix crypt using SHA-256 and
-    SHA-512"); Python has no crypt module since 3.13."""
-    key, salted = password.encode(), salt.encode()
-    size = len(key)
-    alternate = hashlib.sha512(key + salted + key).digest()
-    first = key + salted + (alternate * (size // 64 + 1))[:size]
-    bits = size
-    while bits:
-        first += alternate if bits & 1 else key
-        bits >>= 1
-    digest = hashlib.sha512(first).digest()
-    p = (hashlib.sha512(key * size).digest() * (size // 64 + 1))[:size]
-    s = hashlib.sha512(salted * (16 + digest[0])).digest()[: len(salted)]
-    for turn in range(5000):
-        step = p if turn & 1 else digest
-        step += s if turn % 3 else b""
-        step += p if turn % 7 else b""
-        step += digest if turn & 1 else p
-        digest = hashlib.sha512(step).digest()
-    out = []
-    a, b, c = 0, 21, 42
-    for _ in range(21):
-        value = digest[a] << 16 | digest[b] << 8 | digest[c]
-        out += [ALPHABET[value >> shift & 63] for shift in (0, 6, 12, 18)]
-        a, b, c = b + 1, c + 1, a + 1
-    out += [ALPHABET[digest[63] >> shift & 63] for shift in (0, 6)]
-    return f"$6${salt}${''.join(out)}"
+    """The system's own crypt(3); Python has had no crypt module since 3.13."""
+    library = ctypes.CDLL(ctypes.util.find_library("crypt") or "libcrypt.so.1")
+    library.crypt.restype = ctypes.c_char_p
+    hashed: bytes = library.crypt(password.encode(), f"$6${salt}".encode())
+    return hashed.decode()
 
 
 def matches(line: str, password: str) -> bool:

@@ -20,16 +20,16 @@ spec = importlib.util.spec_from_file_location("account_files", COWRIE / "account
 files = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(files)
 
-PASSWD = """root:x:0:0:root:/root:/bin/bash
+USERS = """root:x:0:0:root:/root:/bin/bash
 man:x:6:12:man:/var/cache/man:/usr/sbin/nologin
 deploy:x:1000:1000:Deploy:/home/deploy:/bin/bash
 """
-GROUP = """root:x:0:
+GROUPS = """root:x:0:
 sudo:x:27:deploy
 deploy:x:1000:
 docker:x:1001:deploy
 """
-SHADOW = """root:!:19722:0:99999:7:::
+LOCKED = """root:!:19722:0:99999:7:::
 man:*:19722:0:99999:7:::
 deploy:!:19722:0:99999:7:::
 """
@@ -43,7 +43,7 @@ class AccountFilesTest(unittest.TestCase):
         skeleton = Path(tmp.name) / "skel"
         for folder in (self.honeyfs / "etc", skeleton):
             folder.mkdir(parents=True)
-        for name, text in (("passwd", PASSWD), ("group", GROUP), ("shadow", SHADOW)):
+        for name, text in (("passwd", USERS), ("group", GROUPS), ("shadow", LOCKED)):
             (self.honeyfs / "etc" / name).write_text(text)
         (skeleton / ".profile").write_text("# profile\n")
         patcher = mock.patch.object(files, "SKELETON", skeleton)
@@ -63,7 +63,7 @@ class AccountFilesTest(unittest.TestCase):
     def test_new_accounts_get_free_numbers_and_a_home(self):
         accounts = {"root": "a", "guest": "b", "deploy": "c", "pi": "d"}
         self.assertEqual(files.settle(accounts, self.honeyfs), ["guest", "pi"])
-        self.assertEqual(self.lines("passwd")[:3], PASSWD.splitlines())
+        self.assertEqual(self.lines("passwd")[:3], USERS.splitlines())
         self.assertEqual(
             self.lines("passwd")[3:],
             ["guest:x:1002:1002::/home/guest:/bin/bash", "pi:x:1003:1003::/home/pi:/bin/bash"],
@@ -95,7 +95,7 @@ class AccountFilesTest(unittest.TestCase):
             with self.subTest(user):
                 self.assertIs(files.may_sign_in(user, self.honeyfs), fits)
         files.settle({"sudo": "x", "../x": "y"}, self.honeyfs)
-        self.assertEqual(self.lines("passwd"), PASSWD.splitlines())
+        self.assertEqual(self.lines("passwd"), USERS.splitlines())
         self.assertFalse((self.honeyfs / "home").exists())
 
     def sync(self):
