@@ -108,6 +108,9 @@ var unsupportedHTTPTypes = map[string]bool{
 	"dns": true,
 }
 
+// maxHeaderBytes holds for this listener and for the edge.
+const maxHeaderBytes = 16 << 10
+
 type router struct {
 	proxy      *httputil.ReverseProxy
 	redisAddr  string
@@ -332,7 +335,8 @@ func main() {
 
 	addr := getenv("LISTEN_ADDR", ":8083")
 	log.Printf("canarytokens-http-router listening on %s, proxying to %s, redis at %s", addr, switchboardTarget, rt.redisAddr)
-	if err := http.ListenAndServe(addr, rt); err != nil {
+	srv := &http.Server{Addr: addr, Handler: rt, MaxHeaderBytes: maxHeaderBytes, ReadHeaderTimeout: 10 * time.Second}
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -20,17 +20,19 @@ type reports struct {
 
 type reportKey struct{ token, source string }
 
-// newReportKey counts an IPv6 /64 as one source, like the listener (peerOf).
+// newReportKey counts an IPv6 /64 as one source, like the listener (peerOf). The
+// source can come from a request header: whatever is not an address counts as one
+// source too, so nobody can store long texts here.
 func newReportKey(token, source string) reportKey {
-	if addr, err := netip.ParseAddr(source); err == nil {
-		if addr = addr.Unmap().WithZone(""); addr.Is6() {
-			network, _ := addr.Prefix(64)
-			source = network.String()
-		} else {
-			source = addr.String()
-		}
+	addr, err := netip.ParseAddr(source)
+	if err != nil {
+		return reportKey{token, "not an address"}
 	}
-	return reportKey{token, source}
+	if addr = addr.Unmap().WithZone(""); addr.Is6() {
+		network, _ := addr.Prefix(64)
+		return reportKey{token, network.String()}
+	}
+	return reportKey{token, addr.String()}
 }
 
 func (r *reports) due(key reportKey, now time.Time) bool {

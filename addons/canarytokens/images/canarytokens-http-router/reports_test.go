@@ -32,11 +32,27 @@ func TestReportsOncePerTokenSourceAndMinute(t *testing.T) {
 		}
 	}
 	for i := range 3 * reportsKept {
-		if !r.due(newReportKey("c", fmt.Sprint(i)), now) {
+		if !r.due(newReportKey("c", fmt.Sprintf("198.18.%d.%d", i>>8, i&255)), now) {
 			t.Fatal("a full table keeps a first visit from being reported")
 		}
 		if len(r.last) > reportsKept {
 			t.Fatalf("%d pairs remembered", len(r.last))
+		}
+	}
+}
+
+func TestATextThatIsNoAddressIsNotKept(t *testing.T) {
+	var r reports
+	now := time.Now()
+	for i := range 300 {
+		key := newReportKey("a", fmt.Sprint(i, strings.Repeat("x", 1<<20)))
+		if got := r.due(key, now); got != (i == 0) {
+			t.Fatalf("text %d: due = %v", i, got)
+		}
+	}
+	for key := range r.last {
+		if len(r.last) != 1 || len(key.source) > 45 {
+			t.Fatalf("%d sources kept, one %d bytes long", len(r.last), len(key.source))
 		}
 	}
 }
