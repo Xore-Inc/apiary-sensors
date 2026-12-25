@@ -139,9 +139,38 @@ class MqttPatchTest(unittest.TestCase):
             self.replies(packet(0x30, string(b"a") + b"x" * size))
             self.assertEqual(Incident.seen[0].publishmessage, kept)
 
-    def test_unsubscribe_gets_unsuback(self):
+    def test_unsubscribe_gets_unsuback_and_its_own_record(self):
         data = packet(0xA2, b"\x00\x05" + string(b"#") + string(b"a/b"))
         self.assertEqual(self.replies(data), [(0xB0, b"\x00\x05")])
+        [record] = Incident.seen
+        self.assertEqual(record.name, "dionaea.modules.python.mqtt.unsubscribe")
+        self.assertEqual((record.unsubscribemessageid, record.unsubscribetopic), (5, b"#"))
+        self.assertFalse(hasattr(record, "subscribetopic"))
+
+    def test_records_stop_at_the_limit_and_replies_go_on(self):
+        data = subscribe(1, (b"a", 0)) * 300 + packet(0x30, string(b"a") + b"m") * 300
+        self.assertEqual(len(self.replies(data)), 300)
+        self.assertEqual(len(Incident.seen), 256)
+
+    def test_the_connection_closes_at_the_packet_limit(self):
+        h = connected()
+        data = PING * 20000
+        self.assertEqual(h.handle_io_in(data), len(data))
+        # CONNECT was the first packet.
+        self.assertEqual((len(h.sent), h.closed), (9999, True))
+
+    def test_the_packet_limit_spans_segments(self):
+        h = connected()
+        for _ in range(9999):
+            h.handle_io_in(PING)
+        self.assertFalse(h.closed)
+        h.handle_io_in(PING)
+        self.assertEqual((len(h.sent), h.closed), (9999, True))
+
+    def test_pingreq_is_answered_without_the_upstream_code(self):
+        h = connected()
+        h.handle_io_in(PING)
+        self.assertEqual((h.sent, h.passed), ([b"\xd0\x00"], []))
 
     def test_publish_by_quality_of_service(self):
         self.assertEqual(self.replies(packet(0x30, string(b"a") + b"m")), [])
@@ -159,7 +188,7 @@ class MqttPatchTest(unittest.TestCase):
     def test_every_packet_of_a_segment_is_handled(self):
         h = connected()
         h.handle_io_in(subscribe(1, (b"a", 0)) + PING)
-        self.assertEqual((len(h.sent), h.passed), (1, [PING]))
+        self.assertEqual((len(h.sent), h.passed), (2, []))
         data = packet(0x34, string(b"a") + b"\x00\x02m") + packet(0x62, b"\x00\x02")
         self.assertEqual([r[0] for r in self.replies(data)], [0x50, 0x70])
         h = handler()

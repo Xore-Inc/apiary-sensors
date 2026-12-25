@@ -3,8 +3,9 @@
 
 The receive buffer is read packet by packet, by the MQTT "remaining length",
 until it is used up. PUBLISH, SUBSCRIBE and UNSUBSCRIBE are read and
-acknowledged here; CONNECT and PINGREQ go to the upstream code, one packet at
-a time. A packet a broker does not accept closes the connection. Recorded
+acknowledged here, and PINGREQ is answered here; CONNECT goes to the upstream
+code. UNSUBSCRIBE is recorded as its own incident. Per connection, records stop
+after 256 and the connection is closed after 10000 packets. A packet a broker does not accept closes the connection. Recorded
 topics and messages are cut after 8 KiB and marked " [cut]".
 """
 
@@ -44,6 +45,11 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				return self._reject(data)
 			if pos + size > len(data):
 				return used
+			self._packets = getattr(self, "_packets", 0) + 1
+			if self._packets > 10000:
+				logger.warning("MQTT packet limit reached")
+				self.close()
+				return len(data)
 			frame, body = data[used:pos + size], data[pos:pos + size]
 			if kind in (3, 8, 10):
 				done = self._reply(head, body, early)
@@ -59,7 +65,7 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 			else:
 				done = not body and kind == 12
 				if done:
-					self._upstream(frame)
+					self.send(bytes([0xd0, 0]))
 			if not done:
 				return self._reject(data)
 			used = pos + size
@@ -99,11 +105,7 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				mid = body[at:at + 2] if qos else b""
 				if qos == 3 or (qos and len(mid) != 2):
 					return False
-				i = incident("dionaea.modules.python.mqtt.publish")
-				i.con = self
-				i.publishtopic = cut(topic)
-				i.publishmessage = cut(body[at + len(mid):])
-				i.report()
+				self._record("publish", publishtopic=cut(topic), publishmessage=cut(body[at + len(mid):]))
 				if early or mid == bytes(2) or not named(topic, False):
 					return False
 				if qos:
@@ -125,11 +127,8 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 		except ValueError:
 			return False
 
-		i = incident("dionaea.modules.python.mqtt.subscribe")
-		i.con = self
-		i.subscribemessageid = int.from_bytes(mid, "big")
-		i.subscribetopic = cut(topics[0])
-		i.report()
+		kind = "subscribe" if subscribe else "unsubscribe"
+		self._record(kind, **{{kind + "messageid": int.from_bytes(mid, "big"), kind + "topic": cut(topics[0])}})
 		if early or mid == bytes(2) or not all(named(t, True) for t in topics):
 			return False
 
@@ -142,6 +141,18 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				break
 		self.send(bytes([0x90 if subscribe else 0xb0]) + bytes(length) + payload)
 		return True
+
+	def _record(self, kind, **fields):
+		self._records = getattr(self, "_records", 0) + 1
+		if self._records > 256:
+			if self._records == 257:
+				logger.warning("MQTT record limit reached")
+			return
+		i = incident("dionaea.modules.python.mqtt." + kind)
+		i.con = self
+		for name, value in fields.items():
+			setattr(i, name, value)
+		i.report()
 
 	def _reject(self, data):
 		logger.warning("Bad MQTT packet")
