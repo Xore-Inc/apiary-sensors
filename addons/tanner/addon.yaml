@@ -10,7 +10,7 @@ description: >-
   its API, web UI and PHP sandbox.
 issues: [1099, 4838, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-tanner@sha256:80a582a9279bca7fb7e6bb07394f6848aad25532d65ccf8b0594ea4fcb296a2b
+  ref: ghcr.io/xore-inc/honeypot-tanner@sha256:d66587a8f391bfc259a5c5f4d1c0a8b5e85227472952219c0e76cc90b967ab5e
   source: addons/tanner/images/tanner
 stack:
   name: tanner
@@ -51,7 +51,7 @@ stack:
       overlay only (APIARY-4629).
   compose:
     x-tanner-common: &tanner-common
-      image: ghcr.io/xore-inc/honeypot-tanner@sha256:80a582a9279bca7fb7e6bb07394f6848aad25532d65ccf8b0594ea4fcb296a2b
+      image: ghcr.io/xore-inc/honeypot-tanner@sha256:d66587a8f391bfc259a5c5f4d1c0a8b5e85227472952219c0e76cc90b967ab5e
       read_only: true
       cap_drop: [ALL]
       security_opt: [no-new-privileges:true]
@@ -206,7 +206,7 @@ stack:
             apiary.pause.reason: "part of the tanner group, NEVER in scripts/honeypot-pause.sh"
 
       tanner_phpox:
-        image: ghcr.io/xore-inc/honeypot-tanner-phpox@sha256:a6ea2c4f49ee49f3eacb01ed77b1157813f49e4c73bb4e269a1ad36f07e6bd27
+        image: ghcr.io/xore-inc/honeypot-tanner-phpox@sha256:384cc125f7e8f3ee46de7ebe17985b00add009c7c097f368847c1fb1a855d965
         read_only: true
         cap_drop: [ALL]
         security_opt: [no-new-privileges:true]

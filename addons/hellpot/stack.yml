@@ -24,7 +24,7 @@
 # Traefik-only listener behind socat-hp-hellpot (APIARY-1908).
 services:
   hellpot:
-    image: ghcr.io/xore-inc/honeypot-hellpot@sha256:b89b0ba76dd0713e18b327432b99603415b3e78c4a9d91cda3167bc9d5732c05
+    image: ghcr.io/xore-inc/honeypot-hellpot@sha256:1cd1e788e91247cb97e7f2f4516fb47e4a82ac5237edd87bb9c8c4b6b2e2b74b
     ports:
     - target: 8080
       published: 8080

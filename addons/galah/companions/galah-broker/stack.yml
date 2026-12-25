@@ -2,7 +2,7 @@
 # Ollama is the swarm stack `llm` (APIARY-3594), reached on its overlay llm_ollama.
 services:
   broker:
-    image: ghcr.io/xore-inc/honeypot-galah-llm-broker@sha256:c220e13d5a116e3ca46f54b8f1dafa24f76638282881c7d2550cacc6173f0d0d
+    image: ghcr.io/xore-inc/honeypot-galah-llm-broker@sha256:9815ba6b3e4115502505b234b13ef2c99632017600829919aefd5ab08793a142
     labels:
       apiary.swarm.migration: galah-broker
     environment:

@@ -197,7 +197,7 @@ services:
         apiary.pause: unit
         apiary.pause.reason: 'UNIT honeypot-canarytokens in scripts/honeypot-pause.sh: router->adapter->switchboard->redis'
   http-router:
-    image: ghcr.io/xore-inc/honeypot-canarytokens-http-router@sha256:64e1a8792d5c71bb1dafa59c8dacb07fbf71fa382bf1133e0fb6359b9916b25d
+    image: ghcr.io/xore-inc/honeypot-canarytokens-http-router@sha256:801e9cbfae5e4383abfb0f42a93caadec7caaf35f8f9036250d6f8a98db248f8
     environment:
       TZ: Europe/Berlin
       LISTEN_ADDR: :8083
