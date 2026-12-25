@@ -10,7 +10,7 @@ description: >-
   and as the Traefik catch-all.
 issues: [1419, 1908, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-hellpot@sha256:b89b0ba76dd0713e18b327432b99603415b3e78c4a9d91cda3167bc9d5732c05
+  ref: ghcr.io/xore-inc/honeypot-hellpot@sha256:1cd1e788e91247cb97e7f2f4516fb47e4a82ac5237edd87bb9c8c4b6b2e2b74b
   source: addons/hellpot/images/hellpot
 stack:
   name: sensor-hellpot
