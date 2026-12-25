@@ -8,11 +8,13 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -257,6 +259,65 @@ func TestEdgeLimitsPerSourceAndInTotal(t *testing.T) {
 	l.take(one, now.Add(5*time.Minute))
 	if len(l.peers) != 1 || l.total != 1 {
 		t.Fatalf("%d sources and %d connections remembered", len(l.peers), l.total)
+	}
+}
+
+func TestEdgeLimitsAWholeIPv6Network(t *testing.T) {
+	var l limiter
+	now := time.Now()
+	source := func(network, i int) netip.Prefix {
+		return peerOf(&net.TCPAddr{IP: net.ParseIP(fmt.Sprintf("2001:db8:%x:%x::1", network, i))})
+	}
+	open := 0
+	for i := range 200 {
+		if l.take(source(1, i), now) {
+			open++
+		}
+	}
+	if want := edgeMaxPerPeer * edgeWide; open != want {
+		t.Fatalf("%d open from one /48, want %d", open, want)
+	}
+	if len(l.peers) != open+1 {
+		t.Fatalf("%d sources remembered for %d connections", len(l.peers), open)
+	}
+	if !l.take(source(2, 0), now) {
+		t.Fatal("one /48 shuts out another")
+	}
+	for i := range open {
+		l.release(source(1, i))
+	}
+	for i := 200; l.take(source(1, i), now); i++ {
+		l.release(source(1, i))
+		open++
+	}
+	if want := edgeBurst * edgeWide; open != want {
+		t.Fatalf("%d new connections at once from one /48, want %d", open, want)
+	}
+	if !l.take(source(1, 0), now.Add(time.Second)) {
+		t.Fatal("the budget of the /48 does not come back")
+	}
+}
+
+func TestEdgeRemembersALimitedNumberOfSources(t *testing.T) {
+	var l limiter
+	now := time.Now()
+	held := peerOf(&net.TCPAddr{IP: net.ParseIP("2001:db8::1")})
+	if !l.take(held, now) {
+		t.Fatal("refused")
+	}
+	for i := range edgeMaxSources + 1000 {
+		one := peerOf(&net.TCPAddr{IP: net.IPv4(10, byte(i>>16), byte(i>>8), byte(i))})
+		if !l.take(one, now) {
+			t.Fatalf("source %d refused: a full table shuts visitors out", i)
+		}
+		l.release(one)
+		if len(l.peers) > edgeMaxSources {
+			t.Fatalf("%d sources remembered", len(l.peers))
+		}
+	}
+	l.release(held) // still there, because its connection was open
+	if l.total != 0 {
+		t.Fatalf("%d connections left", l.total)
 	}
 }
 

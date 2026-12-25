@@ -39,11 +39,13 @@ import (
 
 const (
 	edgeMaxBody     = 1 << 20
-	edgeMaxOpen     = 1024 // connections at once
-	edgeMaxPerPeer  = 8    // and from one source: an IPv4 address or an IPv6 /64
-	edgeBurst       = 60   // new connections a source may open at once,
-	edgePerSecond   = 1.0  // and how fast it earns them back
-	edgeMaxUpstream = 32   // connections to the router at home
+	edgeMaxOpen     = 1024    // connections at once
+	edgeMaxPerPeer  = 8       // and from one source: an IPv4 address or an IPv6 /64
+	edgeBurst       = 60      // new connections a source may open at once,
+	edgePerSecond   = 1.0     // and how fast it earns them back
+	edgeWide        = 8       // an IPv6 /48 as a whole gets this many times as much
+	edgeMaxSources  = 1 << 16 // sources remembered at once
+	edgeMaxUpstream = 32      // connections to the router at home
 )
 
 // Headers in which a visitor could claim another address.
@@ -299,35 +301,84 @@ type peer struct {
 	seen   time.Time
 }
 
+// take admits a connection when its source, and for IPv6 also the /48 around it,
+// is within the limits. Many /64s are cheap to have, many /48s are not.
 func (l *limiter) take(key netip.Prefix, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if now.Sub(l.swept) >= time.Minute {
 		l.sweep(now)
 	}
-	p := l.peers[key]
-	if p == nil {
-		p = &peer{budget: edgeBurst, seen: now}
-		l.peers[key] = p
-	}
-	p.budget = min(edgeBurst, p.budget+now.Sub(p.seen).Seconds()*edgePerSecond)
-	p.seen = now
-	if l.total >= edgeMaxOpen || p.open >= edgeMaxPerPeer || p.budget < 1 {
+	l.makeRoom()
+	// The wide one first: a refused /64 of a busy /48 is not remembered.
+	wide := l.allowed(wideOf(key), edgeWide, now)
+	if l.total >= edgeMaxOpen || wide == nil {
 		l.refused++
 		return false
 	}
-	p.budget--
-	p.open++
+	one := wide
+	if key != wideOf(key) {
+		if one = l.allowed(key, 1, now); one == nil {
+			l.refused++
+			return false
+		}
+		one.budget--
+		one.open++
+	}
+	wide.budget--
+	wide.open++
 	l.total++
 	return true
+}
+
+// allowed returns the source with its budget brought up to date, or nil when it
+// is over its limits, which are scale times those of a single source.
+func (l *limiter) allowed(key netip.Prefix, scale float64, now time.Time) *peer {
+	if key.Addr().Is4() {
+		scale = 1
+	}
+	p := l.peers[key]
+	if p == nil {
+		p = &peer{budget: edgeBurst * scale, seen: now}
+		l.peers[key] = p
+	}
+	p.budget = min(edgeBurst*scale, p.budget+now.Sub(p.seen).Seconds()*edgePerSecond*scale)
+	p.seen = now
+	if float64(p.open) >= edgeMaxPerPeer*scale || p.budget < 1 {
+		return nil
+	}
+	return p
+}
+
+// makeRoom keeps the table from growing without end. A source without an open
+// connection may go; if it comes back, it starts with a full budget.
+func (l *limiter) makeRoom() {
+	for key, p := range l.peers {
+		if len(l.peers) <= edgeMaxSources-2 {
+			return
+		}
+		if p.open == 0 {
+			delete(l.peers, key)
+		}
+	}
+}
+
+// wideOf is the /48 around an IPv6 source, and an IPv4 source itself.
+func wideOf(key netip.Prefix) netip.Prefix {
+	if !key.Addr().Is6() {
+		return key
+	}
+	p, _ := key.Addr().Prefix(48)
+	return p
 }
 
 func (l *limiter) release(key netip.Prefix) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.total--
-	if p := l.peers[key]; p != nil {
-		p.open--
+	l.peers[key].open--
+	if wide := wideOf(key); wide != key {
+		l.peers[wide].open--
 	}
 }
 

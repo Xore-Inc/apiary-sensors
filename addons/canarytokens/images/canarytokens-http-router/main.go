@@ -103,6 +103,9 @@ var canarytokenRE = regexp.MustCompile(`^[0-9a-z]{25}$`)
 var unsupportedHTTPTypes = map[string]bool{
 	"adobe_pdf":   true,
 	"windows_dir": true,
+	// Somebody resolved a DNS token's name and then opened it (APIARY#4861).
+	// The lookup fires by itself; this is the visit, with the visitor's address.
+	"dns": true,
 }
 
 type router struct {
