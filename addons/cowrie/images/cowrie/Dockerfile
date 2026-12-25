@@ -70,6 +70,10 @@ RUN python3 /tmp/exec_reply_patch.py && rm /tmp/exec_reply_patch.py
 COPY account_auth.py account_auth_patch.py /tmp/
 RUN python3 /tmp/account_auth_patch.py /tmp/account_auth.py \
  && rm /tmp/account_auth.py /tmp/account_auth_patch.py
+# Record why a session ended and why a download failed; a download without
+# data is a failed one. See the patch's docstring.
+COPY outcome_patch.py /tmp/outcome_patch.py
+RUN python3 /tmp/outcome_patch.py && rm /tmp/outcome_patch.py
 
 # #4460: the dependencies come from requirements.cowrie.lock, a hash-pinned
 # lock of upstream's requirements.txt at the commit above
@@ -135,6 +139,12 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py \
 
 ENV PYTHONPATH="/cowrie/cowrie-git/src"
 RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
+
+# Behaviour of outcome_patch.py in the cowrie just built, on loopback only,
+# including a TFTP transfer of several blocks.
+COPY tests/outcome_image_check.py /tmp/outcome_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/outcome_image_check.py \
+ && rm /tmp/outcome_image_check.py
 
 # Place both runtime scripts inside the existing cowrie-git/bin/ directory
 # so the --from=builder copy lands them in a path that is guaranteed to exist.
