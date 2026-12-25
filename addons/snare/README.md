@@ -16,6 +16,15 @@ sets `no-new-privileges` per service, `read_only`, `cap_drop: ALL` plus the
 measured SETUID and SETGID. It adds a TCP healthcheck on 8080 (Compose had
 none).
 
+## Pages
+
+[`images/snare/build_persona.py`](images/snare/build_persona.py) writes the page store SNARE
+serves: the portal page from `persona/index.html`, and the documents in `persona/well-known/`
+at `/.well-known/<name>`. These documents are made up and only there to be read; a request for
+one is recorded by tanner like any other request. The live `snare-pages` volume is written by
+the `snare-clone` job of APIARY's `honeypot-init` from the pinned commit of this repository, and
+snare reads it when it starts.
+
 ## Tanner (option 1, Xore 2026-11-08)
 
 Snare posts every request to `http://tanner:8090/event`. This stack owns the

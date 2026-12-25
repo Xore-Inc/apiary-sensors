@@ -1,0 +1,3 @@
+Contact: mailto:security@meridian.example
+Expires: {expires}
+Preferred-Languages: de, en
