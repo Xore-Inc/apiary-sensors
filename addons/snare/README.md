@@ -21,7 +21,10 @@ none).
 [`images/snare/build_persona.py`](images/snare/build_persona.py) writes the page store SNARE
 serves: the portal page from `persona/index.html`, and the documents in `persona/well-known/`
 at `/.well-known/<name>`. These documents are made up and only there to be read; a request for
-one is recorded by tanner like any other request. The live `snare-pages` volume is written by
+one is recorded by tanner like any other request. `security.txt` gives its contact at
+the portal's own public name, which the installation sets as `SNARE_PUBLIC_HOST` (host name
+only, no scheme, port or path) for the job that runs the script. Without it, or with a value that
+is not a public host name, `security.txt` is not served and the job's output says so. The live `snare-pages` volume is written by
 the `snare-clone` job of APIARY's `honeypot-init` from the pinned commit of this repository, and
 snare reads it when it starts.
 
