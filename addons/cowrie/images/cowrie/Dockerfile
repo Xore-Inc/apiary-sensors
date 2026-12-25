@@ -175,5 +175,5 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /cowrie/cowrie-git
 USER cowrie
 
-EXPOSE 2222 2223
+EXPOSE 2222 2223 2224 2225
 ENTRYPOINT ["/cowrie/cowrie-git/bin/entrypoint.sh"]
