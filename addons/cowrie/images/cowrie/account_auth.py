@@ -9,6 +9,14 @@ missing it is generated once at random from the well-known weak passwords
 below; after that it only changes when somebody edits it. It is read on every
 login, so an edit needs no restart.
 
+An installation can add accounts by rules of its own: `login_policy.py` in the
+same directory with a function `admit(user, password, src_ip, accounts)`. It is
+called for every login; when it returns true for a name that has no account
+yet, the account is added to the file with that password and stays. It cannot
+change or remove an account. Cowrie itself can write to the directory, so the
+file only counts when it belongs to root and nobody else may write it.
+Without the file nothing is ever added.
+
 Installed next to cowrie's own auth module by account_auth_patch.py and
 selected with `auth_class = AccountList`.
 """
@@ -17,7 +25,10 @@ from __future__ import annotations
 
 import os
 import secrets
+import stat
+from datetime import UTC, datetime
 from pathlib import Path
+from types import ModuleType
 
 from cowrie.core.config import CowrieConfig
 from twisted.logger import Logger
@@ -59,6 +70,10 @@ CANDIDATES: dict[str, tuple[int, tuple[str, ...]]] = {
     "git": (30, ("git", "git123", "123456")),
 }
 
+# An added account must fit on a line of the file and in a login prompt.
+MAX_LENGTH = 64
+MAX_ACCOUNTS = 100
+
 
 def generate() -> dict[str, str]:
     """Draw the accounts of one installation."""
@@ -79,16 +94,30 @@ def parse(text: str) -> dict[str, str]:
     return accounts
 
 
+def storable(user: str, password: str) -> bool:
+    """Whether parse() reads this pair back exactly as it was."""
+    return (
+        0 < len(user) <= MAX_LENGTH
+        and 0 < len(password) <= MAX_LENGTH
+        and user.isprintable()
+        and password.isprintable()
+        and ":" not in user
+        and not user.startswith("#")
+    )
+
+
 class AccountList:
     """Accept a login only with the password of an existing account."""
 
     _log = Logger()
     # Used when the state directory cannot be written: stable until a restart.
     _fallback: dict[str, str] | None = None
+    # The installation's login_policy.py and which version of the file it is.
+    _policy: tuple[tuple[int, ...], ModuleType] | None = None
 
     def __init__(self) -> None:
-        state_path = CowrieConfig.get("honeypot", "state_path")
-        self.accounts = self.load(Path(state_path) / "accounts.txt")
+        self.state_path = Path(CowrieConfig.get("honeypot", "state_path"))
+        self.accounts = self.load(self.state_path / "accounts.txt")
 
     @classmethod
     def load(cls, path: Path) -> dict[str, str]:
@@ -116,6 +145,58 @@ class AccountList:
             cls._fallback = generate()
         return cls._fallback
 
+    @classmethod
+    def policy(cls, path: Path) -> ModuleType | None:
+        """The installation's own rules, read again when the file changes."""
+        try:
+            with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as file:
+                info = os.fstat(file.fileno())
+                version = (info.st_ino, info.st_mtime_ns, info.st_size)
+                if cls._policy is not None and cls._policy[0] == version:
+                    return cls._policy[1]
+                if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
+                    cls._log.error("{path} is not a file only root can write", path=str(path))
+                    return None
+                module = ModuleType("login_policy")
+                exec(compile(file.read(), str(path), "exec"), module.__dict__)  # noqa: S102
+        except FileNotFoundError:
+            return None
+        cls._policy = (version, module)
+        return module
+
+    def admits(self, user: str, password: str, src_ip: str) -> bool:
+        """Ask the installation's rules. A fault in them never stops a login."""
+        try:
+            policy = self.policy(self.state_path / "login_policy.py")
+            return policy is not None and bool(
+                policy.admit(user, password, src_ip, dict(self.accounts))
+            )
+        except Exception as error:
+            self._log.error("login_policy.py failed: {error}", error=repr(error))
+            return False
+
+    def add(self, user: str, password: str) -> bool:
+        """Append one account to the file. Existing accounts stay as they are."""
+        if user in self.accounts or len(self.accounts) >= MAX_ACCOUNTS:
+            return False
+        if not storable(user, password):
+            return False
+        added = datetime.now(UTC).isoformat(timespec="seconds")
+        try:
+            flags = os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW
+            with open(
+                os.open(self.state_path / "accounts.txt", flags), "a", encoding="utf-8"
+            ) as out:
+                out.write(f"# added {added}\n{user}:{password}\n")
+        except OSError as error:
+            self._log.error("cannot add an account: {error}", error=str(error))
+            return False
+        self.accounts[user] = password
+        self._log.info("account added by login_policy.py: {user}", user=user)
+        return True
+
     def checklogin(self, thelogin: bytes, thepasswd: bytes, src_ip: str = "") -> bool:
-        password = self.accounts.get(thelogin.decode("utf-8", errors="replace"))
-        return password is not None and password == thepasswd.decode("utf-8", errors="replace")
+        user = thelogin.decode("utf-8", errors="replace")
+        password = thepasswd.decode("utf-8", errors="replace")
+        admitted = self.admits(user, password, src_ip)
+        return self.accounts.get(user) == password or (admitted and self.add(user, password))

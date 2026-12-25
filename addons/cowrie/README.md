@@ -27,7 +27,9 @@ which re-merges honeyfs on start (the job autoheal did under Compose).
 Logins: `auth_class = AccountList` accepts one password per account from
 `/opt/stacks/apiary/logs/cowrie/lib-cowrie/accounts.txt` (`user:password` lines, mode 0600, uid
 2000). A missing file is generated once at random; an edit applies to the next login without a
-restart. The file is private to the installation, never commit it.
+restart. The file is private to the installation, never commit it. An installation can add accounts
+by rules of its own in `login_policy.py` next to it, a file that must belong to root; see
+`account_auth.py`.
 
 ## Check after a deploy
 

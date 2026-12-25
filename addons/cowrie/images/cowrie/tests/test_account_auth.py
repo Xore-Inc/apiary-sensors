@@ -21,6 +21,8 @@ class FakeLogger:
     def error(self, *_args, **_kwargs):
         pass
 
+    info = error
+
 
 class FakeConfig:
     state_path = ""
@@ -111,6 +113,114 @@ class AccountListTest(unittest.TestCase):
         self.file.write_bytes(b"\xff\xfe")
         self.assertIn("root", auth.AccountList().accounts)
         self.assertEqual(self.file.read_bytes(), b"\xff\xfe")
+
+
+class LoginPolicyTest(unittest.TestCase):
+    RULE = """
+calls = []
+def admit(user, password, src_ip, accounts):
+    calls.append((user, password, src_ip))
+    accounts.clear()
+    return password == "letmein"
+"""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.file = Path(tmp.name) / "accounts.txt"
+        self.file.write_text("root:a\n")
+        self.rule = Path(tmp.name) / "login_policy.py"
+        FakeConfig.state_path = tmp.name
+        auth.AccountList._policy = None
+        self.owner = 0
+        real = auth.os.fstat
+
+        def fstat(fd):
+            info = real(fd)
+            return types.SimpleNamespace(
+                st_mode=info.st_mode,
+                st_uid=self.owner,
+                st_ino=info.st_ino,
+                st_mtime_ns=info.st_mtime_ns,
+                st_size=info.st_size,
+            )
+
+        patcher = mock.patch.object(auth.os, "fstat", fstat)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, text, mode=0o440):
+        self.rule.unlink(missing_ok=True)
+        self.rule.write_text(text)
+        self.rule.chmod(mode)
+
+    def login(self, user, password):
+        return auth.AccountList().checklogin(user, password, "192.0.2.1")
+
+    def test_an_admitted_account_stays_for_everybody_also_without_the_rule(self):
+        self.write(self.RULE)
+        self.assertFalse(self.login(b"pi", b"wrong"))
+        self.assertTrue(self.login(b"pi", b"letmein"))
+        self.rule.unlink()
+        self.assertTrue(self.login(b"pi", b"letmein"))
+        self.assertFalse(self.login(b"pi", b"wrong"))
+        self.assertTrue(self.login(b"root", b"a"))
+
+    def test_an_existing_password_never_changes(self):
+        self.write(self.RULE)
+        self.assertFalse(self.login(b"root", b"letmein"))
+        self.assertTrue(self.login(b"root", b"a"))
+        self.assertEqual(self.file.read_text(), "root:a\n")
+
+    def test_every_login_reaches_the_rule(self):
+        self.write(self.RULE)
+        self.login(b"root", b"a")
+        self.login(b"x", b"y")
+        self.assertEqual(
+            auth.AccountList._policy[1].calls, [("root", "a", "192.0.2.1"), ("x", "y", "192.0.2.1")]
+        )
+
+    def test_only_a_file_of_root_counts(self):
+        self.write(self.RULE)
+        self.owner = 2000
+        self.assertFalse(self.login(b"pi", b"letmein"))
+        self.owner = 0
+        self.write(self.RULE, mode=0o664)
+        self.assertFalse(self.login(b"pi", b"letmein"))
+        elsewhere = self.rule.with_name("elsewhere.py")
+        elsewhere.write_text(self.RULE)
+        self.rule.unlink()
+        self.rule.symlink_to(elsewhere)
+        self.assertFalse(self.login(b"pi", b"letmein"))
+
+    def test_a_broken_rule_leaves_the_accounts_working(self):
+        for text in ("this is not python", "admit = None", "def admit(*a): raise ValueError"):
+            with self.subTest(text):
+                self.write(text)
+                self.assertTrue(self.login(b"root", b"a"))
+                self.assertFalse(self.login(b"pi", b"letmein"))
+
+    def test_what_the_file_cannot_hold_is_not_added(self):
+        self.write("def admit(*a): return True")
+        for user, password in (
+            (b"a:b", b"x"),
+            (b"#a", b"x"),
+            (b"a\nroot", b"x"),
+            (b"a", b"x\nroot:y"),
+            (b"a", "x\u2028root:y".encode()),
+            (b"", b"x"),
+            (b"a", b""),
+            (b"a" * 65, b"x"),
+        ):
+            with self.subTest(user=user, password=password):
+                self.assertFalse(self.login(user, password))
+        self.assertEqual(self.file.read_text(), "root:a\n")
+
+    def test_the_number_of_accounts_is_limited(self):
+        self.write("def admit(*a): return True")
+        for number in range(auth.MAX_ACCOUNTS + 10):
+            self.login(b"u%d" % number, b"x")
+        self.assertEqual(len(auth.AccountList().accounts), auth.MAX_ACCOUNTS)
 
 
 class PatchTest(unittest.TestCase):
