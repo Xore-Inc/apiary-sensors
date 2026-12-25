@@ -38,9 +38,12 @@ restart. The file is private to the installation, never commit it.
 | `client` | the visitor closed the connection |
 | `finished` | the shell or command had ended: `exit`, end of input, command done |
 | `idle` | no input for the idle time |
-| `limit` | a fixed limit: time to sign in, total time, tries, amount of data |
+| `limit` | a fixed limit: time to sign in, an hour in total, tries, amount of data |
 | `protocol` | the connection did not speak SSH or Telnet and was dropped |
 | `restart` | the decoy was shutting down |
+
+After sign-in only silence ends a session (`idle_patch.py`): everything a visitor sends starts the
+timer again, for up to an hour.
 
 `cowrie.session.file_download` means that a file arrived. An answer without data, a redirect the
 command does not follow, and a download the decoy did not start (request limit per host, blocked
