@@ -20,10 +20,12 @@ import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
 
 NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}")
 FIRST_UID = 1000
+SET_UP = time.mktime((2024, 6, 30, 3, 12, 0, 0, 0, 0))  # CTIME of sync-fs.py
 LAST_CHANGE = 19722  # days since 1970, like the other lines of the shadow file
 SKELETON = Path("/etc/skel")  # the image's own
 ALPHABET = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
@@ -95,6 +97,8 @@ def settle(accounts: dict[str, str], honeyfs: Path) -> list[str]:
             home.mkdir(parents=True)
             for file in sorted(SKELETON.glob(".*")):
                 shutil.copyfile(file, home / file.name)
+                os.utime(home / file.name, (SET_UP, SET_UP))
+            os.utime(home, (SET_UP, SET_UP))
     for name, lines, old in zip(
         ("passwd", "group", "shadow"), (passwd, group, shadow), before, strict=True
     ):
@@ -132,12 +136,11 @@ def appear(user: str, password: str, honeyfs: Path) -> None:
     uid = next(
         int(x.split(":")[2]) for x in read(honeyfs / "etc/passwd") if x.split(":")[0] == user
     )
-    when = homes[7][0][6] if homes[7] else homes[6]  # as old as the other homes
     files = [
-        [f.name, 2, uid, uid, f.stat().st_size, 0o100644, when, None, None, str(f)]
+        [f.name, 2, uid, uid, f.stat().st_size, 0o100644, SET_UP, None, None, str(f)]
         for f in sorted(home.iterdir())
     ]
-    homes[7].append([user, 1, uid, uid, 4096, 0o40755, when, files, None, None])
+    homes[7].append([user, 1, uid, uid, 4096, 0o40755, SET_UP, files, None, None])
 
 
 def child(node: list | None, name: str) -> list | None:
