@@ -108,11 +108,15 @@ var unsupportedHTTPTypes = map[string]bool{
 	"dns": true,
 }
 
+// maxHeaderBytes holds for this listener and for the edge.
+const maxHeaderBytes = 16 << 10
+
 type router struct {
 	proxy      *httputil.ReverseProxy
 	redisAddr  string
 	adapterURL string
 	httpClient *http.Client
+	reports    reports
 }
 
 func extractToken(host string) (string, bool) {
@@ -199,6 +203,10 @@ func (rt *router) maybeBackstopAlert(token string, hit hitInfo) {
 	if !unsupportedHTTPTypes[tokenType] {
 		return // switchboard's own handler covers this type; don't double-alert
 	}
+	key := newReportKey(token, hit.srcIP)
+	if !rt.reports.due(key, time.Now()) {
+		return
+	}
 
 	payload := map[string]any{
 		"channel":    "HTTP",
@@ -221,10 +229,14 @@ func (rt *router) maybeBackstopAlert(token string, hit hitInfo) {
 	}
 	resp, err := rt.httpClient.Post(rt.adapterURL, "application/json", bytes.NewReader(body))
 	if err != nil {
+		rt.reports.failed(key)
 		log.Printf("backstop alert POST for %s (%s) failed: %v", token, tokenType, err)
 		return
 	}
 	resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		rt.reports.failed(key)
+	}
 	log.Printf("backstop alert sent for %s (%s), adapter responded %d", token, tokenType, resp.StatusCode)
 }
 
@@ -323,7 +335,8 @@ func main() {
 
 	addr := getenv("LISTEN_ADDR", ":8083")
 	log.Printf("canarytokens-http-router listening on %s, proxying to %s, redis at %s", addr, switchboardTarget, rt.redisAddr)
-	if err := http.ListenAndServe(addr, rt); err != nil {
+	srv := &http.Server{Addr: addr, Handler: rt, MaxHeaderBytes: maxHeaderBytes, ReadHeaderTimeout: 10 * time.Second}
+	if err := srv.ListenAndServe(); err != nil {
 		log.Fatal(err)
 	}
 }
