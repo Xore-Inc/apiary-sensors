@@ -17,6 +17,8 @@ change or remove an account. Cowrie itself can write to the directory, so the
 file only counts when it belongs to root and nobody else may write it.
 Without the file nothing is ever added.
 
+account_files.py makes every account exist in the decoy's own /etc and /home.
+
 Installed next to cowrie's own auth module by account_auth_patch.py and
 selected with `auth_class = AccountList`.
 """
@@ -24,13 +26,13 @@ selected with `auth_class = AccountList`.
 from __future__ import annotations
 
 import os
-import re
 import secrets
 import stat
 from datetime import UTC, datetime
 from pathlib import Path
 from types import ModuleType
 
+from cowrie.core import account_files
 from cowrie.core.config import CowrieConfig
 from twisted.logger import Logger
 
@@ -71,9 +73,7 @@ CANDIDATES: dict[str, tuple[int, tuple[str, ...]]] = {
     "git": (30, ("git", "git123", "123456")),
 }
 
-# An added account needs a name that /etc/passwd can hold and a password that
-# fits on a line of the file.
-NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}")
+# An added account needs a password that fits on a line of the file.
 MAX_LENGTH = 64
 MAX_ACCOUNTS = 100
 
@@ -100,7 +100,7 @@ def parse(text: str) -> dict[str, str]:
 def storable(user: str, password: str) -> bool:
     """Whether parse() reads this pair back exactly as it was."""
     return (
-        NAME.fullmatch(user) is not None
+        account_files.NAME.fullmatch(user) is not None
         and 0 < len(password) <= MAX_LENGTH
         and password.isprintable()
     )
@@ -181,8 +181,11 @@ class AccountList:
             return False
         if not storable(user, password):
             return False
+        honeyfs = Path(CowrieConfig.get("honeypot", "contents_path"))
         added = datetime.now(UTC).isoformat(timespec="seconds")
         try:
+            if not account_files.may_sign_in(user, honeyfs):
+                return False
             flags = os.O_WRONLY | os.O_APPEND | os.O_NOFOLLOW
             with open(
                 os.open(self.state_path / "accounts.txt", flags), "a", encoding="utf-8"
@@ -193,6 +196,12 @@ class AccountList:
             return False
         self.accounts[user] = password
         self._log.info("account added by login_policy.py: {user}", user=user)
+        try:
+            account_files.appear(user, password, honeyfs)
+        except (OSError, ValueError) as error:
+            self._log.error(
+                "{user} is not in the decoy's passwd: {error}", user=user, error=str(error)
+            )
         return True
 
     def checklogin(self, thelogin: bytes, thepasswd: bytes, src_ip: str = "") -> bool:

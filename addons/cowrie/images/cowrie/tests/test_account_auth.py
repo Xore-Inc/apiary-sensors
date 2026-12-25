@@ -28,8 +28,8 @@ class FakeConfig:
     state_path = ""
 
     @classmethod
-    def get(cls, _section, _option):
-        return cls.state_path
+    def get(cls, _section, option):
+        return cls.state_path if option == "state_path" else f"{cls.state_path}/honeyfs"
 
 
 def stub(name, **attributes):
@@ -55,6 +55,8 @@ def load(name):
     return module
 
 
+files = load("account_files")
+STUBS["cowrie.core"].account_files = files
 auth = load("account_auth")
 patch = load("account_auth_patch")
 
@@ -149,6 +151,17 @@ def admit(user, password, src_ip, accounts):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+        etc = Path(tmp.name) / "honeyfs/etc"
+        etc.mkdir(parents=True)
+        (etc / "passwd").write_text(
+            "root:x:0:0:root:/root:/bin/bash\nman:x:6:12::/:/usr/sbin/nologin\n"
+        )
+        (etc / "group").write_text("root:x:0:\nsudo:x:27:\n")
+        self.appeared = []
+        patcher = mock.patch.object(files, "appear", lambda *a: self.appeared.append(a[:2]))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def write(self, text, mode=0o440):
         self.rule.unlink(missing_ok=True)
         self.rule.write_text(text)
@@ -165,6 +178,7 @@ def admit(user, password, src_ip, accounts):
         self.assertTrue(self.login(b"pi", b"letmein"))
         self.assertFalse(self.login(b"pi", b"wrong"))
         self.assertTrue(self.login(b"root", b"a"))
+        self.assertEqual(self.appeared, [("pi", "letmein")])
 
     def test_an_existing_password_never_changes(self):
         self.write(self.RULE)
@@ -213,6 +227,8 @@ def admit(user, password, src_ip, accounts):
             (b"a" * 33, b"x"),
             (b"a", b"x" * 65),
             ("\u00e4".encode(), b"x"),
+            (b"man", b"x"),
+            (b"sudo", b"x"),
         ):
             with self.subTest(user=user, password=password):
                 self.assertFalse(self.login(user, password))
@@ -234,6 +250,7 @@ class PatchTest(unittest.TestCase):
             self.assertIn("already", patch.apply_patch(COWRIE / "account_auth.py", core))
             self.assertEqual((core / "auth.py").read_text().count(patch.IMPORT), 1)
             self.assertTrue((core / "account_auth.py").is_file())
+            self.assertTrue((core / "account_files.py").is_file())
 
     def test_a_changed_upstream_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

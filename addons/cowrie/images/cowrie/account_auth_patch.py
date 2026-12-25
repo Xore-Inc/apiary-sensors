@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install account_auth.py as cowrie.core.account_auth and expose its class in
+"""Install account_auth.py and account_files.py in cowrie.core and expose its class in
 cowrie.core.auth, where cowrie looks up `auth_class`.
 
 Applied at image build time, like the other patches here.
@@ -19,7 +19,8 @@ def apply_patch(source: Path, core: Path) -> str:
     text = auth.read_text()
     if "class AuthRandom:" not in text:
         raise SystemExit(f"account_auth_patch: {auth} is not the expected auth module")
-    (core / "account_auth.py").write_text(source.read_text())
+    for name in ("account_auth.py", "account_files.py"):
+        (core / name).write_text(source.with_name(name).read_text())
     if IMPORT in text:
         return f"account_auth_patch: {auth} already patched, skipping"
     auth.write_text(text.rstrip("\n") + "\n\n\n" + IMPORT)
