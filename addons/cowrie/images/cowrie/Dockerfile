@@ -51,6 +51,11 @@ WORKDIR /cowrie/cowrie-git
 # for the two regressions that scoping prevents.
 COPY txtcmds_priority_patch.py /tmp/txtcmds_priority_patch.py
 RUN python3 /tmp/txtcmds_priority_patch.py && rm /tmp/txtcmds_priority_patch.py
+# A downloaded program for this processor starts, judged by its header; nothing
+# is run. See program.py.
+COPY program.py program_patch.py /tmp/
+RUN python3 /tmp/program_patch.py /tmp/program.py \
+ && rm /tmp/program.py /tmp/program_patch.py
 # #3307: answer the CVE-2026-67279 auth-phase probe in the auth phase -- log
 # SSH service requests other than ssh-userauth with the auth state and KEXINIT
 # count, log a rekey before authentication was attempted, and REFUSE a
@@ -135,6 +140,11 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py \
 
 ENV PYTHONPATH="/cowrie/cowrie-git/src"
 RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
+
+# Behaviour of program_patch.py in the cowrie just built.
+COPY tests/program_image_check.py /tmp/program_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/program_image_check.py \
+ && rm /tmp/program_image_check.py
 
 # Place both runtime scripts inside the existing cowrie-git/bin/ directory
 # so the --from=builder copy lands them in a path that is guaranteed to exist.
