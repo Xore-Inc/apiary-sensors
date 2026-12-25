@@ -36,6 +36,12 @@ END_OF_MESSAGE = re.compile(rb"\r?\n\.\r?\n")
 # Lines that are no SMTP command are logged (#3489): this many per session, this long.
 MAX_RECORDED_LINES = 20
 MAX_RECORDED_CHARS = 512
+# MAIL and RCPT lines recorded per session; Postfix takes this many recipients (#3489).
+MAX_RECORDED_ENVELOPES = 1000
+MAX_GREETING_CHARS = 255
+MAX_RECORDED_GREETINGS = 5
+SUBSTITUTION = re.compile(r"\$\(|\$\{|`")
+HOST_NAME = re.compile(r"[A-Za-z0-9._\-\[\]:]+")
 BASE64_LINE = re.compile(r"[A-Za-z0-9+/]{4,}={0,2}")
 URL_LOGIN = re.compile(r"(?<=://)([^/@\s:]*):([^/@\s]*)@")
 PASSWORD_ASSIGNMENT = re.compile(r"(?i)\b(pass(?:word|wd)?|pwd)=([^&;\s]+)")
@@ -156,8 +162,34 @@ class Conversation:
     def __init__(self):
         self.authenticated = False
         self.auth_tried = self.delivered = False
-        self.recorded = 0
+        self.recorded = self.envelopes = self.greetings = 0
+        self.greeting = ""  # the name given with HELO or EHLO, "" until then
         self.reset()
+
+    def greet(self, request):
+        """Remember the name given with HELO or EHLO. Returns the event fields when it is
+        not a name a host can have, otherwise None. Changes no reply."""
+        words = request.split(None, 1)
+        if len(words) < 2 or words[0].lower() not in ("helo", "ehlo"):
+            return None
+        self.greeting = words[1][:MAX_GREETING_CHARS]
+        if HOST_NAME.fullmatch(words[1]) or self.greetings >= MAX_RECORDED_GREETINGS:
+            return None
+        self.greetings += 1
+        sent = request[:MAX_RECORDED_CHARS]
+        return {"command": sent.lower(), "greeting": self.greeting, "as_sent": sent}
+
+    def envelope(self, request):
+        """The event fields of a MAIL or RCPT line, or None once the session has had
+        enough of them. A line that carries shell command substitution is also kept as
+        sent: lowercasing destroys what is encoded in it. Changes no reply."""
+        if self.envelopes >= MAX_RECORDED_ENVELOPES:
+            return None
+        self.envelopes += 1
+        fields = {"command": request.lower(), "greeting": self.greeting}
+        if SUBSTITUTION.search(request):
+            fields["as_sent"] = request[:MAX_RECORDED_CHARS]
+        return fields
 
     def unknown(self, request):
         """The event fields for a line that is no SMTP command, or None once the session

@@ -11,7 +11,8 @@ equivalent.
 Rather than dump the whole session as one line at the end (which would
 need a bespoke nested-event enrich function, like beelzebub.go's), this
 emits one flat JSON line per meaningful event -- login/envelope/mail-body,
-and unknown-command for a line that is no command (#3489) --
+unknown-command for a line that is no command, and greeting for a HELO/EHLO name that
+no host can have (#3489) --
 at the points where core.py already logs them, mirroring
 multipot's own now-retired SMTP handler's inline emit-per-event style
 (multipot/protocols.go's handleSMTP, removed in this same change since
@@ -191,14 +192,22 @@ COMMANDS_OLD = """                    if request.startswith('ehlo') or request.s
 """
 
 COMMANDS_NEW = """                    refusal = conversation.refuse(request_raw)
+                    greeting = conversation.greet(request_raw) if refusal is None else None
+                    if greeting is not None:
+                        _emit_json_event(
+                            "greeting", addr, self.bind_ip, self.bind_port, self.server_name,
+                            session_id=str(session_record.id), **greeting,
+                        )
                     if refusal is not None:
                         client_socket.send(refusal.encode())
                         session_log.append({"timestamp": strftime("%Y-%m-%d %H:%M:%S"), "direction": "out", "data": refusal})
                         if request.startswith(('mail', 'rcpt')):
-                            _emit_json_event(
-                                "envelope", addr, self.bind_ip, self.bind_port, self.server_name,
-                                session_id=str(session_record.id), command=request,
-                            )
+                            fields = conversation.envelope(request_raw)
+                            if fields is not None:
+                                _emit_json_event(
+                                    "envelope", addr, self.bind_ip, self.bind_port, self.server_name,
+                                    session_id=str(session_record.id), **fields,
+                                )
                         if refusal == smtp_dialogue.FORBIDDEN:
                             fields = conversation.unknown(request_raw)
                             if fields is not None:
@@ -257,10 +266,12 @@ ENVELOPE_NEW = """                    elif request.startswith(('mail from:', 'rc
                         response = smtp_dialogue.envelope(request)
                         client_socket.send(response.encode())
                         session_log.append({"timestamp": strftime("%Y-%m-%d %H:%M:%S"), "direction": "out", "data": response})
-                        _emit_json_event(
-                            "envelope", addr, self.bind_ip, self.bind_port, self.server_name,
-                            session_id=str(session_record.id), command=request,
-                        )
+                        fields = conversation.envelope(request_raw)
+                        if fields is not None:
+                            _emit_json_event(
+                                "envelope", addr, self.bind_ip, self.bind_port, self.server_name,
+                                session_id=str(session_record.id), **fields,
+                            )
                         error_count = 0"""
 
 # A line that is no command is answered as before and then logged (#3489).
