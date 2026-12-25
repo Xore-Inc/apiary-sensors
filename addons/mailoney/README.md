@@ -21,7 +21,8 @@ image's non-root user.
 `unknown-command` and `greeting`.
 
 - Every `envelope` carries `greeting`, the name the client gave with `HELO` or `EHLO`
-  (255 characters at most), empty when it had not greeted.
+  (255 characters at most), empty when it had not greeted. A term query
+  for `honeypot.greeting` with the value `""` finds the lines sent without a greeting.
 - An `envelope` line with shell command substitution also carries `as_sent`, the line
   with its case kept (512 characters at most). `command` is lowercased, as before.
 - A `greeting` event is a `HELO` or `EHLO` whose name no host can have, at most 5 per session.
