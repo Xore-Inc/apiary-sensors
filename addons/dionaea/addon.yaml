@@ -10,7 +10,7 @@ description: >-
   connections, and the incident stream with its own index.
 issues: [565, 747, 3587, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-dionaea@sha256:351e4adc322f171b39a0b97ba05a2bb05f5e273fe0cc8f203dd44b0c9e4228c8
+  ref: ghcr.io/xore-inc/honeypot-dionaea@sha256:60da9ed3ae4b21e42ac388e6c59180fff129538b51a88fee54ca53d4db23182f
   source: addons/dionaea/images/dionaea
 stack:
   name: sensor-dionaea
@@ -70,7 +70,7 @@ stack:
   compose:
     services:
       dionaea:
-        image: ghcr.io/xore-inc/honeypot-dionaea@sha256:351e4adc322f171b39a0b97ba05a2bb05f5e273fe0cc8f203dd44b0c9e4228c8
+        image: ghcr.io/xore-inc/honeypot-dionaea@sha256:60da9ed3ae4b21e42ac388e6c59180fff129538b51a88fee54ca53d4db23182f
         entrypoint:
           - /bin/sh
           - -c
@@ -272,7 +272,7 @@ stack:
       # container as arcane/home/honeypot-dionaea/compose.yml's tftp-relay, which
       # stays defined behind `profiles: [legacy]` as the rollback.
       tftp-relay:
-        image: ghcr.io/xore-inc/honeypot-tftp-relay@sha256:d2275ab54a17a0e290cab0861fe502c02a602be426341607e0989ef8b2f7e79b
+        image: ghcr.io/xore-inc/honeypot-tftp-relay@sha256:7cc13e57f61e94adfc871da6f23cbf4909f884d2969bb7d286e3024caf2c77b9
         environment:
           # dnsrr: the name is the dionaea task address, so dionaea's reply from a
           # new TFTP port is accepted. Re-resolved per new session, so it follows

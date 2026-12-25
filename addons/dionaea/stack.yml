@@ -53,7 +53,7 @@
 # on public udp 69 via portbridge -> 10.8.0.2:1069 -> the tftp-relay service.
 services:
   dionaea:
-    image: ghcr.io/xore-inc/honeypot-dionaea@sha256:351e4adc322f171b39a0b97ba05a2bb05f5e273fe0cc8f203dd44b0c9e4228c8
+    image: ghcr.io/xore-inc/honeypot-dionaea@sha256:60da9ed3ae4b21e42ac388e6c59180fff129538b51a88fee54ca53d4db23182f
     entrypoint:
     - /bin/sh
     - -c
@@ -206,7 +206,7 @@ services:
         apiary.pause: unit
         apiary.pause.reason: 'UNIT with the tftp-relay service in scripts/honeypot-pause.sh: dionaea first, relay second'
   tftp-relay:
-    image: ghcr.io/xore-inc/honeypot-tftp-relay@sha256:d2275ab54a17a0e290cab0861fe502c02a602be426341607e0989ef8b2f7e79b
+    image: ghcr.io/xore-inc/honeypot-tftp-relay@sha256:7cc13e57f61e94adfc871da6f23cbf4909f884d2969bb7d286e3024caf2c77b9
     environment:
       TFTP_TARGET: dionaea:69
     ports:
