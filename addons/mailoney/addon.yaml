@@ -13,7 +13,7 @@ description: >-
   json_log_patch.py adds the JSON event sink.
 issues: [1422, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-mailoney@sha256:0022035ed58d9ef777610d4c2db09d280a0e23a1192a830c66f67388c73411fa
+  ref: ghcr.io/xore-inc/honeypot-mailoney@sha256:a9797ff4903b8131616f2b6386ab8c15714901b25a011e8f8fcb1279b36e0350
   source: addons/mailoney/images/mailoney
 stack:
   name: sensor-mailoney

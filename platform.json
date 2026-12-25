@@ -1006,7 +1006,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-cowrie",
-      "digest": "sha256:a798456ca5cffe5c04c1e51c287a3a4de12aaf3206f58e581d14ab1708c702fd",
+      "digest": "sha256:d9775ab5d2e1c69d8653317e0bc1d06e2c6ef2b5ba95d087e4b6d4decb8a27f1",
       "stacks": [
         "sensor-cowrie"
       ]
@@ -1076,7 +1076,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-honeyfs-implant",
-      "digest": "sha256:f5e63aee1bdb5c9962eddf971cfa132b4a041f9b9c7533a29b5bb1d7967144c3",
+      "digest": "sha256:7776e89f4489d4d90da1706fb8ab781af5b7052be0170eb432c6ade7c71f9832",
       "stacks": [
         "honeyfs-implant"
       ]
@@ -1091,7 +1091,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-mailoney",
-      "digest": "sha256:0022035ed58d9ef777610d4c2db09d280a0e23a1192a830c66f67388c73411fa",
+      "digest": "sha256:a9797ff4903b8131616f2b6386ab8c15714901b25a011e8f8fcb1279b36e0350",
       "stacks": [
         "sensor-mailoney"
       ]
@@ -1119,7 +1119,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-snare",
-      "digest": "sha256:eba98dbe43e58acfdc24bcbb16d7d83f03eaff798a726226da8fb48f1313caba",
+      "digest": "sha256:174032fb2ed2ce436943dd7e0fe60c8ebbb34cef28d69e09295bb633e62ab0e8",
       "stacks": [
         "sensor-snare"
       ]
