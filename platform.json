@@ -1006,7 +1006,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-cowrie",
-      "digest": "sha256:d9775ab5d2e1c69d8653317e0bc1d06e2c6ef2b5ba95d087e4b6d4decb8a27f1",
+      "digest": "sha256:a798456ca5cffe5c04c1e51c287a3a4de12aaf3206f58e581d14ab1708c702fd",
       "stacks": [
         "sensor-cowrie"
       ]
@@ -1076,7 +1076,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-honeyfs-implant",
-      "digest": "sha256:7776e89f4489d4d90da1706fb8ab781af5b7052be0170eb432c6ade7c71f9832",
+      "digest": "sha256:f5e63aee1bdb5c9962eddf971cfa132b4a041f9b9c7533a29b5bb1d7967144c3",
       "stacks": [
         "honeyfs-implant"
       ]
