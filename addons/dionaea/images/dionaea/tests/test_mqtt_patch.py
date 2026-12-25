@@ -150,7 +150,8 @@ class MqttPatchTest(unittest.TestCase):
     def test_records_stop_at_the_limit_and_replies_go_on(self):
         data = subscribe(1, (b"a", 0)) * 300 + packet(0x30, string(b"a") + b"m") * 300
         self.assertEqual(len(self.replies(data)), 300)
-        self.assertEqual(len(Incident.seen), 256)
+        self.assertEqual(len(Incident.seen), 257)
+        self.assertEqual(Incident.seen[-1].limit, "records")
 
     def test_the_connection_closes_at_the_packet_limit(self):
         h = connected()
@@ -158,6 +159,7 @@ class MqttPatchTest(unittest.TestCase):
         self.assertEqual(h.handle_io_in(data), len(data))
         # CONNECT was the first packet.
         self.assertEqual((len(h.sent), h.closed), (9999, True))
+        self.assertEqual([i.limit for i in Incident.seen], ["packets"])
 
     def test_the_packet_limit_spans_segments(self):
         h = connected()

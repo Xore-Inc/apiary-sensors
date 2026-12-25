@@ -5,7 +5,8 @@ The receive buffer is read packet by packet, by the MQTT "remaining length",
 until it is used up. PUBLISH, SUBSCRIBE and UNSUBSCRIBE are read and
 acknowledged here, and PINGREQ is answered here; CONNECT goes to the upstream
 code. UNSUBSCRIBE is recorded as its own incident. Per connection, records stop
-after 256 and the connection is closed after 10000 packets. A packet a broker does not accept closes the connection. Recorded
+after 256 and the connection is closed after 10000 packets; either limit is
+recorded once. A packet a broker does not accept closes the connection. Recorded
 topics and messages are cut after 8 KiB and marked " [cut]".
 """
 
@@ -47,7 +48,7 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 				return used
 			self._packets = getattr(self, "_packets", 0) + 1
 			if self._packets > 10000:
-				logger.warning("MQTT packet limit reached")
+				self._limit("packets")
 				self.close()
 				return len(data)
 			frame, body = data[used:pos + size], data[pos:pos + size]
@@ -146,12 +147,19 @@ NEW_ENTRY = f"""	# --- {MARKER} ---
 		self._records = getattr(self, "_records", 0) + 1
 		if self._records > 256:
 			if self._records == 257:
-				logger.warning("MQTT record limit reached")
+				self._limit("records")
 			return
 		i = incident("dionaea.modules.python.mqtt." + kind)
 		i.con = self
 		for name, value in fields.items():
 			setattr(i, name, value)
+		i.report()
+
+	def _limit(self, what):
+		logger.warning("MQTT %s limit reached", what)
+		i = incident("dionaea.modules.python.mqtt.limit")
+		i.con = self
+		i.limit = what
 		i.report()
 
 	def _reject(self, data):
