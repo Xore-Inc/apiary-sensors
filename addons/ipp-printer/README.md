@@ -26,9 +26,13 @@ per connection, 40 requests per connection, 8 connections per address and 200 in
 An IPv6 /64 counts as one address.
 
 Events have a rate limit, so that a flood does not fill the disk: per address 100 at once and
-then one a second, in all 1000 and then 20 a second. What is above it is counted and written once
-a minute as one `flood` event with `suppressed`. The program keeps the eight newest set-aside
-log files and removes older ones. Job numbers and the printer's UUID are kept beside the
+then one a second, in all 1000 and then 20 a second. Events with a document, an address to fetch or
+an operation that starts, feeds or cancels a job have a second allowance (per address 30 and then
+one a second, in all 300 and then 5 a second) and are written from it without the attribute list.
+What is above the limits is counted and written once a minute as `flood` events with `suppressed`
+and the operations counted. The program tracks 1024 addresses; further ones share the totals and
+are counted by network (`src_net`). A line is at most 16 KiB. The program keeps the eight newest
+set-aside log files and removes older ones. Job numbers and the printer's UUID are kept beside the
 log, so a restart goes on where it was.
 
 ## What it logs
