@@ -13,11 +13,16 @@ IPP = "ipp-printer/images/ipp-printer/printer.go"
 class PrinterIdentity(unittest.TestCase):
     def test_ipp_and_pjl_agree(self):
         go = (ADDONS / IPP).read_text(encoding="utf-8")
-        ipp = {k: re.search(rf'printer{k}\s*=\s*"([^"]+)"', go)[1] for k in ("Model", "Serial", "Firmware")}
+        ipp = {
+            k: re.search(rf'printer{k}\s*=\s*"([^"]+)"', go)[1]
+            for k in ("Model", "Serial", "Firmware")
+        }
         for name in PJL:
             with self.subTest(name):
                 text = (ADDONS / name).read_text(encoding="utf-8")
-                found = re.search(r'info_id: "([^;]+);MODEL:([^;]+);SERIAL:([^;]+);FW:([^"]+)"', text)
+                found = re.search(
+                    r'info_id: "([^;]+);MODEL:([^;]+);SERIAL:([^;]+);FW:([^"]+)"', text
+                )
                 self.assertIsNotNone(found, "no info_id")
                 line, model, serial, firmware = found.groups()
                 self.assertEqual(line.lower(), ipp["Model"].lower())
