@@ -4,6 +4,8 @@
 
 The decoy `hp-cowrie` as a swarm stack pinned to the homeserver
 (`node.labels.sensor == true`), publishing host ports 19022/tcp (SSH, container 2222) and 19023/tcp (Telnet, container 2223) in `mode: host`.
+19122/tcp and 19123/tcp are the same two services for connections that start with a PROXY v1 header
+(containers 2224 and 2225); no portbridge rule uses them yet.
 The image is the GHCR build of `addons/cowrie/images/cowrie`.
 
 Privilege gate (APIARY-3593 audit, 2026-11-08): the image keeps Debian's stock
@@ -31,6 +33,26 @@ restart. The file is private to the installation, never commit it. An installati
 by rules of its own in `login_policy.py` next to it, a file that must belong to root; see
 `account_auth.py`. Every account also exists in the decoy's own `/etc/passwd` and `/home`
 (`account_files.py`, run at start and for an account added later).
+
+## What the events say
+
+`cowrie.session.closed` carries `end_reason`, the first cause that applies:
+
+| value | meaning |
+|---|---|
+| `client` | the visitor closed the connection |
+| `finished` | the shell or command had ended: `exit`, end of input, command done |
+| `idle` | no input for the idle time |
+| `limit` | a fixed limit: time to sign in, an hour in total, tries, amount of data |
+| `protocol` | the connection did not speak SSH or Telnet and was dropped |
+| `restart` | the decoy was shutting down |
+
+After sign-in only silence ends a session (`idle_patch.py`): everything a visitor sends starts the
+timer again, for up to an hour.
+
+`cowrie.session.file_download` means that a file arrived. An answer without data, a redirect the
+command does not follow, and a download the decoy did not start (request limit per host, blocked
+address) are `cowrie.session.file_download.failed`, with the cause in `error`.
 
 ## Check after a deploy
 
