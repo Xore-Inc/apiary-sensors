@@ -180,6 +180,13 @@ def admit(user, password, src_ip, accounts):
         self.assertTrue(self.login(b"root", b"a"))
         self.assertEqual(self.appeared, [("pi", "letmein")])
 
+    def test_a_fault_in_the_decoys_files_never_stops_the_login(self):
+        self.write(self.RULE)
+        for user, fault in ((b"one", IndexError), (b"two", ValueError), (b"three", OSError)):
+            with self.subTest(fault), mock.patch.object(files, "appear", side_effect=fault):
+                self.assertTrue(self.login(user, b"letmein"))
+            self.assertTrue(self.login(user, b"letmein"))
+
     def test_an_existing_password_never_changes(self):
         self.write(self.RULE)
         self.assertFalse(self.login(b"root", b"letmein"))

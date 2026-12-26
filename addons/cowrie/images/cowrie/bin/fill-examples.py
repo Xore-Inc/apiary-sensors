@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 SAMPLE = "DECOY_ONLY_public_example"
-SETTING = re.compile(rf"^([A-Za-z0-9_.-]+)(\s*[=:].*?){SAMPLE}", re.MULTILINE)
+NAME = re.compile(r"""([A-Za-z0-9_.-]+)["']?\s*[=:]""")
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
 
@@ -40,6 +40,22 @@ def value_for(key: bytes, name: str) -> str:
     return "".join(ALPHABET[byte % len(ALPHABET)] for byte in digest[1 : length + 1])
 
 
+def own_values(text: str, where: str, key: bytes) -> str:
+    """Replace every sample. The value hangs on the setting's name before it on
+    the line; without a name, on the place in the file."""
+    lines = text.split("\n")
+    for number, line in enumerate(lines):
+        first, *rest = line.split(SAMPLE)
+        before, out = first, [first]
+        for count, after in enumerate(rest):
+            name = NAME.search(before)
+            setting = name[1] if name else f"line {number + 1}.{count + 1}"
+            out += [value_for(key, f"{where}:{setting}"), after]
+            before = after
+        lines[number] = "".join(out)
+    return "\n".join(lines)
+
+
 def fill(honeyfs: Path, key: bytes) -> int:
     """Rewrite the files that hold a sample value; returns how many."""
     changed = 0
@@ -51,13 +67,8 @@ def fill(honeyfs: Path, key: bytes) -> int:
             if SAMPLE.encode() not in data:
                 continue
             where = path.relative_to(honeyfs)
-            text = SETTING.sub(
-                lambda m, where=where: m[1] + m[2] + value_for(key, f"{where}:{m[1]}"),
-                data.decode("utf-8", "surrogateescape"),
-            )
-            if SAMPLE in text:
-                print(f"fill-examples: WARNING {where} has a sample value without a setting")
-            path.write_text(text, encoding="utf-8", errors="surrogateescape")
+            text = own_values(data.decode("utf-8", "surrogateescape"), str(where), key)
+            path.write_bytes(text.encode("utf-8", "surrogateescape"))
             changed += 1
     return changed
 
