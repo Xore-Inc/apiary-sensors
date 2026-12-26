@@ -19,7 +19,7 @@ EDITS = [
         """                    self.exit_code = 126
                     return
                 if self.fs.isfile(path):
-                    contents = self.fs.file_contents(path)
+                    contents = program.beginning(self.fs, path)
                     if contents.startswith(b"\\x7fELF"):
                         # APIARY: judged by its header, never run (program.py)
                         outcome = program.start(
