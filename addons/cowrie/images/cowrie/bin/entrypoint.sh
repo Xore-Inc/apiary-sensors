@@ -9,8 +9,11 @@ set -e
 # klist, nmap, nvcc, nvidia-smi, wbinfo, smbstatus, dmesg, mount) was
 # absent at runtime. Unconditional, unlike the honeyfs seed below: a tmpfs
 # starts empty on every boot, so there is never live content to preserve.
+# COWRIE_DEVICE_DIR: another machine from the same image. The folder holds that
+# machine's honeyfs.dist, txtcmds.dist and fs.pickle.dist (see README.md).
+SOURCE="${COWRIE_DEVICE_DIR:-/cowrie/cowrie-git}"
 TXTCMDS_DIR=/cowrie/cowrie-git/txtcmds
-TXTCMDS_DIST=/cowrie/cowrie-git/txtcmds.dist
+TXTCMDS_DIST="$SOURCE/txtcmds.dist"
 mkdir -p "$TXTCMDS_DIR"
 # cp -r, not -a -- same EPERM-on-directory-mtime reasoning as the honeyfs
 # copy below.
@@ -20,9 +23,12 @@ cp -r "$TXTCMDS_DIST"/. "$TXTCMDS_DIR"/
 # randomised-but-plausible values before Cowrie starts, over the seed.
 # Each container boot produces fresh numbers so repeated sessions
 # never see identical output.
-/cowrie/cowrie-env/bin/python3 \
-  /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py \
-  "$TXTCMDS_DIR"
+# They describe the server of this image, not another machine.
+if [ -z "${COWRIE_DEVICE_DIR:-}" ]; then
+  /cowrie/cowrie-env/bin/python3 \
+    /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py \
+    "$TXTCMDS_DIR"
+fi
 
 # #1487: honeyfs/ and share/cowrie/ are now bind-mounted from the host (see
 # compose.yml and the Dockerfile's honeyfs.dist/fs.pickle.dist comments) so
@@ -32,9 +38,9 @@ cp -r "$TXTCMDS_DIST"/. "$TXTCMDS_DIR"/
 # -- never overwrite anything already live there (a second boot might carry
 # an implanted file the .dist seed doesn't know about).
 HONEYFS_DIR=/cowrie/cowrie-git/honeyfs
-HONEYFS_DIST=/cowrie/cowrie-git/honeyfs.dist
+HONEYFS_DIST="$SOURCE/honeyfs.dist"
 FS_PICKLE=/cowrie/cowrie-git/share/cowrie/fs.pickle
-FS_PICKLE_DIST=/cowrie/cowrie-git/fs.pickle.dist
+FS_PICKLE_DIST="$SOURCE/fs.pickle.dist"
 
 # cp -r, not -a: -a's attribute preservation tries to set the target
 # directory's own mtime after populating it, which needs ownership of that

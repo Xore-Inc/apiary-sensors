@@ -181,7 +181,9 @@ def main():
     if len(sys.argv) not in (3, 4, 5):
         sys.exit("usage: sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir> [<txtcmds-dir>]]")
     fs_path, honeyfs = sys.argv[1], os.path.abspath(sys.argv[2])
-    seed_cpu_frequency(honeyfs)
+    server = "COWRIE_DEVICE_DIR" not in os.environ  # else another machine, see entrypoint.sh
+    if server:
+        seed_cpu_frequency(honeyfs)
     OWNERS.update(owners(honeyfs))
     dist = sys.argv[3] if len(sys.argv) > 3 else None
 
@@ -223,7 +225,7 @@ def main():
             ensure(root, vpath, False, os.path.getsize(full), realfile, date_of(vpath))
             added += 1
 
-    if len(sys.argv) > 4:
+    if len(sys.argv) > 4 and server:
         add_programs(root, sys.argv[4])
 
     with open(fs_path, "wb") as fh:

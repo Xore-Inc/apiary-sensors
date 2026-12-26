@@ -32,6 +32,22 @@ by rules of its own in `login_policy.py` next to it, a file that must belong to 
 `account_auth.py`. Every account also exists in the decoy's own `/etc/passwd` and `/home`
 (`account_files.py`, run at start and for an account added later).
 
+## Another machine from the same image
+
+By default the image plays the server of this repository. With `COWRIE_DEVICE_DIR` it plays another
+machine, described by a folder that belongs to the installation and not to this public repository:
+
+| in the folder | what it is |
+|---|---|
+| `fs.pickle.dist` | the file tree in cowrie's format: names, owners, sizes, dates, links |
+| `honeyfs.dist/` | contents of files, with `etc/passwd`, `etc/group` and `etc/shadow` |
+| `txtcmds.dist/` | stored answers of commands |
+
+Its settings are a `cowrie.cfg` mounted at `/cowrie/cowrie-git/cowrie.cfg`, which wins over the
+image's own. For a small device with BusyBox (`device.py`) set in `[shell]`: `small_device = true`,
+`login_shell`, `busybox_version`, `arch`, `hardware_platform` and `kernel_version`. A command then
+exists only if its file is in the tree.
+
 ## Check after a deploy
 
 - the task runs on `supermicro`, `healthy`, with `NoNewPrivs: 1` in

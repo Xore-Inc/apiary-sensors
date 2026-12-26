@@ -55,6 +55,10 @@ RUN python3 /tmp/txtcmds_priority_patch.py && rm /tmp/txtcmds_priority_patch.py
 COPY server_commands.py server_commands_patch.py /tmp/
 RUN python3 /tmp/server_commands_patch.py /tmp/server_commands.py \
  && rm /tmp/server_commands.py /tmp/server_commands_patch.py
+# The same image can play a small device from a private description; off by default.
+COPY device.py device_patch.py /tmp/
+RUN python3 /tmp/device_patch.py /tmp/device.py \
+ && rm /tmp/device.py /tmp/device_patch.py
 # #3307: answer the CVE-2026-67279 auth-phase probe in the auth phase -- log
 # SSH service requests other than ssh-userauth with the auth state and KEXINIT
 # count, log a rekey before authentication was attempted, and REFUSE a
@@ -144,6 +148,11 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 COPY tests/server_commands_image_check.py /tmp/server_commands_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/server_commands_image_check.py \
  && rm /tmp/server_commands_image_check.py
+
+# Behaviour of device.py in the cowrie just built, with a made-up device.
+COPY tests/device_image_check.py /tmp/device_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/device_image_check.py \
+ && rm /tmp/device_image_check.py
 
 # Place both runtime scripts inside the existing cowrie-git/bin/ directory
 # so the --from=builder copy lands them in a path that is guaranteed to exist.

@@ -69,6 +69,9 @@ def settle(accounts: dict[str, str], honeyfs: Path) -> list[str]:
     groups = {line.split(":")[0] for line in group}
     used = {int(line.split(":")[index]) for line in passwd for index in (2, 3)}
     used |= {int(line.split(":")[2]) for line in group}
+    # New accounts get root's shell; the usual three files belong to bash.
+    shell = next((x.split(":")[6] for x in passwd if x.startswith("root:")), "/bin/bash")
+    skeleton = sorted(SKELETON.glob(".*")) if shell == "/bin/bash" else []
     added = []
     for user, password in accounts.items():
         if not NAME.fullmatch(user):
@@ -80,7 +83,7 @@ def settle(accounts: dict[str, str], honeyfs: Path) -> list[str]:
             while uid in used:
                 uid += 1
             used.add(uid)
-            passwd.append(f"{user}:x:{uid}:{uid}::/home/{user}:/bin/bash")
+            passwd.append(f"{user}:x:{uid}:{uid}::/home/{user}:{shell}")
             group.append(f"{user}:x:{uid}:")
             names.add(user)
             added.append(user)
@@ -95,7 +98,7 @@ def settle(accounts: dict[str, str], honeyfs: Path) -> list[str]:
         home = honeyfs / fields[5].lstrip("/")
         if fields[0] in accounts and fields[5].startswith("/home/") and not home.exists():
             home.mkdir(parents=True)
-            for file in sorted(SKELETON.glob(".*")):
+            for file in skeleton:
                 shutil.copyfile(file, home / file.name)
                 os.utime(home / file.name, (SET_UP, SET_UP))
             os.utime(home, (SET_UP, SET_UP))
