@@ -86,6 +86,9 @@ RUN python3 /tmp/outcome_patch.py && rm /tmp/outcome_patch.py
 # A signed-in visitor who keeps typing is not cut off any more.
 COPY idle_patch.py /tmp/idle_patch.py
 RUN python3 /tmp/idle_patch.py && rm /tmp/idle_patch.py
+# A login no longer copies the whole file tree; see the patch's docstring.
+COPY tree_patch.py /tmp/tree_patch.py
+RUN python3 /tmp/tree_patch.py && rm /tmp/tree_patch.py
 
 # #4460: the dependencies come from requirements.cowrie.lock, a hash-pinned
 # lock of upstream's requirements.txt at the commit above
@@ -152,6 +155,9 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py \
 ENV PYTHONPATH="/cowrie/cowrie-git/src"
 RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 
+# Behaviour of tree_patch.py in the cowrie just built.
+COPY tests/tree_image_check.py /tmp/tree_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/tree_image_check.py && rm /tmp/tree_image_check.py
 # Behaviour of program_patch.py in the cowrie just built.
 COPY tests/program_image_check.py /tmp/program_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/program_image_check.py \
@@ -176,6 +182,10 @@ RUN chmod +x \
       /cowrie/cowrie-git/bin/entrypoint.sh \
       /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py \
       /cowrie/cowrie-git/bin/healthcheck-probe.py
+
+# The stack mounts a tmpfs here. It takes the mode of this folder: without the
+# folder a container that is started a second time gets 0755 and cannot write.
+RUN mkdir -m 1777 /cowrie/cowrie-git/txtcmds
 
 RUN chown -R cowrie:cowrie /cowrie
 

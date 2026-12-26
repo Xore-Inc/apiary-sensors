@@ -9,6 +9,7 @@ neither.
 Usage, in a cowrie checkout: python outcome_image_check.py
 """
 
+import copy
 import os
 import shutil
 import sys
@@ -25,7 +26,7 @@ os.environ["COWRIE_HONEYPOT_TTYLOG"] = "false"
 os.environ["COWRIE_SHELL_FILESYSTEM"] = os.environ.get("FS_PICKLE", "fs.pickle.dist")
 
 from cowrie.commands import curl, ftpget, tftp, wget  # noqa: E402
-from cowrie.core import artifact, download  # noqa: E402
+from cowrie.core import artifact, download, honeyfs  # noqa: E402
 from cowrie.core.events import EventDispatcher, EventLog  # noqa: E402
 from cowrie.core.rate_limiter import RateLimiter  # noqa: E402
 from cowrie.shell.protocol import (  # noqa: E402
@@ -75,6 +76,10 @@ def allow(address: str) -> defer.Deferred:
 
 
 class Downloads(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tree = copy.deepcopy(honeyfs.get_tree())
+
     def setUp(self) -> None:
         self.shell = HoneyPotInteractiveProtocol(FakeAvatar(FakeServer()))
         self.terminal = FakeTransport("", "31337")
@@ -102,6 +107,7 @@ class Downloads(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.shell.connectionLost()
+        self.assertTrue(honeyfs.get_tree() == self.tree, "a download changed the shared tree")
 
     def outcome(self, line: str) -> dict:
         """Type a line and return the one download event it leaves."""
