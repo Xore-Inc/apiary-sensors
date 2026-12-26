@@ -13,7 +13,10 @@ updated in place; nothing is deleted.
 If fs.pickle does not exist yet (fresh clone, cowrie has never run), the script
 bootstraps a minimal root node and writes a new pickle file.
 
-Usage:  sync-fs.py <fs.pickle> <honeyfs-dir>
+All files that come with the image carry one date, CTIME. With the image's own
+copy as third argument, a file the installation added keeps the date it has.
+
+Usage:  sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir>]
 """
 
 import os
@@ -70,7 +73,7 @@ def find_child(node, name):
     return None
 
 
-def ensure(root, path, is_dir, size, realfile):
+def ensure(root, path, is_dir, size, realfile, when=CTIME):
     """Ensure a node exists at `path`; return it."""
     parts = [p for p in path.split("/") if p]
     node = root
@@ -89,7 +92,7 @@ def ensure(root, path, is_dir, size, realfile):
                 gid,
                 4096 if make_dir else size,
                 mode_for(name, make_dir),
-                CTIME,
+                when if last else CTIME,
                 [] if make_dir else None,
                 None,
                 None if make_dir else realfile,
@@ -99,8 +102,8 @@ def ensure(root, path, is_dir, size, realfile):
             child[A_TYPE] = T_FILE
             child[A_SIZE] = size
             child[A_REALFILE] = realfile
-            if child[A_CONTENTS] is None:
-                child[A_CONTENTS] = None
+        if last and when != CTIME:
+            child[A_CTIME] = when
         node = child
     return node
 
@@ -142,11 +145,19 @@ def seed_cpu_frequency(honeyfs):
 
 
 def main():
-    if len(sys.argv) != 3:
-        sys.exit("usage: sync-fs.py <fs.pickle> <honeyfs-dir>")
+    if len(sys.argv) not in (3, 4):
+        sys.exit("usage: sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir>]")
     fs_path, honeyfs = sys.argv[1], os.path.abspath(sys.argv[2])
     seed_cpu_frequency(honeyfs)
     OWNERS.update(owners(honeyfs))
+    dist = sys.argv[3] if len(sys.argv) == 4 else None
+
+    def date_of(vpath):
+        """A file's own date if the installation added it; /sys and /proc are ours."""
+        generated = vpath.startswith(("/sys/", "/proc/"))
+        if dist is None or generated or os.path.lexists(dist + vpath):
+            return CTIME
+        return os.path.getmtime(honeyfs + vpath)
 
     # Load existing pickle or bootstrap a fresh root if the file doesn't exist yet.
     if os.path.exists(fs_path):
@@ -170,12 +181,13 @@ def main():
         if rel == "/.":
             rel = "/"
         for d in sorted(dirnames):
-            ensure(root, (rel.rstrip("/") + "/" + d), True, 4096, None)
+            vpath = rel.rstrip("/") + "/" + d
+            ensure(root, vpath, True, 4096, None, date_of(vpath))
         for f in sorted(filenames):
             full = os.path.join(dirpath, f)
             vpath = rel.rstrip("/") + "/" + f
             realfile = os.path.join(honeyfs, os.path.relpath(full, honeyfs))
-            ensure(root, vpath, False, os.path.getsize(full), realfile)
+            ensure(root, vpath, False, os.path.getsize(full), realfile, date_of(vpath))
             added += 1
 
     with open(fs_path, "wb") as fh:

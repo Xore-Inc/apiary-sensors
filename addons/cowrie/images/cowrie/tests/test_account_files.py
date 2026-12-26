@@ -6,7 +6,9 @@ Usage: python addons/cowrie/images/cowrie/tests/test_account_files.py
 """
 
 import importlib.util
+import os
 import pickle
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,6 +42,7 @@ class AccountFilesTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.honeyfs = Path(tmp.name) / "honeyfs"
+        self.dist = Path(tmp.name) / "dist"
         skeleton = Path(tmp.name) / "skel"
         for folder in (self.honeyfs / "etc", skeleton):
             folder.mkdir(parents=True)
@@ -99,9 +102,11 @@ class AccountFilesTest(unittest.TestCase):
         self.assertFalse((self.honeyfs / "home").exists())
 
     def sync(self):
+        """As entrypoint.sh does it; the image itself ships only /etc here."""
+        shutil.copytree(self.honeyfs / "etc", self.dist / "etc", dirs_exist_ok=True)
         pickled = self.honeyfs.parent / "fs.pickle"
         subprocess.run(
-            [sys.executable, COWRIE / "bin/sync-fs.py", pickled, self.honeyfs],
+            [sys.executable, COWRIE / "bin/sync-fs.py", pickled, self.honeyfs, self.dist],
             check=True,
             capture_output=True,
         )
@@ -123,6 +128,18 @@ class AccountFilesTest(unittest.TestCase):
         self.assertEqual(files.child(files.child(tree, "etc"), "passwd")[4], size)
         again = files.child(self.sync(), "home")[7]
         self.assertEqual(again, homes)
+
+    def test_a_file_of_the_installation_keeps_its_date(self):
+        files.settle({"guest": "b"}, self.honeyfs)
+        notes = self.honeyfs / "home/guest/notes"
+        notes.write_text("x")
+        os.utime(notes, (1_790_000_000, 1_790_000_000))
+        for _ in range(2):
+            tree = self.sync()
+            guest = files.child(files.child(tree, "home"), "guest")
+            self.assertEqual(files.child(guest, "notes")[6], 1_790_000_000)
+            self.assertEqual(files.child(guest, ".profile")[6], files.SET_UP)
+            self.assertEqual(files.child(files.child(tree, "etc"), "passwd")[6], files.SET_UP)
 
 
 if __name__ == "__main__":
