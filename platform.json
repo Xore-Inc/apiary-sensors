@@ -1018,7 +1018,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-cowrie",
-      "digest": "sha256:249d4b8be3de53d7b6ab45bf31ae4cab11a3b43ad4802446a78f32f0798fea96",
+      "digest": "sha256:dffa1035886a2d89fedb82ea136f2ddfb753e26101e9db02c41f2a26069ac0b5",
       "stacks": [
         "sensor-cowrie"
       ]
