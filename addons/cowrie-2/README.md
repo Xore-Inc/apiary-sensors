@@ -7,16 +7,16 @@ A second machine from the image of [`cowrie`](../cowrie/), for Telnet on public 
 
 What the machine is does not stand here. The installation describes it in a private folder, mounted
 read-only as `COWRIE_DEVICE_DIR`; "Another machine from the same image" in cowrie's README lists the
-files. Without the folder the service does not start.
+files. Without the folder, or with a part of it missing, the service does not start.
 
 Its events say `sensor: cowrie`, so every page and query of that sensor shows them. The persona
 (`honeypot.asset_id: host-02`) tells the two machines apart.
 
 ## Before it goes live
 
-1. The folders exist and belong to uid 2000: `logs/cowrie-2/lib-cowrie`, `state/honeyfs/cowrie-2`,
-   `state/honeyfs/cowrie-2-share`. The private folder `state/cowrie-2` is readable for uid 2000 and
-   for nobody else.
+1. `logs/cowrie-2/lib-cowrie` exists and belongs to uid 2000 (APIARY's honeypot-init makes it; the
+   events go to `logs/cowrie-2/cowrie.json`). The private folder `state/cowrie-2` belongs to root,
+   nobody else may write it, and besides root only group 2000 may read it.
 2. The enrichment worker with the source `cowrie-2` runs.
 3. Port 23 leaves the first machine: `public` and `attribution` go from host port 19023 in cowrie's
    `addon.yaml`. Then `tools/apiary addon enable cowrie-2`. APIARY pins the new `platform.json` and

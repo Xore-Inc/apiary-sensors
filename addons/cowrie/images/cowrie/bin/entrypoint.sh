@@ -1,6 +1,38 @@
 #!/bin/sh
 set -e
 
+BASE=/cowrie/cowrie-git
+STATE=$BASE/var/lib/cowrie
+
+# COWRIE_DEVICE_DIR: another machine from the same image (see README.md). It is
+# built from its folder alone and anew at every start: nothing of the server
+# below, no file of this image and nothing an earlier start left. Every doubt
+# ends the start before anything is written.
+if [ -n "${COWRIE_DEVICE_DIR:-}" ]; then
+  machine="$(/cowrie/cowrie-env/bin/python3 $BASE/bin/device-check.py \
+    "$COWRIE_DEVICE_DIR" $BASE/honeyfs $BASE/share/cowrie $STATE)"
+  printf '%s\n' "$machine" >$STATE/.machine
+  mkdir -p $BASE/txtcmds
+  # The copies are cowrie's own; the folder's rights stay with the folder.
+  cp -r --no-preserve=mode,ownership "$COWRIE_DEVICE_DIR/txtcmds.dist/." $BASE/txtcmds/
+  cp -r --no-preserve=mode,ownership "$COWRIE_DEVICE_DIR/honeyfs.dist/." $BASE/honeyfs/
+  cp --no-preserve=mode,ownership "$COWRIE_DEVICE_DIR/fs.pickle.dist" $BASE/share/cowrie/fs.pickle
+  # The first accounts are the folder's, never a random list made for a server.
+  if [ ! -s $STATE/accounts.txt ]; then
+    (umask 077 && cp --no-preserve=mode,ownership "$COWRIE_DEVICE_DIR/accounts.dist" $STATE/accounts.txt)
+  fi
+  /cowrie/cowrie-env/bin/python3 -m cowrie.core.account_files $BASE/honeyfs
+  /cowrie/cowrie-env/bin/python3 $BASE/bin/sync-fs.py $BASE/share/cowrie/fs.pickle \
+    $BASE/honeyfs "$COWRIE_DEVICE_DIR/honeyfs.dist"
+  exec /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-env/bin/twistd \
+    -n --umask=0022 --pidfile= --logger cowrie.python.logfile.stdoutLogger cowrie
+fi
+# The setting got lost: do not put the server where another machine lived.
+if [ -s $STATE/.machine ]; then
+  echo "entrypoint: $STATE belongs to $(cat $STATE/.machine), and COWRIE_DEVICE_DIR is not set" >&2
+  exit 78
+fi
+
 # #2926: seed the txtcmds tmpfs from the image's .dist copy first.
 # compose.yml mounts a tmpfs over /cowrie/cowrie-git/txtcmds (the generator
 # rewrites it every boot, so it is deliberately ephemeral) -- which also
@@ -9,11 +41,8 @@ set -e
 # klist, nmap, nvcc, nvidia-smi, wbinfo, smbstatus, dmesg, mount) was
 # absent at runtime. Unconditional, unlike the honeyfs seed below: a tmpfs
 # starts empty on every boot, so there is never live content to preserve.
-# COWRIE_DEVICE_DIR: another machine from the same image. The folder holds that
-# machine's honeyfs.dist, txtcmds.dist and fs.pickle.dist (see README.md).
-SOURCE="${COWRIE_DEVICE_DIR:-/cowrie/cowrie-git}"
 TXTCMDS_DIR=/cowrie/cowrie-git/txtcmds
-TXTCMDS_DIST="$SOURCE/txtcmds.dist"
+TXTCMDS_DIST=/cowrie/cowrie-git/txtcmds.dist
 mkdir -p "$TXTCMDS_DIR"
 # cp -r, not -a -- same EPERM-on-directory-mtime reasoning as the honeyfs
 # copy below.
@@ -23,12 +52,9 @@ cp -r "$TXTCMDS_DIST"/. "$TXTCMDS_DIR"/
 # randomised-but-plausible values before Cowrie starts, over the seed.
 # Each container boot produces fresh numbers so repeated sessions
 # never see identical output.
-# They describe the server of this image, not another machine.
-if [ -z "${COWRIE_DEVICE_DIR:-}" ]; then
-  /cowrie/cowrie-env/bin/python3 \
-    /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py \
-    "$TXTCMDS_DIR"
-fi
+/cowrie/cowrie-env/bin/python3 \
+  /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py \
+  "$TXTCMDS_DIR"
 
 # #1487: honeyfs/ and share/cowrie/ are now bind-mounted from the host (see
 # compose.yml and the Dockerfile's honeyfs.dist/fs.pickle.dist comments) so
@@ -38,9 +64,9 @@ fi
 # -- never overwrite anything already live there (a second boot might carry
 # an implanted file the .dist seed doesn't know about).
 HONEYFS_DIR=/cowrie/cowrie-git/honeyfs
-HONEYFS_DIST="$SOURCE/honeyfs.dist"
+HONEYFS_DIST=/cowrie/cowrie-git/honeyfs.dist
 FS_PICKLE=/cowrie/cowrie-git/share/cowrie/fs.pickle
-FS_PICKLE_DIST="$SOURCE/fs.pickle.dist"
+FS_PICKLE_DIST=/cowrie/cowrie-git/fs.pickle.dist
 
 # cp -r, not -a: -a's attribute preservation tries to set the target
 # directory's own mtime after populating it, which needs ownership of that

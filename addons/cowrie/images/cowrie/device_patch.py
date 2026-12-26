@@ -32,13 +32,11 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ),
         ('        shell.name = "-bash"\n', '        shell.name = f"-{device.shell_name()}"\n'),
         (
-            "        if not cmd.strip():\n            return None\n        path = None\n",
-            "        if not cmd.strip() or device.missing(self, cmd, paths, cwd):\n"
-            "            return None\n"
-            "        stored = device.stored_answer(self, cmd, paths, cwd)\n"
-            "        if stored is not None:\n"
-            "            return self.txtcmd(stored)\n"
-            "        path = None\n",
+            "    def getCommand(self, cmd, paths, cwd):\n",
+            "    def getCommand(self, cmd, paths, cwd):\n"
+            "        return device.command(self, cmd, paths, cwd)\n"
+            "\n"
+            "    def server_command(self, cmd, paths, cwd):\n",
         ),
         (
             "        return float(self.getProtoTransport().factory.starttime) - boot_offset()\n",
@@ -50,10 +48,20 @@ EDITS: dict[str, list[tuple[str, str]]] = {
     "shell/session.py": [
         ("from cowrie.shell import protocol\n", "from cowrie.shell import device, protocol\n"),
         SHELL_VARIABLE,
+        (
+            "        self.server.initFileSystem(self.avatar.home)\n",
+            "        device.environment(self.environ)\n"
+            "        self.server.initFileSystem(self.avatar.home)\n",
+        ),
     ],
     "shell/telnet.py": [
         ("from cowrie.shell import pwd\n", "from cowrie.shell import device, pwd\n"),
         SHELL_VARIABLE,
+        (
+            "        self.server.initFileSystem(self.home)\n",
+            "        device.environment(self.environ)\n"
+            "        self.server.initFileSystem(self.home)\n",
+        ),
     ],
     "telnet/userauth.py": [
         (
@@ -72,6 +80,28 @@ EDITS: dict[str, list[tuple[str, str]]] = {
             "    def call(self) -> None:\n"
             "        if device.small():\n"
             "            self.write(device.uptime_line(self.protocol.uptime()))\n"
+            "            return\n",
+        ),
+    ],
+    "core/config.py": [
+        # Another machine: its folder's settings and not one of the image's.
+        (
+            "    config_files = [\n",
+            '    if folder := environ.get("COWRIE_DEVICE_DIR"):\n'
+            '        return [f"{folder}/cowrie.cfg"]\n'
+            "    config_files = [\n",
+        ),
+    ],
+    "commands/base.py": [
+        (
+            "from cowrie.shell.command import HoneyPotCommand\n",
+            "from cowrie.shell import device\nfrom cowrie.shell.command import HoneyPotCommand\n",
+        ),
+        (
+            "class Command_help(HoneyPotCommand):\n    def call(self) -> None:\n",
+            "class Command_help(HoneyPotCommand):\n    def call(self) -> None:\n"
+            "        if device.small():\n"
+            "            self.write(device.ash_help())\n"
             "            return\n",
         ),
     ],

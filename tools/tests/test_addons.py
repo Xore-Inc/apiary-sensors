@@ -222,6 +222,18 @@ class Render(Scratch):
         self.assertNotIn("cowrie-2", sensors)
         self.assertEqual([p["port"] for p in sensors["cowrie"]["ports"]], [22, 23])
         self.assertEqual(sensors["cowrie"]["attribution"], ["proxy-protocol", "tunnel-join"])
+        # The file cowrie writes is the file the enrichment worker reads (its source cowrie-2).
+        stack = yaml.safe_load((self.root / "addons/cowrie-2/stack.yml").read_text())
+        mounts = {v["target"]: v.get("source") for v in stack["services"]["cowrie"]["volumes"]}
+        logs = "/opt/stacks/apiary/logs/cowrie-2"
+        self.assertEqual(mounts["/cowrie/cowrie-git/var/log/cowrie"], logs)
+        self.assertEqual(mounts["/cowrie/cowrie-git/var/lib/cowrie"], f"{logs}/lib-cowrie")
+        for place in ("honeyfs", "share/cowrie", "txtcmds"):
+            self.assertIsNone(
+                mounts[f"/cowrie/cowrie-git/{place}"], "a tmpfs, empty at every start"
+            )
+        manifest = yaml.safe_load((self.root / "addons/cowrie-2/addon.yaml").read_text())
+        self.assertEqual(manifest["logs"]["file"], "cowrie.json")
 
     def test_events_name_a_known_sensor(self):
         edit(
