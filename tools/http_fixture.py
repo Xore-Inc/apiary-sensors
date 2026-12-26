@@ -23,13 +23,15 @@ import argparse
 import datetime
 import hashlib
 import html
+import http.client
 import ipaddress
 import json
+import os
 import re
 import shlex
 import subprocess
 import sys
-import urllib.request
+import urllib.parse
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -296,6 +298,9 @@ def validate(directory: Path) -> list[str]:
 def frame(description: dict) -> tuple[dict, dict]:
     """scenario.json and routes.json: decided by the description, never by the model."""
     pages = description["pages"]
+    for page in pages:
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", page["name"]):
+            raise Refused(f"page name {page['name']!r} is not a plain word")
     sign_in = next(p for p in pages if p.get("kind") == "sign_in")
     home = next(p for p in pages if p.get("kind") == "home")
     scenario = {
@@ -353,9 +358,13 @@ class Model:
                 command, input=data, capture_output=True, timeout=300, check=True
             ).stdout
         else:
-            request = urllib.request.Request(self.url + path, data=data or None, method=method)
-            with urllib.request.urlopen(request, timeout=300) as response:
-                raw = response.read(4 * MAX_ANSWER)
+            address = urllib.parse.urlsplit(self.url)
+            if address.scheme != "http" or not address.hostname:
+                raise Refused(f"{self.url!r} is not an http address of a model server")
+            connection = http.client.HTTPConnection(address.hostname, address.port, timeout=300)
+            connection.request(method, path, data or None)
+            raw = connection.getresponse().read(4 * MAX_ANSWER)
+            connection.close()
         return json.loads(raw)
 
     def digest(self) -> str:
@@ -469,8 +478,7 @@ def generate(description: dict, out: Path, model: Model, attempts: int = 3) -> d
                 refused.append(
                     {"part": what, "attempt": attempt, "why": str(refusal)[:200], "answer": answer}
                 )
-        out.mkdir(parents=True, exist_ok=True)
-        (out / "refused.json").write_text(json.dumps(refused, indent=2), "utf-8")
+        put(out, "refused.json", json.dumps(refused, indent=2))
         raise Refused(f"{what}: no usable answer in {attempts} attempts")
 
     def build_layout(answer: dict) -> tuple[str, str]:
@@ -514,18 +522,28 @@ def generate(description: dict, out: Path, model: Model, attempts: int = 3) -> d
         "refused": [{k: r[k] for k in ("part", "attempt", "why")} for r in refused],
         "fixture_sha256": digest(out),
     }
-    (out / "provenance.json").write_text(json.dumps(provenance, indent=2), "utf-8")
+    put(out, "provenance.json", json.dumps(provenance, indent=2))
     if refused:
-        (out / "refused.json").write_text(json.dumps(refused, indent=2), "utf-8")
+        put(out, "refused.json", json.dumps(refused, indent=2))
     return provenance
 
 
+def put(folder: Path, name: str, text: str) -> None:
+    """Writes one file of an output folder; the name cannot lead out of it."""
+    root = os.path.realpath(folder)
+    target = os.path.realpath(os.path.join(root, name))
+    if not target.startswith(root + os.sep):
+        raise Refused(f"{name!r} lies outside the folder")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as stream:
+        stream.write(text)
+
+
 def write(out: Path, scenario: dict, routes: dict, pages: dict[str, str]) -> None:
-    (out / "pages").mkdir(parents=True, exist_ok=True)
-    (out / "scenario.json").write_text(json.dumps(scenario, indent=2) + "\n", "utf-8")
-    (out / "routes.json").write_text(json.dumps(routes, indent=2) + "\n", "utf-8")
+    put(out, "scenario.json", json.dumps(scenario, indent=2) + "\n")
+    put(out, "routes.json", json.dumps(routes, indent=2) + "\n")
     for name, text in pages.items():
-        (out / name).write_text(text, "utf-8")
+        put(out, name, text)
 
 
 def main() -> int:

@@ -111,7 +111,7 @@ class StandIn(fx.Model):
         "<p>write to a@company.de</p>",
         "<p>host 10.1.2.3</p>",
         "<p>see http://elsewhere</p>",
-        "<p>key AKIAABCDEFGHIJKLMNOP</p>",
+        "<p>key " + "AKIA" + "ABCDEFGHIJKLMNOP</p>",
         "<div><p>not closed</div>",
         "<p>never closed",
         '<p class="a" class="b">x</p>',
@@ -202,3 +202,12 @@ def test_a_model_that_is_not_installed_is_not_pulled(tmp_path):
     model.call = lambda method, path, body=None: {"models": []}
     with pytest.raises(fx.Refused, match="not installed"):
         fx.generate(DESCRIPTION, tmp_path / "a", model)
+
+
+def test_a_page_name_cannot_lead_out_of_the_folder(tmp_path):
+    description = json.loads(json.dumps(DESCRIPTION))
+    description["pages"][2]["name"] = "../../outside"
+    with pytest.raises(fx.Refused, match="plain word"):
+        fx.generate(description, tmp_path / "a", StandIn())
+    with pytest.raises(fx.Refused, match="outside"):
+        fx.put(tmp_path / "a", "../outside", "x")

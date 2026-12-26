@@ -188,10 +188,9 @@ def build_kit(
     for number in range(1, reviewers + 1):
         order = orders[(number - 1) % len(orders)]
         folder = out / f"reviewer-{number}"
-        folder.mkdir(parents=True, exist_ok=True)
         sites = "\n".join(f"- Site {codes[n]}: {addresses[n]}" for n in order)
         sheet = SHEET.format(**task, verdicts=", ".join(f'"{v}"' for v in VERDICTS), sites=sites)
-        (folder / "task.md").write_text(sheet, "utf-8")
+        http_fixture.put(folder, "task.md", sheet)
         form = {
             "reviewer": f"reviewer-{number}",
             "sites": [
@@ -207,7 +206,7 @@ def build_kit(
                 for n in order
             ],
         }
-        (folder / "form.json").write_text(json.dumps(form, indent=2) + "\n", "utf-8")
+        http_fixture.put(folder, "form.json", json.dumps(form, indent=2) + "\n")
         assignment[f"reviewer-{number}"] = [codes[n] for n in order]
     secret = {"sets": {codes[n]: n for n in names}, "assignment": assignment, "seed": seed}
     handle = os.open(key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
