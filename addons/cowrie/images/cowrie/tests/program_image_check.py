@@ -8,6 +8,7 @@ import unittest
 
 WORK = tempfile.mkdtemp()
 os.environ["COWRIE_HONEYPOT_DOWNLOAD_PATH"] = WORK
+os.environ["COWRIE_HONEYPOT_STATE_PATH"] = WORK
 os.environ["COWRIE_SHELL_FILESYSTEM"] = "/cowrie/cowrie-git/fs.pickle.dist"
 os.chdir("/cowrie/cowrie-git")
 
@@ -53,6 +54,8 @@ class StartingPrograms(unittest.TestCase):
             ("other loader", self.program("linux-x64-lsb", b"/lib/x.so\0"), b"No such file", 127),
             ("32 bit", self.program("linux-x86-lsb"), b"", 0),
             ("other processor", self.program("linux-arm-lsb"), b"Exec format error", 126),
+            ("very large", self.program("linux-x64-lsb") + bytes(2 << 20), b"", 0),
+            ("long loader", self.program("linux-x64-lsb", b"/x" * 2049), b"Exec format", 126),
             ("cut off", b"\x7fELF\x02\x01", b"Exec format error", 126),
             ("a script", b"echo hello\n", b"hello", 0),
         ):

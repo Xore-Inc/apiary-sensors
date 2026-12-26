@@ -12,10 +12,24 @@ from __future__ import annotations
 
 import struct
 from collections.abc import Callable
+from typing import Any
 
 STARTS, NO_LOADER, REFUSED = "starts", "no loader", "refused"
 X86, X86_64 = (1, 1, 3), (2, 1, 62)
 EXECUTABLE, SHARED, INTERPRETER = 2, 3, 3
+BEGINNING, LONGEST_PATH = 1 << 20, 4096
+
+
+def beginning(fs: Any, path: str) -> bytes:
+    """The part of a file that is looked at; a stored one can be of any size."""
+    from cowrie.shell.fs import A_REALFILE
+
+    node = fs.getfile(path)
+    if node is not None and node[A_REALFILE]:
+        with open(node[A_REALFILE], "rb") as stored:
+            return stored.read(BEGINNING)
+    contents: bytes = fs.file_contents(path)
+    return contents[:BEGINNING]
 
 
 def machine(header: bytes) -> tuple[int, int, int] | None:
@@ -56,6 +70,8 @@ def loader(program: bytes) -> str | None:
                     struct.unpack_from(f"{order}I", program, entry + 16)[0],
                 )
             )
+            if length > LONGEST_PATH:
+                return None
             text = program[start : start + length]
             if not text or len(text) != length:
                 return None

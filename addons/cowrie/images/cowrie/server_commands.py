@@ -8,6 +8,7 @@ address and card from ifconfig, the processes from ps, the release from
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import re
 import time
@@ -16,6 +17,7 @@ from collections.abc import Iterator
 from cowrie.commands import ifconfig
 from cowrie.commands.command import Command_command
 from cowrie.core.config import CowrieConfig
+from cowrie.core.uuid import get_uuid
 from cowrie.shell.command import HoneyPotCommand
 
 commands = {}
@@ -92,6 +94,25 @@ commands["type"] = Command_type
 # --- network ----------------------------------------------------------------
 
 
+def card(maker: str, whose: str) -> str:
+    """A hardware address of this maker, always the same on one installation."""
+    own = hashlib.sha256(f"{get_uuid()}:{whose}".encode()).hexdigest()
+    return f"{maker}:{own[:2]}:{own[2:4]}:{own[4:6]}"
+
+
+def link_local(hardware: str) -> str:
+    """The IPv6 address a card gives itself."""
+    a, b, c, d, e, f = (int(part, 16) for part in hardware.split(":"))
+    packed = bytes((0xFE, 0x80, 0, 0, 0, 0, 0, 0, a ^ 2, b, c, 0xFF, 0xFE, d, e, f))
+    return f"{ipaddress.IPv6Address(packed)}/64"
+
+
+# cowrie draws both at random at every start, also ones no card can have
+ifconfig.HWaddr = card("b0:7b:25", "eth0")
+ifconfig.inet6 = link_local(ifconfig.HWaddr)
+GATEWAY = card("00:1c:73", "gateway")
+
+
 class Command_ip(ServerCommand):
     def call(self) -> None:
         words = [word for word in self.args if not word.startswith("-")]
@@ -107,7 +128,7 @@ class Command_ip(ServerCommand):
                 f"{net} dev eth0 proto kernel scope link src {self.protocol.kippoIP} \n"
             )
         elif what and "neighbour".startswith(what):
-            self.write(f"{self.network()[1]} dev eth0 lladdr 02:42:0a:0a:00:01 REACHABLE\n")
+            self.write(f"{self.network()[1]} dev eth0 lladdr {GATEWAY} REACHABLE\n")
         elif what:
             self.fail(f'Object "{what}" is unknown, try "ip help".\n', 1)
         else:
@@ -349,7 +370,9 @@ everywhere(Command_nvidia_smi, "/usr/bin/nvidia-smi")
 
 class Command_hostnamectl(ServerCommand):
     def call(self) -> None:
-        release = self.fs.file_contents("/etc/os-release").decode("utf-8", "replace")
+        path = "/etc/os-release"  # a visitor may have removed it
+        text = self.fs.file_contents(path) if self.fs.isfile(path) else b""
+        release = text.decode("utf-8", "replace")
         name = re.search(r'^PRETTY_NAME="?([^"\n]*)', release, re.M)
         kernel = CowrieConfig.get("shell", "kernel_version", fallback="")
         self.write(
