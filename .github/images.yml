@@ -11,6 +11,8 @@ images:
     context: addons/citrix-honeypot/images/citrix-honeypot
   - image: dnp3-honeypot
     context: addons/dnp3/images/dnp3-honeypot
+  - image: ipp-printer
+    context: addons/ipp-printer/images/ipp-printer
   - image: rdp-honeypot
     context: addons/rdp-honeypot/images/rdp-honeypot
   - image: sonicwall-sma-honeypot

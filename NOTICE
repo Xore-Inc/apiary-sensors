@@ -19,5 +19,8 @@ separate programs and do not change the licence of this repository.
   nsmfoo/dicompot      Apache-2.0 (Go module, pinned in go.mod)
                        addons/dicompot/images/dicompot/go.mod
 
+IPPHoney (bontchev/ipphoney) gave the idea of a decoy for network printing. None of its
+code is used or was read: addons/ipp-printer is written from RFC 8010 and RFC 8011.
+
 Other dependencies (Go modules, Python packages, container base images) are
 used under their own licences as published by their authors.
