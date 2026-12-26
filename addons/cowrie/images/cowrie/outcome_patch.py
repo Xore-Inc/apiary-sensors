@@ -197,11 +197,16 @@ EDITS: dict[str, list[tuple[str, str]]] = {
     ],
     "cowrie/core/artifact.py": [
         (
+            "class Artifact:\n",
+            "# A page that is not stored is kept in memory, for one session: not more than this.\n"
+            "MAX_KEPT_PAGE = 65536\n\n\nclass Artifact:\n",
+        ),
+        (
             "    def fileno(self) -> Any:\n",
             '''    def discard(self) -> bytes:
-        """Close without storing, and return what had arrived."""
+        """Close without storing, and return the beginning of what had arrived."""
         self.fp.seek(0)
-        data: bytes = self.fp.read()
+        data: bytes = self.fp.read(MAX_KEPT_PAGE)
         self.fp.seek(0)
         self.fp.truncate()
         self.close()
@@ -266,11 +271,11 @@ class BlockedAddress(Exception):
         ),
         (
             "        command.fs.update_realfile(command.fs.getfile(outfile), artifact.shasumFilename)\n",
-            "        node = command.fs.getfile(outfile)\n"
             "        if page is None:\n"
+            "            node = command.fs.getfile(outfile)\n"
             "            command.fs.update_realfile(node, artifact.shasumFilename)\n"
             "        else:\n"
-            "            command.fs.set_contents(node, page)\n\n"
+            "            command.fs.set_contents(outfile, page)\n\n"
             "    if not artifact.shasum:\n"
             "        report_download_failure(command, url, redirect or NO_DATA)\n"
             "        return\n",
@@ -292,10 +297,13 @@ class BlockedAddress(Exception):
     "cowrie/shell/fs.py": [
         (
             "    def update_realfile(self, f: Node | None, realfile: str) -> None:\n",
-            '''    def set_contents(self, f: Node | None, data: bytes) -> None:
+            '''    def set_contents(self, path: str, data: bytes) -> None:
         """Give a file its contents without a stored file behind it."""
+        self._ensure_private_fs()
+        f = self.getfile(path)
         if f is not None:
             f[A_CONTENTS] = data
+            f[A_SIZE] = len(data)
 
     def update_realfile(self, f: Node | None, realfile: str) -> None:
 ''',
