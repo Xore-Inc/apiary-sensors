@@ -3427,7 +3427,7 @@
       "artefacts": [],
       "tops": [
         {
-          "label": "operations",
+          "label": "operations asked for",
           "field": "operation"
         },
         {
@@ -3449,35 +3449,16 @@
       ],
       "measures": [
         {
-          "label": "operations",
+          "label": "requests",
           "match": {
             "eq": {
               "field": "event",
               "values": [
-                "ipp_request"
-              ]
-            }
-          }
-        },
-        {
-          "label": "documents sent to print",
-          "match": {
-            "eq": {
-              "field": "operation",
-              "values": [
-                "Print-Job",
-                "Send-Document"
-              ]
-            }
-          }
-        },
-        {
-          "label": "capability enquiries",
-          "match": {
-            "eq": {
-              "field": "operation",
-              "values": [
-                "Get-Printer-Attributes"
+                "ipp_request",
+                "ipp_malformed",
+                "aborted",
+                "handler_panic",
+                "rejected"
               ]
             }
           }
@@ -3505,31 +3486,25 @@
           }
         },
         {
-          "label": "unsupported operations",
+          "label": "answered with an error",
           "match": {
             "eq": {
               "field": "ipp_status",
               "values": [
-                "server-error-operation-not-supported"
+                "client-error-bad-request",
+                "client-error-attributes-or-values-not-supported",
+                "client-error-not-possible",
+                "client-error-not-found",
+                "client-error-request-entity-too-large",
+                "client-error-document-format-not-supported",
+                "server-error-operation-not-supported",
+                "server-error-version-not-supported"
               ]
             }
           }
         },
         {
-          "label": "broken or refused requests",
-          "match": {
-            "eq": {
-              "field": "event",
-              "values": [
-                "ipp_malformed",
-                "bad_request",
-                "rejected"
-              ]
-            }
-          }
-        },
-        {
-          "label": "no reply (outcome unknown)",
+          "label": "no reply, outcome unknown",
           "match": {
             "eq": {
               "field": "event",
