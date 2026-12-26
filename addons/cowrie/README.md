@@ -31,6 +31,23 @@ Logins: `auth_class = AccountList` accepts one password per account from
 2000). A missing file is generated once at random; an edit applies to the next login without a
 restart. The file is private to the installation, never commit it.
 
+## What the events say
+
+`cowrie.session.closed` carries `end_reason`, the first cause that applies:
+
+| value | meaning |
+|---|---|
+| `client` | the visitor closed the connection |
+| `finished` | the shell or command had ended: `exit`, end of input, command done |
+| `idle` | no input for the idle time |
+| `limit` | a fixed limit: time to sign in, total time, tries, amount of data |
+| `protocol` | the connection did not speak SSH or Telnet and was dropped |
+| `restart` | the decoy was shutting down |
+
+`cowrie.session.file_download` means that a file arrived. An answer without data, a redirect the
+command does not follow, and a download the decoy did not start (request limit per host, blocked
+address) are `cowrie.session.file_download.failed`, with the cause in `error`.
+
 ## Check after a deploy
 
 - the task runs on `supermicro`, `healthy`, with `NoNewPrivs: 1` in
