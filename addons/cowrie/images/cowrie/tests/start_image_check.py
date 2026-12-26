@@ -220,9 +220,9 @@ class Starts(unittest.TestCase):
                 link.symlink_to(target)
                 self.refused("mtab is a link")
                 link.unlink()
-        for change in (lambda f: os.chown(f, 2000, 0), lambda f: os.chmod(f, 0o666)):  # noqa: S103
+        for change in ("chown 2000", "chmod g+w"):
             file = self.device / "fs.pickle.dist"
-            change(file)
+            subprocess.run([*change.split(), str(file)], check=True)
             self.refused("not only root's to write")
             os.chown(file, 0, 0)
             file.chmod(0o644)
