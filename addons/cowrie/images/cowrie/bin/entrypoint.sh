@@ -81,6 +81,10 @@ if [ ! -f "$FS_PICKLE" ]; then
   cp "$FS_PICKLE_DIST" "$FS_PICKLE"
 fi
 
+# Sample values of the public repository become this installation's own.
+/cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/fill-examples.py "$HONEYFS_DIR" \
+  /cowrie/cowrie-git/var/lib/cowrie/.example-values.key
+
 # Every account that can sign in exists in the decoy's passwd and /home.
 /cowrie/cowrie-env/bin/python3 -m cowrie.core.account_files "$HONEYFS_DIR"
 
