@@ -40,7 +40,7 @@ from cowrie.test.fake_transport import FakeTransport  # noqa: E402
 from cowrie.test.reactorpump import pump  # noqa: E402
 from cowrie.test.test_tftp import MockTFTPServer  # noqa: E402
 from twisted.conch.ssh import transport as ssh  # noqa: E402
-from twisted.internet import defer, reactor  # noqa: E402
+from twisted.internet import defer, reactor, task  # noqa: E402
 from twisted.internet.address import IPv4Address  # noqa: E402
 from twisted.internet.protocol import Factory, Protocol  # noqa: E402
 from twisted.internet.testing import StringTransport  # noqa: E402
@@ -308,6 +308,41 @@ class EndReasons(unittest.TestCase):
         code = ssh.DISCONNECT_NO_MORE_AUTH_METHODS_AVAILABLE
         act = lambda c: c.sendDisconnect(code, b"too many bad auths")  # noqa: E731
         self.assertEqual(self.transport(HoneyPotSSHTransport, act), "limit")
+
+    def timed(self, kind, signed_in: bool, silent_after: float) -> tuple[float, str]:
+        """How long a connection lasts whose visitor sends something every 50
+        seconds until `silent_after`, and the reason recorded."""
+        clock = task.Clock()
+        lasted: list[float] = []
+
+        def act(connection) -> None:
+            connection.transport.loseConnection = lambda: lasted.append(clock.seconds())
+            if signed_in:
+                connection._signed_in = True
+                connection.setTimeout(300)
+            while not lasted:
+                clock.advance(1)
+                if clock.seconds() % 50 == 0 and clock.seconds() <= silent_after:
+                    connection.dataReceived(b"")
+
+        with (
+            patch.object(kind, "callLater", lambda _self, *call: clock.callLater(*call)),
+            patch("time.time", clock.seconds),
+        ):
+            reason = self.transport(kind, act)
+        return lasted[0], reason
+
+    def test_silence_ends_a_session_and_not_its_age(self) -> None:
+        for kind in (HoneyPotSSHTransport, CowrieTelnetTransport):
+            for signed_in, silent_after, expected in (
+                (False, 9999, (120, "limit")),
+                (True, 0, (300, "idle")),
+                (True, 1000, (1300, "idle")),
+                (True, 99999, (3850, "limit")),
+            ):
+                with self.subTest(kind.__name__, signed_in=signed_in, silent=silent_after):
+                    self.sink.events.clear()
+                    self.assertEqual(self.timed(kind, signed_in, silent_after), expected)
 
 
 if __name__ == "__main__":

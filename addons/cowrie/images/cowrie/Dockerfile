@@ -74,6 +74,9 @@ RUN python3 /tmp/account_auth_patch.py /tmp/account_auth.py \
 # data is a failed one. See the patch's docstring.
 COPY outcome_patch.py /tmp/outcome_patch.py
 RUN python3 /tmp/outcome_patch.py && rm /tmp/outcome_patch.py
+# A signed-in visitor who keeps typing is not cut off any more.
+COPY idle_patch.py /tmp/idle_patch.py
+RUN python3 /tmp/idle_patch.py && rm /tmp/idle_patch.py
 
 # #4460: the dependencies come from requirements.cowrie.lock, a hash-pinned
 # lock of upstream's requirements.txt at the commit above
@@ -140,7 +143,7 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py \
 ENV PYTHONPATH="/cowrie/cowrie-git/src"
 RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 
-# Behaviour of outcome_patch.py in the cowrie just built, on loopback only,
+# Behaviour of outcome_patch.py and idle_patch.py in the cowrie just built, on loopback only,
 # including a TFTP transfer of several blocks.
 COPY tests/outcome_image_check.py /tmp/outcome_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/outcome_image_check.py \
