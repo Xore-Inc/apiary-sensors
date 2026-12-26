@@ -40,6 +40,12 @@ EDITS: dict[str, list[tuple[str, str]]] = {
             "            return self.txtcmd(stored)\n"
             "        path = None\n",
         ),
+        (
+            "        return float(self.getProtoTransport().factory.starttime) - boot_offset()\n",
+            "        return device.boot_time() or (\n"
+            "            float(self.getProtoTransport().factory.starttime) - boot_offset()\n"
+            "        )\n",
+        ),
     ],
     "shell/session.py": [
         ("from cowrie.shell import protocol\n", "from cowrie.shell import device, protocol\n"),
@@ -55,6 +61,19 @@ EDITS: dict[str, list[tuple[str, str]]] = {
             "from cowrie.core.credentials import UsernamePasswordIP\nfrom cowrie.shell import device\n",
         ),
         ('    loginPrompt = b"login: "\n', "    loginPrompt = device.login_prompt()\n"),
+    ],
+    "commands/uptime.py": [
+        (
+            "from cowrie.core import utils\n",
+            "from cowrie.core import utils\nfrom cowrie.shell import device\n",
+        ),
+        (
+            "    def call(self) -> None:\n",
+            "    def call(self) -> None:\n"
+            "        if device.small():\n"
+            "            self.write(device.uptime_line(self.protocol.uptime()))\n"
+            "            return\n",
+        ),
     ],
     "commands/busybox.py": [
         (

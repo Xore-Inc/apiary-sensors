@@ -47,8 +47,10 @@ machine, described by a folder that belongs to the installation and not to this 
 
 Its settings are a `cowrie.cfg` mounted at `/cowrie/cowrie-git/cowrie.cfg`, which wins over the
 image's own. For a small device with BusyBox (`device.py`) set in `[shell]`: `small_device = true`,
-`login_shell`, `busybox_version`, `arch`, `hardware_platform` and `kernel_version`. A command then
-exists only if its file is in the tree.
+`login_shell`, `busybox_version`, `arch`, `hardware_platform`, `kernel_version` and `boot_time` (when it
+started, in seconds since 1970). A command then exists only if its file is in the tree.
+
+[`cowrie-2`](../cowrie-2/) is the add-on for such a second machine.
 
 ## What the events say
 

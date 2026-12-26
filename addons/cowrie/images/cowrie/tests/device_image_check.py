@@ -5,12 +5,14 @@ import os
 import pickle
 import sys
 import tempfile
+import time
 import unittest
 
 WORK = tempfile.mkdtemp()
 TREE = os.path.join(WORK, "fs.pickle")
 HONEYFS = os.path.join(WORK, "honeyfs")
 WHEN = 1_700_000_000
+BOOTED = int(time.time()) - (54 * 24 + 3) * 3600 - 7 * 60 - 20
 
 
 def folder(name, *entries):
@@ -26,7 +28,7 @@ def program(name):
 
 
 with open(TREE, "wb") as out:
-    applets = [link(name) for name in ("ash", "cat", "chmod", "echo", "ls", "ps", "sh")]
+    applets = [link(name) for name in ("ash", "cat", "chmod", "echo", "ls", "ps", "sh", "uptime")]
     tree = folder(
         "/",
         folder("bin", program("busybox"), *applets),
@@ -34,6 +36,7 @@ with open(TREE, "wb") as out:
         folder("etc"),
         folder("tmp"),
         folder("root"),
+        folder("proc", program("uptime")),
     )
     pickle.dump(tree, out)
 os.makedirs(os.path.join(HONEYFS, "etc"))
@@ -59,12 +62,13 @@ for option, value in {
     "SHELL_LOGIN_SHELL": "/bin/ash",
     "SHELL_BUSYBOX_VERSION": "v9.9.9 (test)",
     "SHELL_ARCH": "linux-arm-lsb",
+    "SHELL_BOOT_TIME": str(BOOTED),
 }.items():
     os.environ[f"COWRIE_{option}"] = value
 os.chdir("/cowrie/cowrie-git")
 
 from cowrie.core import account_files  # noqa: E402
-from cowrie.shell import fs  # noqa: E402
+from cowrie.shell import device, fs  # noqa: E402
 from cowrie.shell.protocol import HoneyPotInteractiveProtocol  # noqa: E402
 from cowrie.telnet.userauth import HoneyPotTelnetAuthProtocol  # noqa: E402
 from cowrie.test.fake_server import FakeAvatar, FakeServer  # noqa: E402
@@ -100,7 +104,7 @@ class SmallDevice(unittest.TestCase):
     def test_busybox(self) -> None:
         text = self.says("/bin/busybox")
         self.assertIn(b"BusyBox v9.9.9 (test) multi-call binary.", text)
-        self.assertIn(b"ash, cat, chmod, echo, id, ls, ps, sh, wget", text)
+        self.assertIn(b"ash, cat, chmod, echo, id, ls, ps, sh, uptime, wget", text)
         self.assertIn(b"NOPE: applet not found", self.says("/bin/busybox NOPE"))
         self.assertIn(b"curl: applet not found", self.says("busybox curl"))
         self.assertEqual(self.says("/bin/busybox echo hi"), b"hi\n=0\n")
@@ -109,6 +113,17 @@ class SmallDevice(unittest.TestCase):
         for line in ("ps", "/bin/ps", "busybox ps"):
             with self.subTest(line):
                 self.assertEqual(self.says(line), b"  PID USER       VSZ STAT COMMAND\n=0\n")
+
+    def test_uptime_counts_from_its_own_start(self) -> None:
+        self.assertRegex(
+            self.says("uptime"),
+            rb"^ \d\d:\d\d:\d\d up 54 days,  3:07,  load average: 0\.\d\d, 0\.\d\d, 0\.\d\d\n=0\n$",
+        )
+        self.assertEqual(int(float(self.says("cat /proc/uptime").split()[0])) // 3600, 54 * 24 + 3)
+
+    def test_uptime_texts(self) -> None:
+        for seconds, text in ((59, "0 min"), (3600, " 1:00"), (90_000, "1 day,  1:00")):
+            self.assertIn(f" up {text},  load average: ", device.uptime_line(seconds))
 
     def test_programs_are_for_its_processor(self) -> None:
         self.assertTrue(self.says("cat /bin/echo").startswith(b"\x7fELF\x01\x01\x01"))

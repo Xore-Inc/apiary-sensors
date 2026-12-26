@@ -202,6 +202,37 @@ class Render(Scratch):
         self.assertEqual(run(self.root, "enable", EXAMPLE)[0], 1)
         self.assertEqual(snapshot(self.root), before)
 
+    def test_second_machine_of_a_sensor(self):
+        """cowrie-2's events say cowrie: its ports show there, once cowrie gives up port 23."""
+        self.assertEqual(run(self.root, "enable", "cowrie-2")[0], 0)
+        rc, _, err = run(self.root, "validate")
+        self.assertEqual(rc, 1)
+        self.assertIn("public port ('tcp', 23) also claimed by cowrie", err)
+        edit(
+            self.root,
+            "addons/cowrie/addon.yaml",
+            lambda t: t.replace("    public: 23\n", "").replace(
+                "    container: 2223\n    attribution: tunnel-join\n", "    container: 2223\n"
+            ),
+        )
+        self.assertEqual(run(self.root, "render")[0], 0)
+        self.assertEqual(run(self.root, "check")[0], 0)
+        doc = platform(self.root)
+        sensors = {s["id"]: s for s in doc["sensors"]}
+        self.assertNotIn("cowrie-2", sensors)
+        self.assertEqual([p["port"] for p in sensors["cowrie"]["ports"]], [22, 23])
+        self.assertEqual(sensors["cowrie"]["attribution"], ["proxy-protocol", "tunnel-join"])
+
+    def test_events_name_a_known_sensor(self):
+        edit(
+            self.root,
+            "addons/cowrie-2/addon.yaml",
+            lambda t: t.replace("    sensor: cowrie\n", "    sensor: nope\n"),
+        )
+        rc, _, err = run(self.root, "validate")
+        self.assertEqual(rc, 1)
+        self.assertIn("no add-on nope with a dashboard entry", err)
+
     def test_filebeat_regions(self):
         begin, end = "# BEGIN GENERATED apiary-addon:", "# END GENERATED apiary-addon:"
         text = "".join(

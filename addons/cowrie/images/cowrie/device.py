@@ -11,6 +11,8 @@ Installed as cowrie.shell.device by device_patch.py.
 
 from __future__ import annotations
 
+import random
+import time
 from typing import Any
 
 from cowrie.core.config import CowrieConfig
@@ -71,6 +73,24 @@ def stored_answer(protocol: Any, command: str, paths: list[str], cwd: str) -> by
 
 def not_found(prefix: str, command: str) -> str:
     return f"{prefix}{command}: {'' if small() else 'command '}not found\n"
+
+
+def boot_time() -> float:
+    """When the device started, from `[shell] boot_time` in seconds since 1970, or 0.
+
+    cowrie draws a new time at every start of its own; a device keeps its."""
+    return CowrieConfig.getfloat("shell", "boot_time", fallback=0.0)
+
+
+def uptime_line(seconds: float) -> str:
+    """The line of BusyBox's uptime, which counts no users."""
+    days, minutes = divmod(int(seconds) // 60, 24 * 60)
+    hours, minutes = divmod(minutes, 60)
+    text = f"{days} day{'' if days == 1 else 's'}, " if days else ""
+    text += f"{hours:2d}:{minutes:02d}" if hours else f"{minutes} min"
+    idle = random.Random(int(time.time()) // 300)  # noqa: S311 - an idle device's load
+    load = ", ".join(f"{idle.uniform(0, 0.25):.2f}" for _ in range(3))
+    return f" {time.strftime('%H:%M:%S')} up {text},  load average: {load}\n"
 
 
 def busybox_help(fs: Any, default: list[str]) -> list[str]:
