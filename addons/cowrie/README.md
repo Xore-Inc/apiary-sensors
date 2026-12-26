@@ -4,6 +4,8 @@
 
 The decoy `hp-cowrie` as a swarm stack pinned to the homeserver
 (`node.labels.sensor == true`), publishing host ports 19022/tcp (SSH, container 2222) and 19023/tcp (Telnet, container 2223) in `mode: host`.
+19122/tcp and 19123/tcp are the same two services for connections that start with a PROXY v1 header
+(containers 2224 and 2225); no portbridge rule uses them yet.
 The image is the GHCR build of `addons/cowrie/images/cowrie`.
 
 Privilege gate (APIARY-3593 audit, 2026-11-08): the image keeps Debian's stock
