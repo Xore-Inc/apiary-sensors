@@ -400,6 +400,18 @@
       "proxy_protocol": false
     },
     {
+      "stack": "sensor-cowrie",
+      "node": "sensor=true",
+      "port": 19122,
+      "proto": "tcp"
+    },
+    {
+      "stack": "sensor-cowrie",
+      "node": "sensor=true",
+      "port": 19123,
+      "proto": "tcp"
+    },
+    {
       "stack": "honeyfs-implant",
       "node": "sensor=true",
       "port": 19428,
