@@ -10,7 +10,7 @@ description: >-
   the gpu01 persona.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:a798456ca5cffe5c04c1e51c287a3a4de12aaf3206f58e581d14ab1708c702fd
+  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:be5bde81a5433ec028d53f92ccece1ade16079c7c7b508400b319f463a134edf
   source: addons/cowrie/images/cowrie
 stack:
   name: sensor-cowrie
