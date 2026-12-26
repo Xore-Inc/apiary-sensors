@@ -51,6 +51,11 @@ WORKDIR /cowrie/cowrie-git
 # for the two regressions that scoping prevents.
 COPY txtcmds_priority_patch.py /tmp/txtcmds_priority_patch.py
 RUN python3 /tmp/txtcmds_priority_patch.py && rm /tmp/txtcmds_priority_patch.py
+# A downloaded program for this processor starts, judged by its header; nothing
+# is run. See program.py.
+COPY program.py program_patch.py /tmp/
+RUN python3 /tmp/program_patch.py /tmp/program.py \
+ && rm /tmp/program.py /tmp/program_patch.py
 # Commands of a server that cowrie does not have; see the module's docstring.
 COPY server_commands.py server_commands_patch.py /tmp/
 RUN python3 /tmp/server_commands_patch.py /tmp/server_commands.py \
@@ -147,6 +152,10 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py \
 ENV PYTHONPATH="/cowrie/cowrie-git/src"
 RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 
+# Behaviour of program_patch.py in the cowrie just built.
+COPY tests/program_image_check.py /tmp/program_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/program_image_check.py \
+ && rm /tmp/program_image_check.py
 # Behaviour of server_commands.py in the cowrie just built.
 COPY tests/server_commands_image_check.py /tmp/server_commands_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/server_commands_image_check.py \
