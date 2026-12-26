@@ -92,7 +92,7 @@ fi
 # anything the honeyfs-implant service wrote since this container's last
 # boot. Cheap and idempotent (bin/sync-fs.py is pure stdlib, no cowrie
 # dependencies, and only touches nodes that actually changed).
-/cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py "$FS_PICKLE" "$HONEYFS_DIR" "$HONEYFS_DIST"
+/cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py "$FS_PICKLE" "$HONEYFS_DIR" "$HONEYFS_DIST" "$TXTCMDS_DIR"
 
 # Clear the implant-pending marker (if honeyfs-implant set one to force
 # this restart via autoheal) now that the fresh content is indexed --
