@@ -28,15 +28,27 @@ T_LINK, T_DIR, T_FILE = 0, 1, 2
 CTIME = time.mktime((2024, 6, 30, 3, 12, 0, 0, 0, 0))
 
 
+def owners(honeyfs):
+    """Home directory -> (uid, gid), from the overlay's own passwd."""
+    found = {"/opt/nexusai-inference": (1000, 1000)}
+    try:
+        with open(os.path.join(honeyfs, "etc", "passwd"), encoding="utf-8") as fh:
+            rows = [line.rstrip("\n").split(":") for line in fh]
+    except FileNotFoundError:
+        rows = []
+    for row in rows:
+        if len(row) == 7 and row[5].startswith("/home/"):
+            found[row[5]] = (int(row[2]), int(row[3]))
+    return found
+
+
+OWNERS = {}
+
+
 def owner_for(path):
-    """Guess a plausible uid/gid from the path."""
-    if path.startswith(("/home/deploy", "/opt/nexusai-inference")):
-        return 1000, 1000
-    if path.startswith("/home/mwagner"):
-        return 1001, 1001
-    if path.startswith("/home/svc-backup"):
-        return 1002, 1002
-    return 0, 0
+    """The account whose home the path is in; root for the rest."""
+    parts = path.split("/")
+    return OWNERS.get("/".join(parts[:3]), (0, 0))
 
 
 def mode_for(name, is_dir):
@@ -134,6 +146,7 @@ def main():
         sys.exit("usage: sync-fs.py <fs.pickle> <honeyfs-dir>")
     fs_path, honeyfs = sys.argv[1], os.path.abspath(sys.argv[2])
     seed_cpu_frequency(honeyfs)
+    OWNERS.update(owners(honeyfs))
 
     # Load existing pickle or bootstrap a fresh root if the file doesn't exist yet.
     if os.path.exists(fs_path):

@@ -81,6 +81,9 @@ if [ ! -f "$FS_PICKLE" ]; then
   cp "$FS_PICKLE_DIST" "$FS_PICKLE"
 fi
 
+# Every account that can sign in exists in the decoy's passwd and /home.
+/cowrie/cowrie-env/bin/python3 -m cowrie.core.account_files "$HONEYFS_DIR"
+
 # Always re-merge honeyfs into fs.pickle, seeded or not -- picks up
 # anything the honeyfs-implant service wrote since this container's last
 # boot. Cheap and idempotent (bin/sync-fs.py is pure stdlib, no cowrie

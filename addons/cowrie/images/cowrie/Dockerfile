@@ -67,9 +67,9 @@ COPY exec_reply_patch.py /tmp/exec_reply_patch.py
 RUN python3 /tmp/exec_reply_patch.py && rm /tmp/exec_reply_patch.py
 # Login policy with a fixed set of accounts, private to the installation; see
 # account_auth.py.
-COPY account_auth.py account_auth_patch.py /tmp/
+COPY account_auth.py account_files.py account_auth_patch.py /tmp/
 RUN python3 /tmp/account_auth_patch.py /tmp/account_auth.py \
- && rm /tmp/account_auth.py /tmp/account_auth_patch.py
+ && rm /tmp/account_auth.py /tmp/account_files.py /tmp/account_auth_patch.py
 # Record why a session ended and why a download failed; a download without
 # data is a failed one. See the patch's docstring.
 COPY outcome_patch.py /tmp/outcome_patch.py

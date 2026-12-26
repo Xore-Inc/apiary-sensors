@@ -32,6 +32,7 @@ import re
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 COWRIE_DIR = HERE.parent
@@ -124,6 +125,16 @@ class TxtcmdsPriorityPatchTest(unittest.TestCase):
             second = mod.apply_patch(target)
             self.assertIn("already patched", second)
             self.assertEqual(target.read_text(), patched)  # unchanged
+
+    def test_the_overlay_of_id_is_for_root_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            overlay = Path(d) / "usr" / "bin"
+            overlay.mkdir(parents=True)
+            (overlay / "id").write_bytes(b"uid=0(root)")
+            proto = _patched_proto(d)({"id": "builtin"})
+            for uid, expected in ((0, ("overlay", b"uid=0(root)")), (1000, "builtin")):
+                proto.user = SimpleNamespace(uid=uid)
+                self.assertEqual(proto.getCommand("id", [], "/"), expected)
 
     def test_allow_listed_bare_name_gets_the_overlay(self):
         with tempfile.TemporaryDirectory() as d:
