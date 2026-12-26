@@ -25,7 +25,7 @@ os.environ["COWRIE_HONEYPOT_TTYLOG"] = "false"
 os.environ["COWRIE_SHELL_FILESYSTEM"] = os.environ.get("FS_PICKLE", "fs.pickle.dist")
 
 from cowrie.commands import curl, ftpget, tftp, wget  # noqa: E402
-from cowrie.core import download  # noqa: E402
+from cowrie.core import artifact, download  # noqa: E402
 from cowrie.core.events import EventDispatcher, EventLog  # noqa: E402
 from cowrie.core.rate_limiter import RateLimiter  # noqa: E402
 from cowrie.shell.protocol import (  # noqa: E402
@@ -149,6 +149,16 @@ class Downloads(unittest.TestCase):
         self.assertEqual(event["error"], "redirect (HTTP 302) to /file, not followed")
         self.assertEqual(self.contents("got"), b"<html>moved</html>")
         self.assertEqual(set(os.listdir(WORK)), before)
+
+    def test_a_kept_page_is_limited_and_belongs_to_this_session(self) -> None:
+        shared = self.shell.fs.fs
+        with patch.object(artifact, "MAX_KEPT_PAGE", 6):
+            self.outcome(f"curl -s -o got {self.url('moved')}")
+        self.assertEqual(self.contents("got"), b"<html>")
+        self.assertEqual(self.shell.fs.getfile("/root/got")[4], 6)
+        self.assertIsNot(self.shell.fs.fs, shared)
+        self.shell.fs.fs, self.shell.fs._private_fs = shared, False
+        self.assertFalse(self.shell.fs.exists("/root/got"))
 
     def test_redirect_to_a_blocked_address_is_a_failure(self) -> None:
         event = self.outcome(f"wget -q {self.url('away')} -O got")
