@@ -86,11 +86,12 @@ func readRequest(br *bufio.Reader) (*request, error) {
 	if strings.EqualFold(r.header["transfer-encoding"], "chunked") {
 		r.length = -1
 	} else if v := r.header["content-length"]; v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n < 0 {
+		// Digits only: ParseInt would take "+5".
+		n, err := strconv.ParseUint(v, 10, 63)
+		if err != nil {
 			return nil, errBadRequest
 		}
-		r.length = n
+		r.length = int64(n)
 	}
 	return r, nil
 }

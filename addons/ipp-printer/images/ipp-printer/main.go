@@ -185,8 +185,12 @@ func (s *server) request(c net.Conn, br *bufio.Reader, req *request, e event) bo
 		out := &message{major: 1, minor: 1, code: status}
 		if m != nil {
 			out.requestID = m.requestID
-			if m.major == 1 || m.major == 2 {
-				out.major, out.minor = m.major, m.minor
+			// The reply names a version the printer has: 1.0, 1.1 or 2.0.
+			switch m.major {
+			case 1:
+				out.minor = min(m.minor, 1)
+			case 2:
+				out.major, out.minor = 2, 0
 			}
 		}
 		e.Status = statusName(status)

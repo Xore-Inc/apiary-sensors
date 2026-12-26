@@ -103,6 +103,9 @@ var statusNames = map[uint16]string{
 const (
 	maxAttributeBytes = 64 << 10
 	maxAttributes     = 512
+	// A kept value costs far more than the five bytes an empty one takes on
+	// the wire, so their number is bounded as well as their size.
+	maxValues = 1024
 )
 
 var errMalformed = errors.New("malformed IPP message")
@@ -138,32 +141,37 @@ func readMessage(r io.Reader) (*message, error) {
 		requestID: binary.BigEndian.Uint32(head[4:8]),
 	}
 	budget := maxAttributeBytes
-	next := func(n int) ([]byte, error) {
+	// Tags and lengths are read here and thrown away; only names and values
+	// get memory of their own.
+	var scratch [2]byte
+	read := func(b []byte) error {
+		if len(b) > budget {
+			return fmt.Errorf("%w: attributes too long", errMalformed)
+		}
+		budget -= len(b)
+		if _, err := io.ReadFull(r, b); err != nil {
+			return fmt.Errorf("%w: truncated", errMalformed)
+		}
+		return nil
+	}
+	field := func() ([]byte, error) {
+		if err := read(scratch[:2]); err != nil {
+			return nil, err
+		}
+		n := int(binary.BigEndian.Uint16(scratch[:2]))
 		if n > budget {
 			return nil, fmt.Errorf("%w: attributes too long", errMalformed)
 		}
-		budget -= n
 		b := make([]byte, n)
-		if _, err := io.ReadFull(r, b); err != nil {
-			return nil, fmt.Errorf("%w: truncated", errMalformed)
-		}
-		return b, nil
-	}
-	field := func() ([]byte, error) {
-		l, err := next(2)
-		if err != nil {
-			return nil, err
-		}
-		return next(int(binary.BigEndian.Uint16(l)))
+		return b, read(b)
 	}
 	var group byte
-	depth := 0
+	depth, values := 0, 0
 	for {
-		t, err := next(1)
-		if err != nil {
+		if err := read(scratch[:1]); err != nil {
 			return m, err
 		}
-		tag := t[0]
+		tag := scratch[0]
 		if tag < 0x10 {
 			if depth != 0 {
 				return m, fmt.Errorf("%w: unterminated collection", errMalformed)
@@ -184,6 +192,9 @@ func readMessage(r io.Reader) (*message, error) {
 		}
 		if group == 0 {
 			return m, fmt.Errorf("%w: value outside a group", errMalformed)
+		}
+		if values++; values > maxValues {
+			return m, fmt.Errorf("%w: too many values", errMalformed)
 		}
 		// Members of a collection are kept as further values of the
 		// collection's attribute; nothing here needs their structure.

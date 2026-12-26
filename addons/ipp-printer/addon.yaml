@@ -27,6 +27,7 @@ stack:
     LISTEN_ADDR: :631
     LOG_PATH: /var/log/honeypot/ipp-printer.json
     PROXY_PROTOCOL: '1'
+    GOMEMLIMIT: 96MiB
     TZ: Europe/Berlin
   read_only: true
   cap_drop: [ALL]

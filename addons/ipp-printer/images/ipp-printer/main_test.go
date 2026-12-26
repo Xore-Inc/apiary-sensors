@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -426,5 +427,53 @@ func TestLoggedAttributesAreBounded(t *testing.T) {
 	e := r.events(t, 1)[0]
 	if len(e.Attributes) != maxLoggedAttributes || len(e.JobName) > maxNameLength || strings.ContainsAny(e.JobName, "\n\x00") {
 		t.Fatalf("%d attributes, name %d long", len(e.Attributes), len(e.JobName))
+	}
+}
+
+// Every slot held by a request that sends as much as one may keep, and then
+// nothing of its document: the whole of it has to fit well inside the
+// container's memory.
+func TestHeldRequestsStayInMemoryBounds(t *testing.T) {
+	const connections = 200
+	s := start(t, func(l *limits) { l.perSource = connections })
+	// As many values as are read at all, together as large as is allowed.
+	many := attribute{name: "x", values: make([]value, maxValues-3)}
+	for i := range many.values {
+		many.values[i] = value{vKeyword, bytes.Repeat([]byte("a"), 58)}
+	}
+	body := request1(0x0002, many)
+	head := fmt.Sprintf("POST /ipp/print HTTP/1.1\r\nHost: h\r\nContent-Type: application/ipp\r\nContent-Length: %d\r\n\r\n", len(body)+1000)
+	for range connections {
+		c, err := net.Dial("tcp", s.addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		if _, err := c.Write(append([]byte(head), body...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(time.Second)
+	runtime.GC()
+	var stats runtime.MemStats
+	runtime.ReadMemStats(&stats)
+	t.Logf("%d held requests of %d bytes: heap %d MiB, stacks %d MiB", connections, len(body), stats.HeapAlloc>>20, stats.StackInuse>>20)
+	if stats.HeapAlloc > 64<<20 {
+		t.Fatalf("heap %d MiB", stats.HeapAlloc>>20)
+	}
+}
+
+func TestEmptyValuesAreNotPiledUp(t *testing.T) {
+	// Five bytes on the wire each: the size limit alone lets 13000 through.
+	many := attribute{name: "x", values: make([]value, 13000)}
+	for i := range many.values {
+		many.values[i] = value{tag: vKeyword}
+	}
+	body := request1(0x000b, many)
+	if len(body) > maxAttributeBytes+9 {
+		t.Fatalf("test message too long: %d", len(body))
+	}
+	if _, err := readMessage(bytes.NewReader(body)); err == nil || !strings.Contains(err.Error(), "too many values") {
+		t.Fatalf("got %v", err)
 	}
 }
