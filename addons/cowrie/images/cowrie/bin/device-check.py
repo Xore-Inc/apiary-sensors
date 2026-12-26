@@ -41,6 +41,14 @@ NAME, TYPE, MODE, CONTENTS, REAL = 0, 1, 5, 7, 9  # fields of cowrie's tree
 FOLDER = 1
 
 
+class PlainTree(pickle.Unpickler):
+    """cowrie's tree is lists, numbers and texts. Anything else could run code when cowrie
+    loads the same file, so it ends the start here."""
+
+    def find_class(self, module: str, name: str) -> object:
+        raise pickle.UnpicklingError(f"holds {module}.{name}, which is no part of a file tree")
+
+
 def foreign(path: str) -> list[str]:
     """What is wrong with who owns an entry and what it is."""
     info = os.lstat(path)
@@ -93,7 +101,7 @@ def child(node: list, path: str) -> list | None:
 def tree_problems(folder: str) -> list[str]:
     try:
         with open(os.path.join(folder, "fs.pickle.dist"), "rb") as file:
-            root = pickle.load(file)  # noqa: S301 - only root can write it, see foreign()
+            root = PlainTree(file).load()
         if root[TYPE] != FOLDER or not root[CONTENTS]:
             return ["fs.pickle.dist holds no tree"]
         problems, nodes = [], [root]
@@ -123,7 +131,7 @@ def problems_of(folder: str, honeyfs: str, tree: str, state: str) -> tuple[str, 
         problems.append("txtcmds.dist is missing")
     if problems:
         return "", problems
-    # Before the tree file is loaded: loading runs what its writer put there.
+    # Before anything of the folder is loaded.
     problems = [problem for path in entries(folder) for problem in foreign(path)]
     if problems:
         return "", problems

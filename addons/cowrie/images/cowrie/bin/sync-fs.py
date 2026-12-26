@@ -189,8 +189,14 @@ def main():
 
     def date_of(vpath):
         """A file's own date if the installation added it; /sys and /proc are ours."""
-        if not server and dist is not None and os.path.lexists(dist + vpath):
-            return os.path.getmtime(dist + vpath)  # the copy is as old as this start
+        if not server:
+            node = root
+            for part in vpath.strip("/").split("/"):
+                node = node and find_child(node, part)
+            if node:
+                return CTIME  # which leaves the date the tree gives it
+            if dist is not None and os.path.lexists(dist + vpath):
+                return os.path.getmtime(dist + vpath)  # the copy is as old as this start
         generated = vpath.startswith(("/sys/", "/proc/"))
         if dist is None or generated or os.path.lexists(dist + vpath):
             return CTIME
