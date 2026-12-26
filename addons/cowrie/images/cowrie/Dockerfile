@@ -56,6 +56,10 @@ RUN python3 /tmp/txtcmds_priority_patch.py && rm /tmp/txtcmds_priority_patch.py
 COPY program.py program_patch.py /tmp/
 RUN python3 /tmp/program_patch.py /tmp/program.py \
  && rm /tmp/program.py /tmp/program_patch.py
+# Commands of a server that cowrie does not have; see the module's docstring.
+COPY server_commands.py server_commands_patch.py /tmp/
+RUN python3 /tmp/server_commands_patch.py /tmp/server_commands.py \
+ && rm /tmp/server_commands.py /tmp/server_commands_patch.py
 # #3307: answer the CVE-2026-67279 auth-phase probe in the auth phase -- log
 # SSH service requests other than ssh-userauth with the auth state and KEXINIT
 # count, log a rekey before authentication was attempted, and REFUSE a
@@ -72,9 +76,16 @@ COPY exec_reply_patch.py /tmp/exec_reply_patch.py
 RUN python3 /tmp/exec_reply_patch.py && rm /tmp/exec_reply_patch.py
 # Login policy with a fixed set of accounts, private to the installation; see
 # account_auth.py.
-COPY account_auth.py account_auth_patch.py /tmp/
+COPY account_auth.py account_files.py account_auth_patch.py /tmp/
 RUN python3 /tmp/account_auth_patch.py /tmp/account_auth.py \
- && rm /tmp/account_auth.py /tmp/account_auth_patch.py
+ && rm /tmp/account_auth.py /tmp/account_files.py /tmp/account_auth_patch.py
+# Record why a session ended and why a download failed; a download without
+# data is a failed one. See the patch's docstring.
+COPY outcome_patch.py /tmp/outcome_patch.py
+RUN python3 /tmp/outcome_patch.py && rm /tmp/outcome_patch.py
+# A signed-in visitor who keeps typing is not cut off any more.
+COPY idle_patch.py /tmp/idle_patch.py
+RUN python3 /tmp/idle_patch.py && rm /tmp/idle_patch.py
 
 # #4460: the dependencies come from requirements.cowrie.lock, a hash-pinned
 # lock of upstream's requirements.txt at the commit above
@@ -145,10 +156,20 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 COPY tests/program_image_check.py /tmp/program_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/program_image_check.py \
  && rm /tmp/program_image_check.py
+# Behaviour of server_commands.py in the cowrie just built.
+COPY tests/server_commands_image_check.py /tmp/server_commands_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/server_commands_image_check.py \
+ && rm /tmp/server_commands_image_check.py
+# Behaviour of outcome_patch.py and idle_patch.py in the cowrie just built, on loopback only,
+# including a TFTP transfer of several blocks.
+COPY tests/outcome_image_check.py /tmp/outcome_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/outcome_image_check.py \
+ && rm /tmp/outcome_image_check.py
 
 # Place both runtime scripts inside the existing cowrie-git/bin/ directory
 # so the --from=builder copy lands them in a path that is guaranteed to exist.
 COPY bin/gen-dynamic-txtcmds.py /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py
+COPY bin/fill-examples.py       /cowrie/cowrie-git/bin/fill-examples.py
 COPY bin/healthcheck-probe.py   /cowrie/cowrie-git/bin/healthcheck-probe.py
 COPY bin/entrypoint.sh           /cowrie/cowrie-git/bin/entrypoint.sh
 RUN chmod +x \
@@ -185,5 +206,5 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /cowrie/cowrie-git
 USER cowrie
 
-EXPOSE 2222 2223
+EXPOSE 2222 2223 2224 2225
 ENTRYPOINT ["/cowrie/cowrie-git/bin/entrypoint.sh"]

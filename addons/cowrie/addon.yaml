@@ -26,7 +26,7 @@ stack:
     Differences a stack forces, and what covers them:
     - The ports publish in `mode: host` on every node address (Compose bound
       10.8.0.2 only). home-swarm-host-guard.sh drops NEW DNATed flows to
-      19022/19023 unless they come from the VPS hub on wg0 (APIARY-3769).
+      19022/19023 and 19122/19123 unless they come from the VPS hub on wg0 (APIARY-3769).
     - no-new-privileges: set per service below (Arcane's stack deploy carries
       it into the service spec as Privileges.NoNewPrivileges; checked live on
       dashboard-sessions and on this stack's task, NoNewPrivs 1). The image
@@ -96,6 +96,14 @@ ports:
     host: 19023
     container: 2223
     attribution: tunnel-join
+  # The same two services behind a PROXY header (cowrie.cfg). No portbridge rule
+  # dials them yet, so they have no public port here, only their guard row.
+  - proto: tcp
+    host: 19122
+    container: 2224
+  - proto: tcp
+    host: 19123
+    container: 2225
 logs:
   dir: cowrie
   file: cowrie.json
