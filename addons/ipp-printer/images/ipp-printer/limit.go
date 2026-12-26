@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/netip"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -22,7 +23,7 @@ func sourceKey(address string) string {
 	return ip.String()
 }
 
-// rangeKey is the network under which a source is counted when the table of
+// rangeKey is the network under which an address is counted when the table of
 // sources has no room for it: a /24 or /48, or, when there are too many of
 // those as well, a /8 or /12, of which there are only so many.
 func rangeKey(address string, narrow bool) string {
@@ -44,23 +45,27 @@ func rangeKey(address string, narrow bool) string {
 	return prefix.String()
 }
 
-// Events above these rates are counted and reported as one line each
-// interval, so that a flood costs disk by the minute and not by the request.
-// Events that carry what the decoy is there for have a second allowance, so
-// that cheap requests cannot use up their room.
+// What is written, so that a flood costs disk by the minute and not by the
+// request:
+//
+//   - a print (an event with a document or an address to fetch) of a tracked
+//     source is written, up to a number an hour, whatever else is going on;
+//     its further prints are named in the source's summary;
+//   - every other event has a rate per source and one in all, and a budget of
+//     bytes a day;
+//   - what is not written is counted and reported in summaries.
 type rates struct {
-	sourceBurst, sourcePerSecond         float64
-	totalBurst, totalPerSecond           float64
-	workSourceBurst, workSourcePerSecond float64
-	workTotalBurst, workTotalPerSecond   float64
-	sources                              int // tracked at once
+	sourceBurst, sourcePerSecond float64
+	totalBurst, totalPerSecond   float64
+	prints                       int // of a tracked source, written each hour
+	sources                      int // tracked at once
+	dailyBytes                   int64
 }
 
 func defaultRates() rates {
 	return rates{
 		sourceBurst: 100, sourcePerSecond: 1, totalBurst: 1000, totalPerSecond: 20,
-		workSourceBurst: 30, workSourcePerSecond: 1, workTotalBurst: 300, workTotalPerSecond: 5,
-		sources: 1024,
+		prints: 5, sources: 1024, dailyBytes: 2 << 30,
 	}
 }
 
@@ -85,11 +90,29 @@ func (b *bucket) take(now time.Time, burst, perSecond float64) bool {
 	return true
 }
 
+// How many of the prints counted in a summary are described, and how many more
+// are named by their checksum alone.
+const (
+	maxDocuments = 10
+	maxChecksums = 40
+	maxName      = 128
+)
+
+// isPrint says that the event holds a received document or an address to
+// fetch. A job operation without either is an ordinary event, and so is a
+// request refused for the length it only declares.
+func isPrint(e event) bool {
+	return e.SHA256 != "" || e.DocumentURI != ""
+}
+
 // tally is what was counted instead of written.
 type tally struct {
 	address    string // the last one seen
 	suppressed int
 	operations map[string]int
+	documents  []string
+	checksums  []string
+	printed    []string // the operations of the prints counted
 }
 
 func (t *tally) add(e event) {
@@ -99,17 +122,53 @@ func (t *tally) add(e event) {
 		t.operations = map[string]int{}
 	}
 	t.operations[kind(e)]++
+	if !isPrint(e) {
+		return
+	}
+	if !slices.Contains(t.printed, kind(e)) {
+		t.printed = append(t.printed, kind(e))
+	}
+	switch {
+	case len(t.documents) < maxDocuments:
+		t.documents = append(t.documents, describePrint(e))
+	case e.SHA256 != "" && len(t.checksums) < maxChecksums && !slices.Contains(t.checksums, e.SHA256):
+		t.checksums = append(t.checksums, e.SHA256)
+	}
+}
+
+// describePrint is one entry of a summary: what was sent, under which name, and
+// the address it was to be fetched from.
+func describePrint(e event) string {
+	text := kind(e)
+	if e.SHA256 != "" {
+		text += " bytes=" + strconv.FormatInt(e.Bytes, 10) + " sha256=" + e.SHA256
+	}
+	name := e.JobName
+	if name == "" {
+		name = e.DocumentName
+	}
+	if name != "" {
+		text += " name=" + strconv.Quote(short(name, maxName))
+	}
+	if e.DocumentURI != "" {
+		text += " uri=" + e.DocumentURI
+	}
+	return text
 }
 
 // summary turns the tally into one event and empties it.
-func (t *tally) summary(network, reason string) event {
+func (t *tally) summary(reason string) event {
 	operations := make([]string, 0, len(t.operations))
 	for name, n := range t.operations {
 		operations = append(operations, name+"="+strconv.Itoa(n))
 	}
 	sort.Strings(operations)
-	e := event{Event: "flood", SrcIP: t.address, SrcNet: network, Suppressed: t.suppressed, Operations: operations, Reason: reason}
-	t.suppressed, t.operations = 0, nil
+	sort.Strings(t.printed)
+	e := event{
+		Event: "flood", SrcIP: t.address, Suppressed: t.suppressed, Operations: operations,
+		Documents: t.documents, Checksums: t.checksums, Printed: t.printed, Reason: reason,
+	}
+	*t = tally{}
 	return e
 }
 
@@ -124,90 +183,134 @@ func kind(e event) string {
 	return "other operation"
 }
 
-// carriesWork says that the event holds a document, an address to fetch or an
-// operation that starts, feeds or cancels a job.
-func carriesWork(e event) bool {
-	if e.Bytes > 0 || e.DocumentURI != "" {
-		return true
-	}
-	switch e.OperationID {
-	case 0x0002, 0x0003, 0x0005, 0x0006, 0x0007, 0x0008:
-		return true
-	}
-	return false
-}
-
+// source is the account of one address, or of one network for the addresses
+// the table has no room for.
 type source struct {
-	plain, work bucket
-	counted     tally
+	rate    bucket
+	seen    time.Time
+	hour    time.Time // when the count of written prints began
+	prints  int
+	counted tally
 }
 
 type budget struct {
-	mu               sync.Mutex
-	rates            rates
-	now              func() time.Time
-	total, workTotal bucket
-	sources          map[string]*source
-	ranges           map[string]*tally // of sources the table has no room for
+	mu       sync.Mutex
+	rates    rates
+	now      func() time.Time
+	total    bucket
+	sources  map[string]*source
+	networks map[string]*source
+	day      string
+	spent    int64 // bytes written on that day
+	drained  time.Time
 }
 
 func newBudget(r rates) *budget {
-	return &budget{rates: r, now: time.Now, sources: map[string]*source{}, ranges: map[string]*tally{}}
+	return &budget{rates: r, now: time.Now, sources: map[string]*source{}, networks: map[string]*source{}}
+}
+
+// account returns the account an address draws on. g.mu is held.
+func (g *budget) account(address string) (s *source, tracked bool) {
+	key := sourceKey(address)
+	if s = g.sources[key]; s != nil {
+		return s, true
+	}
+	if len(g.sources) < g.rates.sources {
+		s = &source{}
+		g.sources[key] = s
+		return s, true
+	}
+	key = rangeKey(address, true)
+	if g.networks[key] == nil && len(g.networks) >= g.rates.sources {
+		key = rangeKey(address, false)
+	}
+	if s = g.networks[key]; s == nil {
+		s = &source{}
+		g.networks[key] = s
+	}
+	return s, false
+}
+
+// usedUp says whether the day's bytes are gone. g.mu is held.
+func (g *budget) usedUp(now time.Time) bool {
+	if day := now.UTC().Format(time.DateOnly); day != g.day {
+		g.day, g.spent = day, 0
+	}
+	return g.spent >= g.rates.dailyBytes
+}
+
+// spend counts the bytes of a written line and says so once, when with it the
+// day's budget is used up.
+func (g *budget) spend(n int) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.usedUp(g.now()) {
+		return false
+	}
+	g.spent += int64(n)
+	return g.spent >= g.rates.dailyBytes
 }
 
 // admit returns the event as it is to be written, or false when it is only
-// counted. A source the table has no room for draws on the totals alone.
+// counted.
 func (g *budget) admit(e event) (event, bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now, r := g.now(), g.rates
-	key := sourceKey(e.SrcIP)
-	s := g.sources[key]
-	if s == nil && len(g.sources) < r.sources {
-		s = &source{}
-		g.sources[key] = s
-	}
-	if (s == nil || s.plain.take(now, r.sourceBurst, r.sourcePerSecond)) && g.total.take(now, r.totalBurst, r.totalPerSecond) {
+	s, tracked := g.account(e.SrcIP)
+	s.seen = now
+	over := g.usedUp(now)
+	if tracked && isPrint(e) {
+		if now.Sub(s.hour) >= time.Hour {
+			s.hour, s.prints = now, 0
+		}
+		if s.prints < r.prints {
+			s.prints++
+			if over { // past the budget a print is written without its attribute list
+				e.Attributes, e.Shortened = nil, len(e.Attributes) > 0
+			}
+			return e, true
+		}
+	} else if !over && s.rate.take(now, r.sourceBurst, r.sourcePerSecond) && g.total.take(now, r.totalBurst, r.totalPerSecond) {
 		return e, true
 	}
-	if carriesWork(e) && (s == nil || s.work.take(now, r.workSourceBurst, r.workSourcePerSecond)) &&
-		g.workTotal.take(now, r.workTotalBurst, r.workTotalPerSecond) {
-		e.Attributes, e.Shortened = nil, len(e.Attributes) > 0
-		return e, true
-	}
-	if s != nil {
-		s.counted.add(e)
-		return e, false
-	}
-	network := rangeKey(e.SrcIP, true)
-	if g.ranges[network] == nil && len(g.ranges) >= r.sources {
-		network = rangeKey(e.SrcIP, false)
-	}
-	if g.ranges[network] == nil {
-		g.ranges[network] = &tally{}
-	}
-	g.ranges[network].add(e)
+	s.counted.add(e)
 	return e, false
 }
 
-// drain returns one summary for every source that lost events since the last
-// call, and forgets sources that have been quiet long enough to be full again.
-func (g *budget) drain() []event {
+// drain returns one summary for every account that lost events since the last
+// one, and forgets those that have been quiet long enough to be full again.
+// Past the day's budget the summaries come once an hour; final asks for all.
+func (g *budget) drain(final bool) []event {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := g.now()
+	if !final && g.usedUp(now) && now.Sub(g.drained) < time.Hour {
+		return nil
+	}
+	g.drained = now
 	quiet := time.Duration(g.rates.sourceBurst/g.rates.sourcePerSecond) * time.Second
+	forget := func(s *source) bool {
+		// A source that printed is kept for its hour, or it would start afresh.
+		return now.Sub(s.seen) > quiet && (s.prints == 0 || now.Sub(s.hour) >= time.Hour)
+	}
 	var out []event
 	for key, s := range g.sources {
 		if s.counted.suppressed > 0 {
-			out = append(out, s.counted.summary("", "events above the rate limit, counted only"))
-		} else if now.Sub(s.plain.seen) > quiet {
+			out = append(out, s.counted.summary("events above the limits, counted only"))
+		} else if forget(s) {
 			delete(g.sources, key)
 		}
 	}
-	for network, t := range g.ranges {
-		out = append(out, t.summary(network, "events of more sources than are tracked, counted only"))
+	for key, s := range g.networks {
+		if s.counted.suppressed > 0 {
+			// An address of a network is not "the source" of what it sent.
+			e := s.counted.summary("events of more sources than are tracked, counted by network")
+			e.SrcNet, e.LastSrcIP, e.SrcIP = key, e.SrcIP, ""
+			out = append(out, e)
+		} else if forget(s) {
+			delete(g.networks, key)
+		}
 	}
-	clear(g.ranges)
 	return out
 }

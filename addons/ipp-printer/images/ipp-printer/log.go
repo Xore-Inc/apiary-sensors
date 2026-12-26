@@ -25,6 +25,7 @@ type event struct {
 	Organization string   `json:"organization"`
 	SrcIP        string   `json:"src_ip,omitempty"`
 	SrcNet       string   `json:"src_net,omitempty"`
+	LastSrcIP    string   `json:"last_src_ip,omitempty"` // of a network, in a summary
 	SrcPort      int      `json:"src_port"`
 	Port         int      `json:"port"`
 	Session      string   `json:"session"`
@@ -36,6 +37,9 @@ type event struct {
 	HTTPStatus   int      `json:"http_status,omitempty"`
 	Suppressed   int      `json:"suppressed,omitempty"`
 	Operations   []string `json:"suppressed_operations,omitempty"`
+	Documents    []string `json:"suppressed_documents,omitempty"`
+	Checksums    []string `json:"suppressed_checksums,omitempty"`
+	Printed      []string `json:"suppressed_print_operations,omitempty"`
 	Operation    string   `json:"operation,omitempty"`
 	OperationID  int      `json:"operation_id,omitempty"`
 	Version      string   `json:"ipp_version,omitempty"`
@@ -135,9 +139,10 @@ func asideOrder(name string) string {
 	return stem + "." + strings.Repeat("0", max(0, 9-len(counter))) + counter
 }
 
-// flush writes the summaries of what was counted instead of written.
-func (l *logger) flush() {
-	for _, e := range l.budget.drain() {
+// flush writes the summaries of what was counted instead of written; final
+// asks for all of it, as at a stop.
+func (l *logger) flush(final bool) {
+	for _, e := range l.budget.drain(final) {
 		l.write(e)
 	}
 }
@@ -166,7 +171,15 @@ func encode(e event) []byte {
 	}
 }
 
+// write puts one line into the log, and one more when the day's bytes are gone.
 func (l *logger) write(e event) {
+	if l.put(e) {
+		l.put(event{Event: "flood", Reason: "daily log budget used up: until midnight UTC only first prints are written, summaries come hourly"})
+	}
+}
+
+// put writes the line and says whether it was the one that used up the budget.
+func (l *logger) put(e event) bool {
 	e.Time = time.Now().UTC().Format(time.RFC3339Nano)
 	e.Sensor = "ipp-printer"
 	// The persona of the host the PJL printer on port 9100 belongs to.
@@ -186,4 +199,5 @@ func (l *logger) write(e event) {
 		n, _ := l.file.Write(line)
 		l.size += int64(n)
 	}
+	return l.budget.spend(len(line))
 }

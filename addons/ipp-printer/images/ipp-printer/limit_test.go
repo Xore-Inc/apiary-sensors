@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -24,10 +25,42 @@ func TestSourceKey(t *testing.T) {
 	}
 }
 
-func TestFloodIsCountedNotWritten(t *testing.T) {
+// fakeClock gives a budget a time the test moves.
+func fakeClock(r rates) (*budget, *time.Time) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	g := newBudget(rates{sourceBurst: 3, sourcePerSecond: 1, totalBurst: 5, totalPerSecond: 1, sources: 2})
+	g := newBudget(r)
 	g.now = func() time.Time { return now }
+	return g, &now
+}
+
+func query(address string) event {
+	return event{Event: "ipp_request", SrcIP: address, Operation: "Get-Printer-Attributes", OperationID: 0x000b}
+}
+
+func printOf(address string, n int) event {
+	return event{
+		Event: "ipp_request", SrcIP: address, Operation: "Print-Job", OperationID: 0x0002, Bytes: 9,
+		SHA256: fmt.Sprintf("sum%d", n), JobName: fmt.Sprintf("job %d", n), Attributes: []string{"job-name=x"},
+	}
+}
+
+// named says whether a print is in the summaries with its checksum.
+func named(summaries []event, checksum string) bool {
+	for _, e := range summaries {
+		if slices.Contains(e.Checksums, checksum) {
+			return true
+		}
+		for _, d := range e.Documents {
+			if strings.Contains(d, "sha256="+checksum+" ") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func TestFloodIsCountedNotWritten(t *testing.T) {
+	g, now := fakeClock(rates{sourceBurst: 3, sourcePerSecond: 1, totalBurst: 5, totalPerSecond: 1, sources: 2, dailyBytes: 1 << 20})
 	written := func(address string, n int) (count int) {
 		for range n {
 			if _, ok := g.admit(event{Event: "connect", SrcIP: address}); ok {
@@ -47,27 +80,199 @@ func TestFloodIsCountedNotWritten(t *testing.T) {
 		t.Fatalf("an untracked source wrote %d", got)
 	}
 	total, networks := 0, 0
-	for _, e := range g.drain() {
-		if e.SrcNet != "" {
-			networks++
-		}
+	for _, e := range g.drain(false) {
 		if e.Event != "flood" {
 			t.Fatalf("event %q", e.Event)
 		}
 		total += e.Suppressed
+		if e.SrcNet != "" {
+			networks++
+			if e.SrcNet != "203.0.113.0/24" || e.LastSrcIP != "203.0.113.6" || e.SrcIP != "" {
+				t.Fatalf("network summary %+v", e)
+			}
+		}
 	}
-	if total != 9+8+4 {
-		t.Fatalf("counted %d", total)
+	if total != 9+8+4 || networks != 1 {
+		t.Fatalf("counted %d in %d networks", total, networks)
 	}
-	if networks != 1 {
-		t.Fatalf("%d summaries of a network", networks)
-	}
-	now = now.Add(time.Hour)
-	if len(g.drain()) != 0 || len(g.sources) != 0 {
-		t.Fatalf("quiet sources are kept: %d", len(g.sources))
+	*now = now.Add(time.Hour)
+	if len(g.drain(false)) != 0 || len(g.sources) != 0 || len(g.networks) != 0 {
+		t.Fatalf("quiet sources are kept: %d, %d", len(g.sources), len(g.networks))
 	}
 	if got := written("203.0.113.6", 4); got != 3 {
 		t.Fatalf("after quiet: %d", got)
+	}
+}
+
+// Cheap requests, job operations without a document among them, leave a
+// source's prints alone.
+func TestCheapRequestsDoNotHideAPrint(t *testing.T) {
+	g, _ := fakeClock(defaultRates())
+	cancel := event{Event: "ipp_request", SrcIP: "203.0.113.5", Operation: "Cancel-Job", OperationID: 0x0008}
+	declared := event{Event: "rejected", SrcIP: "203.0.113.5", Bytes: 1 << 40}
+	for range 110 {
+		g.admit(query("203.0.113.5"))
+	}
+	for range 40 {
+		g.admit(cancel)
+		g.admit(declared)
+	}
+	written, ok := g.admit(printOf("203.0.113.5", 1))
+	if !ok || written.SHA256 != "sum1" || written.Attributes == nil {
+		t.Fatalf("the print was not written: %v %+v", ok, written)
+	}
+}
+
+// A source's prints are written a few times an hour; the further ones are
+// described in its summary.
+func TestPrintsAnHour(t *testing.T) {
+	g, now := fakeClock(defaultRates())
+	count := 0
+	for n := range 70 {
+		if _, ok := g.admit(printOf("203.0.113.5", n)); ok {
+			count++
+		}
+	}
+	fetch := query("203.0.113.5")
+	fetch.DocumentURI = "http://192.0.2.9/x"
+	g.admit(fetch)
+	out := g.drain(false)
+	if count != 5 || len(out) != 1 {
+		t.Fatalf("%d written, %d summaries", count, len(out))
+	}
+	e := out[0]
+	if e.Suppressed != 66 || len(e.Documents) != maxDocuments || len(e.Checksums) != maxChecksums ||
+		e.Documents[0] != `Print-Job bytes=9 sha256=sum5 name="job 5"` ||
+		strings.Join(e.Printed, " ") != "Get-Printer-Attributes Print-Job" ||
+		strings.Join(e.Operations, " ") != "Get-Printer-Attributes=1 Print-Job=65" {
+		t.Fatalf("summary %+v", e)
+	}
+	// Going quiet for a while does not start the count afresh; an hour does.
+	*now = now.Add(10 * time.Minute)
+	g.drain(false)
+	if _, ok := g.admit(printOf("203.0.113.5", 100)); ok {
+		t.Fatal("written again within the hour")
+	}
+	*now = now.Add(time.Hour)
+	if _, ok := g.admit(printOf("203.0.113.5", 101)); !ok {
+		t.Fatal("not written after the hour")
+	}
+}
+
+// However many others print, spread over the second, every print of a visitor
+// is written or named with its checksum.
+func TestOtherSourcesDoNotHideAPrint(t *testing.T) {
+	g, now := fakeClock(defaultRates())
+	n := 0
+	flood := func(seconds int) {
+		for range seconds * 100 {
+			*now = now.Add(10 * time.Millisecond)
+			g.admit(printOf(fmt.Sprintf("198.51.100.%d", n%100), 0))
+			g.admit(query(fmt.Sprintf("198.51.100.%d", n%100)))
+			n++
+		}
+	}
+	flood(40)
+	g.drain(false)
+	written := map[string]bool{}
+	for i := 1; i <= 20; i++ {
+		flood(1)
+		if e, ok := g.admit(printOf("203.0.113.5", i)); ok {
+			written[e.SHA256] = true
+		}
+	}
+	summaries := g.drain(false)
+	for i := 1; i <= 20; i++ {
+		if sum := fmt.Sprintf("sum%d", i); !written[sum] && !named(summaries, sum) {
+			t.Errorf("print %d left no checksum", i)
+		}
+	}
+	if len(written) != 5 {
+		t.Fatalf("%d written", len(written))
+	}
+}
+
+// Past the day's bytes a new visitor's print is still written, other events are
+// counted, and summaries come once an hour.
+func TestDailyBudget(t *testing.T) {
+	r := defaultRates()
+	r.dailyBytes = 1000
+	g, now := fakeClock(r)
+	if g.spend(999) || !g.spend(1) || g.spend(500) {
+		t.Fatal("the budget is used up exactly once")
+	}
+	if _, ok := g.admit(query("198.51.100.1")); ok {
+		t.Fatal("an ordinary event was written past the budget")
+	}
+	written, ok := g.admit(printOf("203.0.113.5", 1))
+	if !ok || written.Attributes != nil || !written.Shortened || written.SHA256 != "sum1" {
+		t.Fatalf("the print: %v %+v", ok, written)
+	}
+	if len(g.drain(false)) != 1 {
+		t.Fatal("the first summary")
+	}
+	g.admit(query("198.51.100.1"))
+	*now = now.Add(30 * time.Minute)
+	if len(g.drain(false)) != 0 {
+		t.Fatal("a summary within the hour")
+	}
+	if len(g.drain(true)) != 1 {
+		t.Fatal("a stop writes what is pending")
+	}
+	*now = now.Add(24 * time.Hour)
+	if _, ok := g.admit(query("198.51.100.1")); !ok {
+		t.Fatal("the next day has its own budget")
+	}
+}
+
+func TestLoggerSaysOnceThatTheBudgetIsUsedUp(t *testing.T) {
+	var out strings.Builder
+	l := newLogger("", 0)
+	r := defaultRates()
+	r.dailyBytes = 600
+	l.out, l.budget = &out, newBudget(r)
+	for n := range 20 {
+		l.emit(query(fmt.Sprintf("198.51.100.%d", n)))
+	}
+	l.flush(true)
+	if n := strings.Count(out.String(), "daily log budget used up"); n != 1 {
+		t.Fatalf("said %d times", n)
+	}
+}
+
+// A full table of sources must not mean silence.
+func TestFullTableStillRecords(t *testing.T) {
+	g, now := fakeClock(defaultRates())
+	for n := range 1024 {
+		g.admit(event{Event: "connect", SrcIP: fmt.Sprintf("2001:db8:%x::1", n)})
+	}
+	*now = now.Add(time.Minute)
+	written := 0
+	for range 2000 {
+		if _, ok := g.admit(query("203.0.113.5")); ok {
+			written++
+		}
+	}
+	if written != 100 {
+		t.Fatalf("an untracked address wrote %d, not its network's share", written)
+	}
+	out := g.drain(false)
+	for _, e := range out {
+		if e.SrcNet == "203.0.113.0/24" && e.LastSrcIP == "203.0.113.5" && e.Suppressed == 1900 {
+			return
+		}
+	}
+	t.Fatalf("no summary of the network: %+v", out)
+}
+
+// However many networks there are, what is kept stays bounded.
+func TestNetworksStayBounded(t *testing.T) {
+	g, _ := fakeClock(rates{sources: 4})
+	for n := range 3000 {
+		g.admit(event{Event: "connect", SrcIP: fmt.Sprintf("10.%d.%d.1", n/250, n%250)})
+	}
+	if len(g.sources) != 4 || len(g.networks) > 4+1 {
+		t.Fatalf("%d sources, %d networks", len(g.sources), len(g.networks))
 	}
 }
 
@@ -75,7 +280,7 @@ func TestLogFolderStaysBounded(t *testing.T) {
 	dir := t.TempDir()
 	l := newLogger(filepath.Join(dir, "ipp.json"), 1000)
 	l.out, l.keep = io.Discard, 3
-	l.budget = newBudget(rates{sourceBurst: 1e6, sourcePerSecond: 1, totalBurst: 1e6, totalPerSecond: 1, sources: 4})
+	l.budget = newBudget(rates{sourceBurst: 1e6, sourcePerSecond: 1, totalBurst: 1e6, totalPerSecond: 1, sources: 4, dailyBytes: 1 << 30})
 	for range 400 {
 		l.emit(event{Event: "connect", SrcIP: "203.0.113.5"})
 	}
@@ -135,85 +340,6 @@ func TestQueueAndDuration(t *testing.T) {
 	}
 }
 
-// Cheap requests must not use up the room of the events that matter.
-func TestWorkIsRecordedUnderAFlood(t *testing.T) {
-	g := newBudget(defaultRates())
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	g.now = func() time.Time { return now }
-	query := event{Event: "ipp_request", SrcIP: "203.0.113.5", Operation: "Get-Printer-Attributes", OperationID: 0x000b}
-	for range 150 {
-		g.admit(query)
-	}
-	print := query
-	print.Operation, print.OperationID, print.Bytes, print.Attributes = "Print-Job", 0x0002, 9, []string{"job-name=x"}
-	written, ok := g.admit(print)
-	if !ok || written.Bytes != 9 || written.Attributes != nil || !written.Shortened {
-		t.Fatalf("print under a flood: %v %+v", ok, written)
-	}
-	fetch := query
-	fetch.DocumentURI = "http://192.0.2.9/x"
-	if _, ok := g.admit(fetch); !ok {
-		t.Fatal("an address to fetch was not written")
-	}
-	// The second allowance is bounded too, and the summary names what it held.
-	count := 0
-	for range 100 {
-		if _, ok := g.admit(print); ok {
-			count++
-		}
-	}
-	if count != 28 {
-		t.Fatalf("%d more prints written", count)
-	}
-	made := query
-	made.Operation, made.OperationID = "operation_0x7abc", 0x7abc
-	g.admit(made)
-	out := g.drain()
-	if len(out) != 1 || strings.Join(out[0].Operations, " ") != "Get-Printer-Attributes=50 Print-Job=72 other operation=1" {
-		t.Fatalf("summary %+v", out)
-	}
-}
-
-// A full table of sources must not mean silence.
-func TestFullTableStillRecords(t *testing.T) {
-	g := newBudget(defaultRates())
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	g.now = func() time.Time { return now }
-	for n := range 1100 {
-		g.admit(event{Event: "connect", SrcIP: fmt.Sprintf("2001:db8:%x::1", n)})
-	}
-	if _, ok := g.admit(event{Event: "connect", SrcIP: "203.0.113.5"}); ok {
-		t.Fatal("the total was not used up by 1100 sources")
-	}
-	print := event{Event: "ipp_request", SrcIP: "203.0.113.5", Operation: "Print-Job", OperationID: 0x0002, Bytes: 9}
-	if written, ok := g.admit(print); !ok || written.SrcIP != "203.0.113.5" {
-		t.Fatal("the print of an untracked source was not written")
-	}
-	found := false
-	for _, e := range g.drain() {
-		if e.SrcNet == "203.0.113.0/24" {
-			found = e.SrcIP == "203.0.113.5" && e.Suppressed == 1
-		}
-	}
-	if !found {
-		t.Fatal("no summary with the visitor's network")
-	}
-	if len(g.sources) > g.rates.sources || len(g.ranges) != 0 {
-		t.Fatalf("%d sources, %d networks kept", len(g.sources), len(g.ranges))
-	}
-}
-
-// However many networks there are, what is kept and written stays bounded.
-func TestNetworksStayBounded(t *testing.T) {
-	g := newBudget(rates{sources: 4})
-	for n := range 3000 {
-		g.admit(event{Event: "connect", SrcIP: fmt.Sprintf("10.%d.%d.1", n/250, n%250)})
-	}
-	if len(g.ranges) > 4+1 {
-		t.Fatalf("%d networks", len(g.ranges))
-	}
-}
-
 func TestLineIsBounded(t *testing.T) {
 	e := event{Event: "ipp_request", SrcIP: "203.0.113.5", Bytes: 9}
 	for range maxLoggedAttributes {
@@ -221,6 +347,22 @@ func TestLineIsBounded(t *testing.T) {
 	}
 	line := encode(e)
 	if len(line) > maxLine || !strings.Contains(string(line), `"attributes_shortened":true`) || !strings.Contains(string(line), `<\"<`) {
+		t.Fatalf("%d bytes", len(line))
+	}
+}
+
+// The longest summary still fits into one line.
+func TestLongestSummaryFitsALine(t *testing.T) {
+	var counted tally
+	for n := range 100 {
+		e := printOf("2001:db8:ffff:ffff:ffff:ffff:ffff:ffff", n)
+		e.SHA256 = fmt.Sprintf("%064d", n)
+		e.Bytes, e.JobName = 32<<20, clip(strings.Repeat(`"`, 400))
+		e.DocumentURI = clip(strings.Repeat(`\`, 400))
+		counted.add(e)
+	}
+	summary := counted.summary("events above the limits, counted only")
+	if line := encode(summary); len(line) > maxLine {
 		t.Fatalf("%d bytes", len(line))
 	}
 }

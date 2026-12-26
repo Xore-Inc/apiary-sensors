@@ -203,9 +203,12 @@ func uriHost(printerURI, hostHeader string) string {
 	return host
 }
 
-func clip(s string) string {
-	if len(s) > maxNameLength {
-		s = strings.ToValidUTF8(s[:maxNameLength], "")
+func clip(s string) string { return short(s, maxNameLength) }
+
+// short cuts a text to at most n bytes without splitting a character.
+func short(s string, n int) string {
+	if len(s) > n {
+		s = strings.ToValidUTF8(s[:n], "")
 	}
 	return s
 }

@@ -25,15 +25,24 @@ declared length before anything is read), 30 s for a request to start, 60 s to a
 per connection, 40 requests per connection, 8 connections per address and 200 in all.
 An IPv6 /64 counts as one address.
 
-Events have a rate limit, so that a flood does not fill the disk: per address 100 at once and
-then one a second, in all 1000 and then 20 a second. Events with a document, an address to fetch or
-an operation that starts, feeds or cancels a job have a second allowance (per address 30 and then
-one a second, in all 300 and then 5 a second) and are written from it without the attribute list.
-What is above the limits is counted and written once a minute as `flood` events with `suppressed`
-and the operations counted. The program tracks 1024 addresses; further ones share the totals and
-are counted by network (`src_net`). A line is at most 16 KiB. The program keeps the eight newest
-set-aside log files and removes older ones. Job numbers and the printer's UUID are kept beside the
-log, so a restart goes on where it was.
+The log is bounded, so that a flood does not fill the disk or the search index:
+
+- A print (an event with a received document or an address to fetch) is written, up to five an
+  hour for each address, whatever else is going on. Further prints of that address are named in
+  its summary: size, checksum, name and address for the first ten, the checksum for up to forty more.
+- Every other event has a rate, per address 100 at once and then one a second, in all 1000 and
+  then 20 a second, and a budget of 2 GiB a day. Past the budget only first prints are written,
+  without the attribute list, and summaries come once an hour; one line says so.
+- What is not written is counted and written every minute, and at a stop, as `flood` events:
+  `suppressed`, the operations counted and the prints above.
+- The program tracks 1024 addresses. Further ones are limited by network, written with their
+  address while that lasts and then counted by network (`src_net`, with the last address seen as
+  `last_src_ip`). With more sources at once than it tracks, some visitors may be left only as
+  numbers per network.
+
+A line is at most 16 KiB. The program keeps the eight newest set-aside log files and removes older
+ones. Job numbers and the printer's UUID are kept beside the log, so a restart goes on where it
+was.
 
 ## What it logs
 
