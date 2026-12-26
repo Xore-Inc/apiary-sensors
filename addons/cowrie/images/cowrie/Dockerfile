@@ -51,6 +51,10 @@ WORKDIR /cowrie/cowrie-git
 # for the two regressions that scoping prevents.
 COPY txtcmds_priority_patch.py /tmp/txtcmds_priority_patch.py
 RUN python3 /tmp/txtcmds_priority_patch.py && rm /tmp/txtcmds_priority_patch.py
+# Commands of a server that cowrie does not have; see the module's docstring.
+COPY server_commands.py server_commands_patch.py /tmp/
+RUN python3 /tmp/server_commands_patch.py /tmp/server_commands.py \
+ && rm /tmp/server_commands.py /tmp/server_commands_patch.py
 # #3307: answer the CVE-2026-67279 auth-phase probe in the auth phase -- log
 # SSH service requests other than ssh-userauth with the auth state and KEXINIT
 # count, log a rekey before authentication was attempted, and REFUSE a
@@ -143,6 +147,10 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py \
 ENV PYTHONPATH="/cowrie/cowrie-git/src"
 RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 
+# Behaviour of server_commands.py in the cowrie just built.
+COPY tests/server_commands_image_check.py /tmp/server_commands_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/server_commands_image_check.py \
+ && rm /tmp/server_commands_image_check.py
 # Behaviour of outcome_patch.py and idle_patch.py in the cowrie just built, on loopback only,
 # including a TFTP transfer of several blocks.
 COPY tests/outcome_image_check.py /tmp/outcome_image_check.py

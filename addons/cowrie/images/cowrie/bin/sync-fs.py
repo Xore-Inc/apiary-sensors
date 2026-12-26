@@ -16,13 +16,18 @@ bootstraps a minimal root node and writes a new pickle file.
 All files that come with the image carry one date, CTIME. With the image's own
 copy as third argument, a file the installation added keeps the date it has.
 
-Usage:  sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir>]
+A command that only has a stored answer (txtcmds) is found by its bare name when
+its file is in the tree. With the txtcmds folder as fourth argument every such
+command, and every one of PROGRAMS, gets one.
+
+Usage:  sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir> [<txtcmds-dir>]]
 """
 
 import os
 import pickle
 import sys
 import time
+import zlib
 
 # fs.pickle node layout (from Cowrie src/cowrie/shell/fs.py)
 A_NAME, A_TYPE, A_UID, A_GID, A_SIZE, A_MODE, A_CTIME, A_CONTENTS, A_TARGET, A_REALFILE = range(10)
@@ -144,13 +149,41 @@ def seed_cpu_frequency(honeyfs):
                 fh.write(value + "\n")
 
 
+# The programs of server_commands.py.
+PROGRAMS = (
+    "usr/bin/docker",
+    "usr/bin/hostnamectl",
+    "usr/bin/killall",
+    "usr/bin/pgrep",
+    "usr/bin/pkill",
+    "usr/bin/systemctl",
+    "usr/sbin/ip",
+)
+
+
+def add_programs(root, txtcmds):
+    """An executable file for every command that has an answer but no file."""
+    paths = set(PROGRAMS)
+    for folder in ("bin", "sbin", "usr/bin", "usr/sbin"):
+        if os.path.isdir(os.path.join(txtcmds, folder)):
+            names = os.listdir(os.path.join(txtcmds, folder))
+            paths.update(f"usr/{folder.removeprefix('usr/')}/{name}" for name in names)
+    for path in sorted(paths):
+        node = root
+        for part in path.split("/"):
+            node = node and find_child(node, part)
+        if node is None:
+            size = 14_000 + zlib.crc32(path.encode()) % 190_000
+            ensure(root, "/" + path, False, size, None)[A_MODE] = 0o100755
+
+
 def main():
-    if len(sys.argv) not in (3, 4):
-        sys.exit("usage: sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir>]")
+    if len(sys.argv) not in (3, 4, 5):
+        sys.exit("usage: sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir> [<txtcmds-dir>]]")
     fs_path, honeyfs = sys.argv[1], os.path.abspath(sys.argv[2])
     seed_cpu_frequency(honeyfs)
     OWNERS.update(owners(honeyfs))
-    dist = sys.argv[3] if len(sys.argv) == 4 else None
+    dist = sys.argv[3] if len(sys.argv) > 3 else None
 
     def date_of(vpath):
         """A file's own date if the installation added it; /sys and /proc are ours."""
@@ -189,6 +222,9 @@ def main():
             realfile = os.path.join(honeyfs, os.path.relpath(full, honeyfs))
             ensure(root, vpath, False, os.path.getsize(full), realfile, date_of(vpath))
             added += 1
+
+    if len(sys.argv) > 4:
+        add_programs(root, sys.argv[4])
 
     with open(fs_path, "wb") as fh:
         pickle.dump(root, fh)
