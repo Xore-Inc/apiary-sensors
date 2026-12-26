@@ -34,6 +34,33 @@ by rules of its own in `login_policy.py` next to it, a file that must belong to 
 `account_auth.py`. Every account also exists in the decoy's own `/etc/passwd` and `/home`
 (`account_files.py`, run at start and for an account added later).
 
+## Another machine from the same image
+
+By default the image plays the server of this repository. With `COWRIE_DEVICE_DIR` it plays another
+machine, described by a folder that belongs to the installation and not to this public repository:
+
+| in the folder | what it is |
+|---|---|
+| `cowrie.cfg` | **all** settings of the machine; the image's own `cowrie.cfg` is not read |
+| `accounts.dist` | the first accounts, `user:password` per line; copied to `accounts.txt` once |
+| `fs.pickle.dist` | the file tree in cowrie's format: names, owners, sizes, dates, links |
+| `honeyfs.dist/` | contents of files, with `etc/passwd`, `etc/group` and `etc/shadow`; no links |
+| `txtcmds.dist/` | stored answers of commands; `usage/<name>` is what `<name> --help` prints |
+
+The folder and everything in it belongs to root, nobody else may write it (the tree file is
+unpickled), uid 2000 can read it, and it is mounted read-only. `honeyfs` and `share/cowrie` are a
+tmpfs each: such a machine is built anew at every start. Only the state folder stays (accounts, keys).
+
+`bin/device-check.py` runs before anything is written and ends the start with exit code 78 when a
+part or a setting is missing, a link or a stranger's file is in the folder, a command that describes
+the machine (`ps`, `dmesg`, `ifconfig`, ...) has no stored answer, something is left in the two
+tmpfs, or the state folder belongs to another machine. The server of this image refuses a state
+folder of another machine too, so a lost setting does not put the server in its place.
+
+For a small device with BusyBox (`device.py`) set in `[shell]`: `small_device = true`, `login_shell`
+and `busybox_version`. A command then exists only if its file is in the tree, a file the visitor makes
+is never a command of cowrie's, and `help`, `--help` and the variables are BusyBox's.
+
 ## What the events say
 
 `cowrie.session.closed` carries `end_reason`, the first cause that applies:

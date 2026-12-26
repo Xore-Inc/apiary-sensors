@@ -29,7 +29,8 @@ only visible footprint is raw document counts: ~2880 tiny sessions/day
 at the deployed 30s interval against tens of millions indexed. Measured
 live before adopting -- see #2107.
 
-Usage: healthcheck-probe.py [port]   (default 2222)
+Usage: healthcheck-probe.py [port [telnet]]   (default 2222)
+With "telnet" any answer counts: a Telnet login prompt does not end its line.
 """
 
 import socket
@@ -45,6 +46,8 @@ def main() -> int:
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT) as s:
             s.settimeout(TIMEOUT)
+            if sys.argv[2:] == ["telnet"]:
+                return 0 if s.recv(64) else 1
             # Sent unconditionally: a server that speaks first ignores it,
             # one that waits for the client's version gets it.
             s.sendall(CLIENT_BANNER)
