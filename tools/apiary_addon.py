@@ -21,7 +21,9 @@ the sensor; this tool renders what follows from it:
   disable NAME...      take an add-on out; the catalog keeps it for its indexed history
   repin [NAME...] --digests FILE | NAME --ref REF
                        move add-ons to new image digests (manifest image.ref, then render)
-  filebeat FILE        print APIARY's filebeat.yml with this repository's entries in it
+  filebeat FILE [--with NAME...]
+                       print APIARY's filebeat.yml with this repository's entries in it,
+                       and those of the disabled add-ons NAME too
 
 An add-on can live in a repository of its own: --root DIR works on any folder that holds an
 addon.yaml, or an addons/ folder of them, and writes that folder's platform.json. Schema and
@@ -511,8 +513,15 @@ def filebeat_custom_input(a: dict) -> str:
     )
 
 
-def catalog_entry(a: dict) -> dict:
+def events_name(a: dict) -> str:
+    """The sensor its events name: its own, or the one whose second machine it is."""
+    return a["ingest"].get("persona", {}).get("sensor", a["name"])
+
+
+def catalog_entry(a: dict, addons: list[dict]) -> dict:
     d = a["dashboard"]
+    second = [b for b in addons if b is not a and b["status"] == "enabled"]
+    ports = [p for b in (a, *second) if events_name(b) == a["name"] for p in public_ports(b)]
     return {
         "id": a["name"],
         "status": a["status"],
@@ -521,9 +530,9 @@ def catalog_entry(a: dict) -> dict:
         "what": d["what"],
         **({"nameLabel": d["nameLabel"]} if "nameLabel" in d else {}),
         "protocols": d["protocols"],
-        "ports": [{"proto": p["proto"], "port": p["public"]} for p in public_ports(a)],
+        "ports": [{"proto": p["proto"], "port": p["public"]} for p in ports],
         "ingress": d["ingress"],
-        "attribution": sorted({p["attribution"] for p in public_ports(a)}),
+        "attribution": sorted({p["attribution"] for p in ports}),
         "ingest": {k: v for k, v in ingest_route(a).items() if k in ("index", "default_pipeline")},
         "columns": d["columns"],
         "artefacts": d["artefacts"],
@@ -685,7 +694,9 @@ def platform_doc(
         # Disabled add-ons stay listed (active: false): their indexed history
         # is kept and still has to render.
         "sensors": [
-            catalog_entry(a) for a in addons if a["status"] != "example" and "dashboard" in a
+            catalog_entry(a, addons)
+            for a in addons
+            if a["status"] != "example" and "dashboard" in a
         ],
         "configs": configs or {},
     }
@@ -838,6 +849,10 @@ def uniqueness_problems(tree: Tree, addons: list[dict]) -> list[str]:
         claim(("stack", a["stack"]["name"]), a["name"])
         for p in public_ports(a) if a["status"] == "enabled" else []:
             claim(("public port", p["proto"], p["public"]), a["name"])
+    with_page = {a["name"] for a in addons if "dashboard" in a}
+    for a in addons:
+        if events_name(a) != a["name"] and events_name(a) not in with_page:
+            problems.append(f"{a['name']}: no add-on {events_name(a)} with a dashboard entry")
     for name, path, doc in stacks_of(tree, addons):
         claim(("stack file of", name), path)
         for proto, port in stack_ports(doc):
@@ -886,7 +901,8 @@ def manifest_problems(a: dict) -> list[str]:
         a["enrichment"]["roster"] != "none" or "persona" in a["ingest"] or "dashboard" in a
     ):
         out.append(f"{n}: read_from none ships no events: no roster, persona or dashboard entry")
-    if a["ingest"]["read_from"] != "none" and "dashboard" not in a:
+    own_name = a["ingest"]["read_from"] != "none" and events_name(a) == n
+    if own_name and "dashboard" not in a:
         out.append(f"{n}: a sensor that ships events needs a dashboard entry")
     if a["ingest"]["read_from"] == "enriched" and a["enrichment"]["roster"] == "none":
         out.append(f"{n}: read_from enriched needs an enrichment.roster function")
@@ -1121,6 +1137,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dry-run", action="store_true", help="print the diff, write nothing")
     p = sub.add_parser("filebeat", help="fill APIARY's filebeat.yml with these add-ons")
     p.add_argument("file", type=Path)
+    p.add_argument("--with", dest="also", nargs="*", default=[], metavar="NAME")
     args = ap.parse_args(argv)
     tree = Tree(args.root.resolve())
     try:
@@ -1137,7 +1154,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.cmd == "repin":
             return cmd_repin(tree, args.names, args.digests, args.ref, args.dry_run)
         if args.cmd == "filebeat":
-            sys.stdout.write(filebeat_with(args.file.read_text(encoding="utf-8"), load(tree)))
+            addons = [
+                {**a, "status": "enabled"}
+                if a["name"] in args.also and a["status"] == "disabled"
+                else a
+                for a in load(tree)
+            ]
+            sys.stdout.write(filebeat_with(args.file.read_text(encoding="utf-8"), addons))
             return 0
         return cmd_enable_disable(tree, args.cmd, args.names, args.dry_run)
     except Problem as e:

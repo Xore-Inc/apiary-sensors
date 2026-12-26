@@ -60,7 +60,7 @@ FB_IMAGE="$(grep -oE '(ghcr\.io/xore-inc/base-filebeat|docker\.elastic\.co/beats
 }
 fb_config="$tmp/filebeat.yml"
 python3 "$src_root/tools/apiary_addon.py" filebeat \
-  "$apiary/swarm/stacks/elk/configs/filebeat.yml" >"$fb_config"
+  "$apiary/swarm/stacks/elk/configs/filebeat.yml" --with "${names[@]}" >"$fb_config"
 chmod 644 "$fb_config"
 
 # Both images are pinned by digest, so a local copy is as good as a pull.

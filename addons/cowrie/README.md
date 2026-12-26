@@ -58,8 +58,11 @@ tmpfs, or the state folder belongs to another machine. The server of this image 
 folder of another machine too, so a lost setting does not put the server in its place.
 
 For a small device with BusyBox (`device.py`) set in `[shell]`: `small_device = true`, `login_shell`
-and `busybox_version`. A command then exists only if its file is in the tree, a file the visitor makes
+and `busybox_version`. `boot_time` is when the machine started, in seconds since 1970, and stays the
+same over restarts. A command then exists only if its file is in the tree, a file the visitor makes
 is never a command of cowrie's, and `help`, `--help` and the variables are BusyBox's.
+
+[`cowrie-2`](../cowrie-2/) is the add-on for such a second machine.
 
 ## What the events say
 

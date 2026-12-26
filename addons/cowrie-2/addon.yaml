@@ -1,0 +1,81 @@
+# A second machine from cowrie's image. Disabled: checked by CI, not deployed, and it claims no port.
+# `tools/apiary addon enable cowrie-2` is the step that makes it live; see README.md for what comes first.
+apiVersion: apiary.addon/v1
+name: cowrie-2
+kind: sensor
+status: disabled
+description: >-
+  Telnet decoy: a second machine from cowrie's image, described by a private folder of the installation.
+issues: [3219]
+image:
+  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:249d4b8be3de53d7b6ab45bf31ae4cab11a3b43ad4802446a78f32f0798fea96
+  source: addons/cowrie/images/cowrie
+stack:
+  name: sensor-cowrie-2
+  service: cowrie
+  subnet: 10.200.77.0/24
+  header: |
+    APIARY-3219: a second machine from the image of addons/cowrie. What it is comes from
+    the private folder /opt/stacks/apiary/state/cowrie-2 of the installation, mounted read-only.
+
+    - Reached from the VPS on public 23 with a PROXY header. home-swarm-host-guard.sh drops
+      NEW flows to 19223 unless they come from the VPS hub on wg0.
+    - Its settings come from that folder too; the image's own are not read. The start ends
+      with exit code 78 when anything is missing or belongs to another machine.
+    - Accounts and events are its own. Downloads and recordings go into the folders of the
+      first machine: their names are hashes, and everything that reads them looks there.
+    - Its events say `sensor: cowrie`, like the first machine's; the persona tells them apart.
+    - Non-root (2000), cap_drop ALL, read_only, no-new-privileges, like addons/cowrie.
+    - The three tmpfs get their mode from the folders in the image (1777) and are filled anew
+      at every start.
+  entrypoint:
+    - /bin/sh
+    - -c
+    - |
+      until [ -f /markers/log-init.done ]; do sleep 3; done; exec /cowrie/cowrie-git/bin/entrypoint.sh
+  environment:
+    TZ: UTC
+    COWRIE_DEVICE_DIR: /device
+  volumes:
+    - {type: bind, source: /opt/stacks/apiary/logs/cowrie-2/lib-cowrie, target: /cowrie/cowrie-git/var/lib/cowrie}
+    - {type: bind, source: /opt/stacks/apiary/logs/cowrie/downloads, target: /cowrie/cowrie-git/var/lib/cowrie/downloads}
+    - {type: bind, source: /opt/stacks/apiary/logs/cowrie/tty, target: /cowrie/cowrie-git/var/lib/cowrie/tty}
+    - {type: bind, source: /opt/stacks/apiary/state/init-markers, target: /markers, read_only: true}
+    - {type: bind, source: /opt/stacks/apiary/state/cowrie-2, target: /device, read_only: true}
+    - {type: tmpfs, target: /cowrie/cowrie-git/honeyfs}
+    - {type: tmpfs, target: /cowrie/cowrie-git/share/cowrie}
+    - {type: tmpfs, target: /cowrie/cowrie-git/txtcmds}
+  read_only: true
+  cap_drop: [ALL]
+  no_new_privileges: true
+  healthcheck:
+    test: [CMD, /cowrie/cowrie-env/bin/python3, /cowrie/cowrie-git/bin/healthcheck-probe.py, "2223", telnet]
+    interval: 30s
+    timeout: 5s
+    retries: 5
+    start_period: 30s
+  resources:
+    cpus: "2.0"
+    memory: 1G
+  pause_reason: standalone telnet decoy, no dependents (scripts/honeypot-pause.sh)
+ports:
+  - proto: tcp
+    public: 23
+    host: 19223
+    container: 2225
+    attribution: proxy-protocol
+logs:
+  dir: cowrie-2
+  file: cowrie.json
+  mount: /cowrie/cowrie-git/var/log/cowrie
+ingest:
+  read_from: enriched
+  index: honeypot-v2
+  persona:
+    sensor: cowrie
+    persona_id: nexusai-host-02
+    site_id: nexusai-berlin-ml
+    asset_id: host-02
+    organization: NexusAI Research GmbH
+enrichment:
+  roster: enrich_line

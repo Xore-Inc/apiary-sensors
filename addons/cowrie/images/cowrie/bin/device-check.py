@@ -29,13 +29,15 @@ FILES = (
 # default in cowrie that would show, or without them nothing is recorded.
 SETTINGS = {
     "honeypot": "hostname sensor_name internet_facing_ip auth_class contents_path txtcmds_path",
-    "shell": "filesystem arch kernel_version kernel_build_string hardware_platform operating_system",
+    "shell": "filesystem arch kernel_version kernel_build_string hardware_platform operating_system "
+    "boot_time",
     "ssh": "enabled",
     "telnet": "enabled listen_endpoints",
     "output_jsonlog": "enabled logfile",
 }
 # Commands that describe the machine: cowrie's own answers are a server's.
 DESCRIBE = "df dmesg ifconfig ip last lspci mount netstat ps route ss w who".split()
+LOGS = "var/log/cowrie"  # cowrie's own default, where the stack mounts the log folder
 FOLDERS = ("bin", "sbin", "usr/bin", "usr/sbin")
 NAME, TYPE, MODE, CONTENTS, REAL = 0, 1, 5, 7, 9  # fields of cowrie's tree
 FOLDER = 1
@@ -83,6 +85,12 @@ def settings_problems(path: str) -> tuple[str, list[str]]:
     ]
     if settings.get("honeypot", "auth_class", fallback="") != "AccountList":
         problems.append("cowrie.cfg: [honeypot] auth_class is not AccountList")
+    # The platform reads this one file; another place would lose every event without a word.
+    log = settings.get("output_jsonlog", "logfile", fallback="")
+    log = log.replace("${honeypot:log_path}", settings.get("honeypot", "log_path", fallback=LOGS))
+    writes = settings.get("output_jsonlog", "enabled", fallback="").strip().lower() == "true"
+    if log != f"{LOGS}/cowrie.json" or not writes:
+        problems.append(f"cowrie.cfg does not write its events to {LOGS}/cowrie.json")
     if settings.get("ssh", "enabled", fallback="").strip().lower() != "false" and not settings.get(
         "ssh", "version", fallback=""
     ):

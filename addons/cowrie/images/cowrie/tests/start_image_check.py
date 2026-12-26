@@ -30,6 +30,7 @@ kernel_version = 9.9.9
 kernel_build_string = #0 made up
 hardware_platform = armv7l
 operating_system = GNU/Linux
+boot_time = 1700000000
 [ssh]
 enabled = false
 [telnet]
@@ -37,7 +38,7 @@ enabled = true
 listen_endpoints = tcp:2223
 [output_jsonlog]
 enabled = true
-logfile = cowrie.json
+logfile = ${honeypot:log_path}/cowrie.json
 """
 
 
@@ -196,6 +197,13 @@ class Starts(unittest.TestCase):
                 with self.subTest(line):
                     self.put("cowrie.cfg", SETTINGS.replace(line + "\n", ""))
                     self.refused("cowrie.cfg")
+        for old, new in (
+            ("${honeypot:log_path}/cowrie.json", "elsewhere/cowrie.json"),
+            ("[output_jsonlog]\nenabled = true", "[output_jsonlog]\nenabled = false"),
+            ("[honeypot]\n", "[honeypot]\nlog_path = elsewhere\n"),
+        ):
+            self.put("cowrie.cfg", SETTINGS.replace(old, new))
+            self.refused("does not write its events to var/log/cowrie/cowrie.json")
         self.put("cowrie.cfg", SETTINGS.replace("[ssh]\nenabled = false", "[ssh]\nenabled = true"))
         self.refused("[ssh] version")
 
