@@ -45,7 +45,7 @@
       "asset_id": "legacy-svc-02",
       "hostname": "legacy-svc-02.meridian.internal",
       "role": "Legacy file, voice and database integration server",
-      "services": ["dionaea"]
+      "services": ["dionaea", "ipp-printer"]
     },
     "rheinwerk-water-s7-200": {
       "organization": "Rheinwerk Municipal Water",

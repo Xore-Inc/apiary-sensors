@@ -1,0 +1,82 @@
+# ipp-printer: network printing on TCP 631 (APIARY-4469). Our own code, written from RFC 8010 and
+# RFC 8011. Disabled until CI has published its image and the platform has its port and log folder;
+# `tools/apiary addon enable ipp-printer` is the step that makes it live.
+apiVersion: apiary.addon/v1
+name: ipp-printer
+kind: sensor
+status: disabled
+description: >-
+  IPP printer decoy: the printer of the PJL service on 9100, on TCP 631. One event per operation;
+  a printed document is counted and hashed, never stored, and nothing is run or forwarded.
+issues: [4469]
+image:
+  ref: ghcr.io/xore-inc/honeypot-ipp-printer@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  source: addons/ipp-printer/images/ipp-printer
+stack:
+  name: sensor-ipp-printer
+  service: ipp-printer
+  subnet: 10.200.47.0/24
+  header: |
+    APIARY-4469: the IPP printer on TCP 631, pinned to the homeserver.
+
+    - The VPS portbridge maps public 631 to 10.8.0.2:19631 and prepends a PROXY header, so
+      events carry the visitor's address. home-swarm-host-guard.sh drops NEW flows to 19631
+      unless they come from the VPS hub on wg0.
+    - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
+  environment:
+    LISTEN_ADDR: :631
+    LOG_PATH: /var/log/honeypot/ipp-printer.json
+    PROXY_PROTOCOL: '1'
+    TZ: Europe/Berlin
+  read_only: true
+  cap_drop: [ALL]
+  healthcheck:
+    test: [CMD, /ipp-printer, -healthcheck]
+    interval: 30s
+    timeout: 3s
+    retries: 3
+    start_period: 5s
+  resources:
+    cpus: "1.0"
+    memory: 128M
+  pause_reason: standalone printer decoy, no dependents (scripts/honeypot-pause.sh)
+ports:
+  - proto: tcp
+    public: 631
+    host: 19631
+    container: 631
+    attribution: proxy-protocol
+logs:
+  dir: ipp-printer
+  file: ipp-printer.json
+ingest:
+  read_from: raw
+  index: honeypot-v2
+enrichment:
+  roster: none
+dashboard:
+  kind: IPP printer
+  what: "IPP: the printer operations asked for, and the size and checksum of what was sent to print"
+  protocols: [ipp]
+  ingress: [portbridge]
+  columns:
+    - {header: event, field: event, mono: true}
+    - {header: operation, field: operation, mono: true}
+    - {header: status, field: status, badge: info}
+    - {header: job name, field: job_name}
+    - {header: user, field: requesting_user_name}
+    - {header: format, field: document_format, mono: true}
+    - {header: document checksum, field: document_sha256, mono: true}
+  artefacts: []
+  tops:
+    - {label: operations, field: operation}
+    - {label: client programs, field: user_agent}
+    - {label: user names, field: requesting_user_name}
+    - {label: document formats, field: document_format}
+    - {label: document checksums, field: document_sha256}
+  measures:
+    - {label: operations, match: {eq: {field: event, values: [ipp_request]}}}
+    - {label: documents sent to print, match: {eq: {field: operation, values: [Print-Job, Send-Document]}}}
+    - {label: capability enquiries, match: {eq: {field: operation, values: [Get-Printer-Attributes]}}}
+    - {label: unsupported operations, match: {eq: {field: status, values: [server-error-operation-not-supported]}}}
+    - {label: broken or refused requests, match: {eq: {field: event, values: [ipp_malformed, bad_request, rejected]}}}

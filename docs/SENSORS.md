@@ -13,6 +13,7 @@
 | **conpot-iec104** | IEC-104 2404 | raw tunnel | S7-300 substation / IEC-60870-5-104 |
 | **conpot-guardian** | Guardian AST 10001 | raw tunnel | fuel and tank-monitor attack surface |
 | **conpot-kamstrup** | Kamstrup 1025, 50100 | raw tunnel | smart-meter data and management protocols |
+| **ipp-printer** | IPP 631 | raw tunnel + PROXY (homeserver port 19631) | the printer of the PJL service on 9100, answering network printing; a document is counted and hashed, never stored (APIARY-4469, addons/ipp-printer/README.md) |
 | **dnp3** | DNP3 20000 | raw tunnel | ElbeGrid substation RTU -- decodes the link-layer function code plus, when the frame carries a transport+application-layer segment, the application-layer function code too (READ/WRITE/SELECT/OPERATE/DIRECT_OPERATE/etc., APIARY-610); the full frame is always captured as `frame_hex` regardless |
 | **dicompot** | DICOM 11112 | raw tunnel + PROXY | vendored `nsmfoo/dicompot` medical-imaging decoy (C-ECHO/C-FIND/C-MOVE/C-GET/C-STORE) — ES-only from day one (APIARY-238, APIARY-413). |
 | **dns-honeypot** | DNS 53/udp | raw tunnel (homeserver port remapped to 19053, APIARY-3593; see addons/dns-honeypot/README.md) | from-scratch UDP reflection bait, response capped in code to at most 1.5x request size — never contacts a real resolver, so it cannot be abused as a DDoS amplification vector — ES-only from day one (APIARY-238, APIARY-415) |
