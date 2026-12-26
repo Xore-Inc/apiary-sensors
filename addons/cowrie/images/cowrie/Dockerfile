@@ -187,6 +187,7 @@ COPY bin/gen-dynamic-txtcmds.py /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py
 COPY bin/fill-examples.py       /cowrie/cowrie-git/bin/fill-examples.py
 COPY bin/healthcheck-probe.py   /cowrie/cowrie-git/bin/healthcheck-probe.py
 COPY bin/entrypoint.sh           /cowrie/cowrie-git/bin/entrypoint.sh
+COPY bin/device-check.py         /cowrie/cowrie-git/bin/device-check.py
 RUN chmod +x \
       /cowrie/cowrie-git/bin/entrypoint.sh \
       /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py \
@@ -194,9 +195,16 @@ RUN chmod +x \
 
 # The stack mounts a tmpfs here. It takes the mode of this folder: without the
 # folder a container that is started a second time gets 0755 and cannot write.
-RUN mkdir -m 1777 /cowrie/cowrie-git/txtcmds
+# The other two are mounts of the server and a tmpfs of another machine.
+RUN mkdir -m 1777 /cowrie/cowrie-git/txtcmds /cowrie/cowrie-git/honeyfs \
+ && chmod 1777 /cowrie/cowrie-git/share/cowrie
 
 RUN chown -R cowrie:cowrie /cowrie
+
+# Every start that must not happen, and those that must, with the finished files.
+COPY tests/start_image_check.py /tmp/start_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/start_image_check.py \
+ && rm /tmp/start_image_check.py
 
 # ---- Stage 2: lean runtime ----
 FROM ghcr.io/xore-inc/base-debian:trixie-slim@sha256:8ba306b76bfefd1e0e07206e0bddc97c517813078e9b1420585687d07d5d85bf

@@ -181,7 +181,7 @@ def main():
     if len(sys.argv) not in (3, 4, 5):
         sys.exit("usage: sync-fs.py <fs.pickle> <honeyfs-dir> [<honeyfs-dist-dir> [<txtcmds-dir>]]")
     fs_path, honeyfs = sys.argv[1], os.path.abspath(sys.argv[2])
-    server = "COWRIE_DEVICE_DIR" not in os.environ  # else another machine, see entrypoint.sh
+    server = not os.environ.get("COWRIE_DEVICE_DIR")  # else another machine, see entrypoint.sh
     if server:
         seed_cpu_frequency(honeyfs)
     OWNERS.update(owners(honeyfs))
@@ -189,6 +189,8 @@ def main():
 
     def date_of(vpath):
         """A file's own date if the installation added it; /sys and /proc are ours."""
+        if not server and dist is not None and os.path.lexists(dist + vpath):
+            return os.path.getmtime(dist + vpath)  # the copy is as old as this start
         generated = vpath.startswith(("/sys/", "/proc/"))
         if dist is None or generated or os.path.lexists(dist + vpath):
             return CTIME
@@ -212,6 +214,10 @@ def main():
 
     added = 0
     for dirpath, dirnames, filenames in os.walk(honeyfs):
+        # cowrie opens what stands here, so a link would show a file of the container.
+        for name in [x for x in (*dirnames, *filenames) if os.path.islink(f"{dirpath}/{x}")]:
+            print(f"sync-fs: left out the link {dirpath}/{name}", file=sys.stderr)
+            (dirnames if name in dirnames else filenames).remove(name)
         rel = "/" + os.path.relpath(dirpath, honeyfs).replace(os.sep, "/")
         if rel == "/.":
             rel = "/"

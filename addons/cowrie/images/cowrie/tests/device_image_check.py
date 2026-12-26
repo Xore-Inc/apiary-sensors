@@ -30,7 +30,7 @@ with open(TREE, "wb") as out:
     tree = folder(
         "/",
         folder("bin", program("busybox"), *applets),
-        folder("usr", folder("bin", link("wget"), link("id"))),
+        folder("usr", folder("bin", link("wget"), link("id"), program("curl"))),
         folder("etc"),
         folder("tmp"),
         folder("root"),
@@ -46,6 +46,9 @@ for file, text in (
         out.write(text)
 
 os.makedirs(os.path.join(WORK, "txtcmds/bin"))
+os.makedirs(os.path.join(WORK, "txtcmds/usage"))
+with open(os.path.join(WORK, "txtcmds/usage/curl"), "w") as out:
+    out.write("Usage: curl\n")
 with open(os.path.join(WORK, "txtcmds/bin/ps"), "w") as out:
     out.write("  PID USER       VSZ STAT COMMAND\n")
 
@@ -64,7 +67,7 @@ for option, value in {
 os.chdir("/cowrie/cowrie-git")
 
 from cowrie.core import account_files  # noqa: E402
-from cowrie.shell import fs  # noqa: E402
+from cowrie.shell import device, fs  # noqa: E402
 from cowrie.shell.protocol import HoneyPotInteractiveProtocol  # noqa: E402
 from cowrie.telnet.userauth import HoneyPotTelnetAuthProtocol  # noqa: E402
 from cowrie.test.fake_server import FakeAvatar, FakeServer  # noqa: E402
@@ -87,8 +90,8 @@ class SmallDevice(unittest.TestCase):
         return self.terminal.value().rsplit(b"root@", 1)[0]
 
     def test_only_what_is_in_the_tree_exists(self) -> None:
-        self.assertEqual(self.says("curl http://192.0.2.1/x"), b"-ash: curl: not found\n=127\n")
-        for line in ("/usr/bin/curl", "python3", "apt", "sudo id", "system", "bash"):
+        self.assertEqual(self.says("apt update"), b"-ash: apt: not found\n=127\n")
+        for line in ("/usr/bin/apt", "python3", "apt", "sudo id", "system", "bash"):
             with self.subTest(line):
                 self.assertIn(
                     b"not found\n=127",
@@ -102,8 +105,42 @@ class SmallDevice(unittest.TestCase):
         self.assertIn(b"BusyBox v9.9.9 (test) multi-call binary.", text)
         self.assertIn(b"ash, cat, chmod, echo, id, ls, ps, sh, wget", text)
         self.assertIn(b"NOPE: applet not found", self.says("/bin/busybox NOPE"))
-        self.assertIn(b"curl: applet not found", self.says("busybox curl"))
+        self.assertIn(b"apt: applet not found", self.says("busybox apt"))
         self.assertEqual(self.says("/bin/busybox echo hi"), b"hi\n=0\n")
+
+    def test_a_file_of_the_visitor_is_no_command(self) -> None:
+        for name in ("apt", "nvidia-smi", "yum"):
+            with self.subTest(name):
+                refused = f"-ash: /bin/{name}: Permission denied\n=126\n".encode()
+                self.assertEqual(self.says(f"echo -n > /bin/{name}; {name}"), refused)
+                self.assertEqual(self.says(f"chmod +x /bin/{name}; {name}"), b"=0\n")
+        self.assertIn(b"Permission denied", self.says("echo > /tmp/ps; PATH=/tmp ps"))
+
+    def test_help_is_the_shell_of_the_device(self) -> None:
+        text = self.says("help")
+        self.assertTrue(
+            text.startswith(b"Built-in commands:\n------------------\n\t. : [ [[ alias")
+        )
+        self.assertNotIn(b"bash", text)
+
+    def test_usage_never_names_a_server_program(self) -> None:
+        head = b"BusyBox v9.9.9 (test) multi-call binary.\n\n"
+        for name in ("cat", "chmod", "id", "ls", "wget"):
+            for call in (name, f"busybox {name}"):
+                with self.subTest(call):
+                    self.assertEqual(self.says(f"{call} --help"), head + b"No help available\n=0\n")
+        self.assertEqual(
+            self.says("ls --version"),
+            b"ls: unrecognized option '--version'\n" + head + b"No help available\n=1\n",
+        )
+        self.assertEqual(
+            self.says("curl --version"), b"curl: unrecognized option: version\nUsage: curl\n=1\n"
+        )
+
+    def test_variables(self) -> None:
+        environ = {"PATH": "/usr/local/bin:/usr/games", "TMOUT": "1800", "USER": "root"}
+        device.environment(environ)
+        self.assertEqual(environ, {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "USER": "root"})
 
     def test_a_stored_answer_comes_first(self) -> None:
         for line in ("ps", "/bin/ps", "busybox ps"):
