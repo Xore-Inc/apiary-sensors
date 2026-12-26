@@ -35,7 +35,9 @@ def sha512_crypt(password: str, salt: str) -> str:
     """The system's own crypt(3); Python has had no crypt module since 3.13."""
     library = ctypes.CDLL(ctypes.util.find_library("crypt") or "libcrypt.so.1")
     library.crypt.restype = ctypes.c_char_p
-    hashed: bytes = library.crypt(password.encode(), f"$6${salt}".encode())
+    hashed: bytes | None = library.crypt(password.encode(), f"$6${salt}".encode())
+    if hashed is None:
+        raise ValueError("crypt(3) made no hash")
     return hashed.decode()
 
 

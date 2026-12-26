@@ -52,6 +52,25 @@ class FillExamplesTest(unittest.TestCase):
             examples.value_for(b"a" * 32, "x:ONE"), examples.value_for(b"a" * 32, "x:TWO")
         )
 
+    def test_every_form_of_a_line_gets_its_own_value(self):
+        s, key = examples.SAMPLE, b"a" * 32
+        text = (
+            f"ONE={s}\r\n  two: '{s}'\n"
+            f'{{"three": "{s}", "four": "{s}"}}\n'
+            f"URL=db://user:{s}@host\n{s}\n{s} {s}\n"
+        )
+        done = examples.own_values(text, "x", key)
+        self.assertNotIn(s, done)
+        values = [
+            examples.value_for(key, f"x:{name}")
+            for name in ("ONE", "two", "three", "four", "URL", "line 5.1", "line 6.1", "line 6.2")
+        ]
+        self.assertEqual(len(set(values)), 8)
+        for value in values:
+            self.assertEqual(done.count(value), 1)
+            done = done.replace(value, s)
+        self.assertEqual(done, text)
+
     def test_key_is_made_once_and_private(self):
         path = self.root / "key"
         key = examples.installation_key(path)
@@ -64,6 +83,7 @@ class FillExamplesTest(unittest.TestCase):
         odd.write_bytes(b"\xff KEY\n" + examples.SAMPLE.encode() + b"\n")
         examples.fill(self.root, b"a" * 32)
         self.assertTrue(odd.read_bytes().startswith(b"\xff KEY\n"))
+        self.assertNotIn(examples.SAMPLE.encode(), odd.read_bytes())
 
 
 if __name__ == "__main__":
