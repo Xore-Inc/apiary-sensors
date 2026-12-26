@@ -62,7 +62,7 @@ dashboard:
   columns:
     - {header: event, field: event, mono: true}
     - {header: operation, field: operation, mono: true}
-    - {header: status, field: status, badge: info}
+    - {header: status, field: ipp_status, badge: info}
     - {header: job name, field: job_name}
     - {header: user, field: requesting_user_name}
     - {header: format, field: document_format, mono: true}
@@ -78,5 +78,8 @@ dashboard:
     - {label: operations, match: {eq: {field: event, values: [ipp_request]}}}
     - {label: documents sent to print, match: {eq: {field: operation, values: [Print-Job, Send-Document]}}}
     - {label: capability enquiries, match: {eq: {field: operation, values: [Get-Printer-Attributes]}}}
-    - {label: unsupported operations, match: {eq: {field: status, values: [server-error-operation-not-supported]}}}
+    - {label: succeeded, match: {eq: {field: ipp_status, values: [successful-ok]}}}
+    - {label: succeeded with ignored attributes, match: {eq: {field: ipp_status, values: [successful-ok-ignored-or-substituted-attributes]}}}
+    - {label: unsupported operations, match: {eq: {field: ipp_status, values: [server-error-operation-not-supported]}}}
     - {label: broken or refused requests, match: {eq: {field: event, values: [ipp_malformed, bad_request, rejected]}}}
+    - {label: no reply (outcome unknown), match: {eq: {field: event, values: [aborted]}}}

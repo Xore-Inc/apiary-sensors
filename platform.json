@@ -3402,7 +3402,7 @@
         },
         {
           "header": "status",
-          "field": "status",
+          "field": "ipp_status",
           "badge": "info"
         },
         {
@@ -3483,10 +3483,32 @@
           }
         },
         {
+          "label": "succeeded",
+          "match": {
+            "eq": {
+              "field": "ipp_status",
+              "values": [
+                "successful-ok"
+              ]
+            }
+          }
+        },
+        {
+          "label": "succeeded with ignored attributes",
+          "match": {
+            "eq": {
+              "field": "ipp_status",
+              "values": [
+                "successful-ok-ignored-or-substituted-attributes"
+              ]
+            }
+          }
+        },
+        {
           "label": "unsupported operations",
           "match": {
             "eq": {
-              "field": "status",
+              "field": "ipp_status",
               "values": [
                 "server-error-operation-not-supported"
               ]
@@ -3502,6 +3524,17 @@
                 "ipp_malformed",
                 "bad_request",
                 "rejected"
+              ]
+            }
+          }
+        },
+        {
+          "label": "no reply (outcome unknown)",
+          "match": {
+            "eq": {
+              "field": "event",
+              "values": [
+                "aborted"
               ]
             }
           }

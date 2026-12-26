@@ -13,7 +13,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -163,19 +162,53 @@ func TestPrinterAttributes(t *testing.T) {
 	}
 }
 
-// The model, serial number and firmware must be those of the PJL service on
-// port 9100.
-func TestSameIdentityAsPJL(t *testing.T) {
-	data, err := os.ReadFile("../../../dionaea/configs/printer.yaml")
-	if err != nil {
-		t.Fatal(err)
+// Transport success is not the operation's success: every request is one
+// event with its own session, request id and outcome, and a request that got
+// no reply claims none.
+func TestOutcomePerRequest(t *testing.T) {
+	r := start(t, nil)
+	m := &message{major: 2, code: 0x0004, requestID: 42}
+	op := []attribute{
+		{name: "attributes-charset", values: texts(vCharset, "utf-8")},
+		{name: "attributes-natural-language", values: texts(vLanguage, "en")},
+		{name: "printer-uri", values: texts(vURI, "ipp://192.0.2.10/ipp/print")},
 	}
-	m := regexp.MustCompile(`info_id: "([^;]+);MODEL:([^;]+);SERIAL:([^;]+);FW:([^"]+)"`).FindStringSubmatch(string(data))
-	if m == nil {
-		t.Fatal("no info_id in printer.yaml")
+	qualified := m.encode([]group{{tagOperation, op}, {tagJob, []attribute{attr("x-vendor-option", vKeyword, "on")}}})
+	got := r.post(t, visitor, qualified)
+	if got.msg.code != stOKIgnored || got.msg.get(tagUnsupport, "x-vendor-option") == nil {
+		t.Fatalf("qualified: %04x", got.msg.code)
 	}
-	if !strings.EqualFold(m[1], printerModel) || !strings.HasSuffix(printerModel, m[2]) || m[3] != printerSerial || m[4] != printerFirmware {
-		t.Fatalf("PJL says %v", m[1:])
+	strict := r.post(t, visitor, m.encode([]group{{tagOperation, append(op, attribute{name: "ipp-attribute-fidelity", values: []value{boolValue(true)}})},
+		{tagJob, []attribute{attr("x-vendor-option", vKeyword, "on")}}}))
+	if strict.msg.code != stNotSupported {
+		t.Fatalf("fidelity: %04x", strict.msg.code)
+	}
+	r.post(t, "203.0.113.9", request1(0x4002))
+	// A third request ends before its body does: no reply, no outcome.
+	c, _ := r.dial(t, "203.0.113.9")
+	io.WriteString(c, "POST /ipp/print HTTP/1.1\r\nContent-Type: application/ipp\r\nContent-Length: 500\r\n\r\n"+string(request1(0x000b)))
+	c.(*net.TCPConn).CloseWrite()
+	events := r.events(t, 4)
+	if events[0].Status != "successful-ok-ignored-or-substituted-attributes" || events[0].HTTPStatus != 200 {
+		t.Fatalf("first %+v", events[0])
+	}
+	if events[2].Status != "server-error-operation-not-supported" || events[2].HTTPStatus != 200 || events[2].RequestID != events[0].RequestID || events[2].Session == events[0].Session {
+		t.Fatalf("third %+v", events[2])
+	}
+	if events[3].Event != "aborted" || events[3].Status != "" || events[3].HTTPStatus != 0 || events[3].Operation != "Get-Printer-Attributes" {
+		t.Fatalf("fourth %+v", events[3])
+	}
+}
+
+// The UUID is made once per installation and then kept.
+func TestDeviceUUIDIsKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "printer-uuid")
+	first := deviceUUID(path)
+	if !uuidForm.MatchString(first) || deviceUUID(path) != first {
+		t.Fatalf("not kept: %q", first)
+	}
+	if other := deviceUUID(filepath.Join(t.TempDir(), "printer-uuid")); other == first {
+		t.Fatal("two installations share a UUID")
 	}
 }
 

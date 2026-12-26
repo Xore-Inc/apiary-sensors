@@ -9,7 +9,11 @@ package main
 // must stay equal, and a test holds them to that file.
 
 import (
+	"crypto/rand"
+	"fmt"
 	"net/url"
+	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,7 +24,6 @@ const (
 	printerModel    = "Lexmark MS810dn"
 	printerSerial   = "7018429"
 	printerFirmware = "LW80.DN2.P024"
-	printerUUID     = "urn:uuid:1f8b7c52-6d0e-4a9b-9c3e-5b7a2e914d68"
 )
 
 var documentFormats = []string{
@@ -81,6 +84,27 @@ type printer struct {
 	nextJob int
 	started time.Time
 	now     func() time.Time
+	uuid    string // of this installation, never one from this repository
+}
+
+var uuidForm = regexp.MustCompile(`^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+// deviceUUID returns the printer-uuid kept in the file, making one on the
+// first start: a device keeps its UUID, and two installations never share one.
+func deviceUUID(path string) string {
+	if b, err := os.ReadFile(path); err == nil && uuidForm.Match(b) {
+		return string(b)
+	}
+	b := make([]byte, 16)
+	rand.Read(b)
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	id := fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+	if path != "" {
+		if err := os.WriteFile(path, []byte(id), 0o640); err != nil {
+			fmt.Fprintf(os.Stderr, "ipp-printer: cannot keep %q, a restart changes the printer's UUID: %v\n", path, err)
+		}
+	}
+	return id
 }
 
 // newPrinter starts with an up-time and a job number of a device that has
@@ -177,14 +201,26 @@ func (p *printer) handle(m *message, source, hostHeader string, documentBytes in
 		if f := m.first("document-format"); f != "" && !known(f) {
 			return result(stFormatNotSupported)
 		}
-		if m.code == 0x0004 {
-			return result(stOK)
+		ignored := unsupportedJobAttributes(m)
+		if len(ignored) > 0 && m.first("ipp-attribute-fidelity") == "true" {
+			return result(stNotSupported, group{tagUnsupport, ignored})
 		}
-		if m.code == 0x0002 && documentBytes == 0 {
+		var o outcome
+		switch {
+		case m.code == 0x0004:
+			o = result(stOK)
+		case m.code == 0x0002 && documentBytes == 0:
 			return result(stBadRequest)
+		default:
+			j := p.addJob(source, clip(m.first("job-name")), clip(m.first("requesting-user-name")), m.code == 0x0005, documentBytes)
+			o = p.jobResult(base, j)
 		}
-		j := p.addJob(source, clip(m.first("job-name")), clip(m.first("requesting-user-name")), m.code == 0x0005, documentBytes)
-		return p.jobResult(base, j)
+		if len(ignored) > 0 {
+			// RFC 8011 section 4.1.7: ignored, and said so.
+			o.status = stOKIgnored
+			o.groups = append([]group{o.groups[0], {tagUnsupport, ignored}}, o.groups[1:]...)
+		}
+		return o
 	}
 
 	if m.code == 0x000a {
@@ -229,6 +265,22 @@ func (p *printer) handle(m *message, source, hostHeader string, documentBytes in
 	o := result(stOK, group{tagJob, filter(p.jobAttributes(base, j), m.get(tagOperation, "requested-attributes"))})
 	o.jobID = j.id
 	return o
+}
+
+// jobTicket lists the job attributes this printer acts on.
+var jobTicket = map[string]bool{
+	"copies": true, "finishings": true, "media": true, "media-col": true, "orientation-requested": true,
+	"print-quality": true, "printer-resolution": true, "sides": true,
+}
+
+func unsupportedJobAttributes(m *message) []attribute {
+	out := []attribute{}
+	for _, a := range m.attrs {
+		if a.group == tagJob && !jobTicket[a.name] && len(out) < maxLoggedAttributes {
+			out = append(out, attribute{name: a.name, values: []value{{vUnsupported, nil}}})
+		}
+	}
+	return out
 }
 
 func known(format string) bool {
@@ -422,7 +474,7 @@ func (p *printer) attributes(base string) []attribute {
 		one("printer-more-info", vURI, "http://"+strings.TrimSuffix(strings.TrimPrefix(base, "ipp://"), ":631")+"/"),
 		one("printer-make-and-model", vText, printerModel),
 		one("printer-device-id", vText, "MFG:Lexmark;CMD:PCL,POSTSCRIPT,PDF;MDL:MS810dn;CLS:PRINTER;SN:"+printerSerial+";"),
-		one("printer-uuid", vURI, printerUUID),
+		one("printer-uuid", vURI, p.uuid),
 		one("printer-firmware-name", vName, "MS810dn"),
 		one("printer-firmware-string-version", vText, printerFirmware),
 		one("printer-firmware-version", vOctetString, printerFirmware),
@@ -445,7 +497,7 @@ func (p *printer) attributes(base string) []attribute {
 		{name: "printer-current-time", values: []value{dateTimeValue(now)}},
 		one("compression-supported", vKeyword, "none"),
 		{name: "color-supported", values: []value{boolValue(false)}},
-		num("pages-per-minute", vInteger, 52),
+		num("pages-per-minute", vInteger, 55),
 		{name: "copies-default", values: ints(vInteger, 1)},
 		{name: "copies-supported", values: []value{rangeValue(1, 999)}},
 		num("finishings-default", vEnum, 3),

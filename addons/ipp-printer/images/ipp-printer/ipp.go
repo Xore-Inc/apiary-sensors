@@ -26,6 +26,7 @@ const (
 
 // Value tags (RFC 8010 section 3.5.2).
 const (
+	vUnsupported = 0x10
 	vUnknown     = 0x12
 	vNoValue     = 0x13
 	vInteger     = 0x21
@@ -76,6 +77,8 @@ func operationName(id uint16) string {
 // Status codes (RFC 8011 appendix B).
 const (
 	stOK                  uint16 = 0x0000
+	stOKIgnored           uint16 = 0x0001
+	stNotSupported        uint16 = 0x040b
 	stBadRequest          uint16 = 0x0400
 	stNotPossible         uint16 = 0x0404
 	stNotFound            uint16 = 0x0406
@@ -87,7 +90,9 @@ const (
 
 var statusNames = map[uint16]string{
 	stOK: "successful-ok", stBadRequest: "client-error-bad-request",
-	stNotPossible: "client-error-not-possible", stNotFound: "client-error-not-found",
+	stOKIgnored:    "successful-ok-ignored-or-substituted-attributes",
+	stNotSupported: "client-error-attributes-or-values-not-supported",
+	stNotPossible:  "client-error-not-possible", stNotFound: "client-error-not-found",
 	stTooLarge:            "client-error-request-entity-too-large",
 	stFormatNotSupported:  "client-error-document-format-not-supported",
 	stOperationNotSupport: "server-error-operation-not-supported",

@@ -14,6 +14,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -137,6 +138,10 @@ func (s *server) request(c net.Conn, br *bufio.Reader, req *request, e event) bo
 	answer := func(code int, status, contentType string, body []byte, stay bool) bool {
 		e.HTTPStatus = code
 		err := writeResponse(c, status, contentType, body, !stay)
+		if err != nil {
+			// A request without a reply: its outcome is unknown, so none is claimed.
+			e.Event, e.Reason, e.HTTPStatus, e.Status = "aborted", "reply not sent", 0, ""
+		}
 		s.log.emit(e)
 		return stay && err == nil
 	}
@@ -320,6 +325,13 @@ func main() {
 	}
 	var seed [4]byte
 	rand.Read(seed[:])
-	s := newServer(defaultLimits(), newLogger(os.Getenv("LOG_PATH"), maxLog), newPrinter(binary.BigEndian.Uint32(seed[:])))
+	path, state := os.Getenv("LOG_PATH"), ""
+	if path != "" {
+		// The log folder is the one place the container can write.
+		state = filepath.Join(filepath.Dir(path), "printer-uuid")
+	}
+	p := newPrinter(binary.BigEndian.Uint32(seed[:]))
+	p.uuid = deviceUUID(state)
+	s := newServer(defaultLimits(), newLogger(path, maxLog), p)
 	s.accept(ln)
 }

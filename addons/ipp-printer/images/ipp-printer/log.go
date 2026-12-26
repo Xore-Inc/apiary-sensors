@@ -32,7 +32,7 @@ type event struct {
 	OperationID  int      `json:"operation_id,omitempty"`
 	Version      string   `json:"ipp_version,omitempty"`
 	RequestID    int64    `json:"request_id,omitempty"`
-	Status       string   `json:"status,omitempty"`
+	Status       string   `json:"ipp_status,omitempty"`
 	PrinterURI   string   `json:"printer_uri,omitempty"`
 	User         string   `json:"requesting_user_name,omitempty"`
 	JobName      string   `json:"job_name,omitempty"`

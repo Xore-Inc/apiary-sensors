@@ -6,11 +6,12 @@ The office printer of the PJL service on 9100, answering network printing (IPP, 
 ## What it answers
 
 Get-Printer-Attributes, Validate-Job, Print-Job, Create-Job, Send-Document, Cancel-Job,
-Get-Job-Attributes and Get-Jobs. Every other operation is answered as not supported. A visitor
+Get-Job-Attributes and Get-Jobs. Every other operation is answered as not supported. Job
+attributes it does not act on are ignored and named in the reply (RFC 8011 section 4.1.7). A visitor
 sees only the jobs sent from the same address. Jobs live in memory and are gone at a restart.
 
-Model, serial number and firmware are those of `addons/dionaea/configs/printer.yaml`; a test
-holds the two together.
+Model, serial number and firmware are those of the PJL service of Dionaea; a test in
+`personas/tests` holds them together. The printer UUID is made on the first start and kept beside the log.
 
 ## What it does not do
 
@@ -26,10 +27,12 @@ per connection, 40 requests per connection, 8 connections per address and 200 in
 ## What it logs
 
 One line per operation: the visitor's address and port, the session (one per connection),
-operation, request id, status, the client program, the printer address asked for, user, job and
+operation, request id, the HTTP status and, separately, the IPP status, the client program, the printer address asked for, user, job and
 document names, format, document size and SHA-256, and every attribute of the request as
 `name=value` (64 entries of 256 bytes at most). Also one line for a connection that asked for
-nothing, for a request that is not IPP and for a broken one.
+nothing, for a request that is not IPP and for a broken one. A request that got no reply carries
+no status: its outcome is unknown. Request and reply are one record, so a repeated request id
+never pairs with another request's reply.
 
 ## After a deploy
 
