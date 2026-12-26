@@ -1,0 +1,20 @@
+{
+  "routes": [
+    {
+      "path": "/login",
+      "page": "pages/sign-in.html",
+      "auth": false
+    },
+    {
+      "path": "/",
+      "page": "pages/home.html",
+      "auth": true
+    },
+    {
+      "path": "/notes/1",
+      "page": "pages/note-1.html",
+      "auth": true
+    }
+  ],
+  "not_found": "pages/not-found.html"
+}

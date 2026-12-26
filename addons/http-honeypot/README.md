@@ -20,3 +20,20 @@ digest; bump both together.
   appears in `honeypot-v2` with a public `honeypot.src_ip`;
 - from the LAN, `nmap -Pn -p 19081 <homeserver LAN address>` is
   `filtered`, and the guard's LOG/DROP counters for 19081 increase.
+
+## Lab mode (not part of the decoy)
+
+For comparing sets of web pages (APIARY-4470) the image source can be built with
+`go build -tags lab`. Such a build serves one folder of static pages accepted
+beforehand, with `LAB_FIXTURE_DIR` and `LAB_FIXTURE_SHA256`, and keeps a small
+table of made-up sessions; classifying and logging stay the sensor's own. It
+does not start if the folder is not the accepted one. The image that is built
+and deployed has no `lab` tag and none of this.
+
+- `tools/http_fixture.py` generates a folder from a description with a model
+  that is already installed, and validates it: no scripts, outside addresses or
+  real data.
+- `tools/fixture_review.py` replays the tasks against a running lab build,
+  writes a blind review kit and counts the locked answers.
+- `addons/http-honeypot/images/http-honeypot/testdata/lab-fixture` is a small
+  neutral fixture for the tests. Sets that are compared are not stored here.

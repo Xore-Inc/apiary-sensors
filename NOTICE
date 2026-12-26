@@ -24,3 +24,10 @@ code is used or was read: addons/ipp-printer is written from RFC 8010 and RFC 80
 
 Other dependencies (Go modules, Python packages, container base images) are
 used under their own licences as published by their authors.
+
+Ideas taken from other projects (no code of theirs is stored or built)
+--------------------------------------------------------------------
+
+  secmon-lab/tamamo    Apache-2.0
+                       tools/http_fixture.py: the shape of a scenario as a
+                       scenario file, a route file and a folder of pages

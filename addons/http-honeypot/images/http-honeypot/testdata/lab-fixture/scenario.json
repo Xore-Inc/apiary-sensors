@@ -1,0 +1,20 @@
+{
+  "cookie": "sid",
+  "accounts": [
+    {
+      "username": "reader",
+      "password": "open-the-door"
+    }
+  ],
+  "sign_in": {
+    "path": "/login",
+    "username_field": "username",
+    "password_field": "password",
+    "success": "/",
+    "failure_page": "pages/sign-in-failed.html"
+  },
+  "sign_out": {
+    "path": "/logout",
+    "to": "/login"
+  }
+}
