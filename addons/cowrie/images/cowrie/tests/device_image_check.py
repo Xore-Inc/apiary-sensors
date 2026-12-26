@@ -45,11 +45,15 @@ for file, text in (
     with open(os.path.join(HONEYFS, "etc", file), "w") as out:
         out.write(text)
 
+os.makedirs(os.path.join(WORK, "txtcmds/bin"))
+with open(os.path.join(WORK, "txtcmds/bin/ps"), "w") as out:
+    out.write("  PID USER       VSZ STAT COMMAND\n")
+
 for option, value in {
     "HONEYPOT_DOWNLOAD_PATH": WORK,
     "HONEYPOT_CONTENTS_PATH": HONEYFS,
     "HONEYPOT_HOSTNAME": "gateway",
-    "HONEYPOT_TXTCMDS_PATH": WORK,
+    "HONEYPOT_TXTCMDS_PATH": os.path.join(WORK, "txtcmds"),
     "SHELL_FILESYSTEM": TREE,
     "SHELL_SMALL_DEVICE": "true",
     "SHELL_LOGIN_SHELL": "/bin/ash",
@@ -100,6 +104,11 @@ class SmallDevice(unittest.TestCase):
         self.assertIn(b"NOPE: applet not found", self.says("/bin/busybox NOPE"))
         self.assertIn(b"curl: applet not found", self.says("busybox curl"))
         self.assertEqual(self.says("/bin/busybox echo hi"), b"hi\n=0\n")
+
+    def test_a_stored_answer_comes_first(self) -> None:
+        for line in ("ps", "/bin/ps", "busybox ps"):
+            with self.subTest(line):
+                self.assertEqual(self.says(line), b"  PID USER       VSZ STAT COMMAND\n=0\n")
 
     def test_programs_are_for_its_processor(self) -> None:
         self.assertTrue(self.says("cat /bin/echo").startswith(b"\x7fELF\x01\x01\x01"))

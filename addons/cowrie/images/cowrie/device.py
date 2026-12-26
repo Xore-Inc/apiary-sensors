@@ -55,6 +55,20 @@ def missing(protocol: Any, command: str, paths: list[str], cwd: str) -> bool:
     return not any(fs.exists(f"{fs.resolve_path(path, cwd)}/{command}") for path in paths if path)
 
 
+def stored_answer(protocol: Any, command: str, paths: list[str], cwd: str) -> bytes | None:
+    """On a small device a stored answer comes before what cowrie plays."""
+    if not small() or not command.strip():
+        return None
+    fs = protocol.fs
+    files = [command] if "/" in command else [f"{path}/{command}" for path in paths if path]
+    for file in files:
+        path = fs.resolve_path(file, cwd)
+        if fs.exists(path):
+            answer: bytes | None = protocol._text_command_output(path)
+            return answer
+    return None
+
+
 def not_found(prefix: str, command: str) -> str:
     return f"{prefix}{command}: {'' if small() else 'command '}not found\n"
 

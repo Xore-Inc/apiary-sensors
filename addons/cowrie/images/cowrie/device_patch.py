@@ -34,7 +34,11 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         (
             "        if not cmd.strip():\n            return None\n        path = None\n",
             "        if not cmd.strip() or device.missing(self, cmd, paths, cwd):\n"
-            "            return None\n        path = None\n",
+            "            return None\n"
+            "        stored = device.stored_answer(self, cmd, paths, cwd)\n"
+            "        if stored is not None:\n"
+            "            return self.txtcmd(stored)\n"
+            "        path = None\n",
         ),
     ],
     "shell/session.py": [
