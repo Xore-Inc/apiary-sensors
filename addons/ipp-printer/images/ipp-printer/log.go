@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -29,6 +32,7 @@ type event struct {
 	Host         string   `json:"host_header,omitempty"`
 	UserAgent    string   `json:"user_agent,omitempty"`
 	HTTPStatus   int      `json:"http_status,omitempty"`
+	Suppressed   int      `json:"suppressed,omitempty"`
 	Operation    string   `json:"operation,omitempty"`
 	OperationID  int      `json:"operation_id,omitempty"`
 	Version      string   `json:"ipp_version,omitempty"`
@@ -50,17 +54,19 @@ type event struct {
 // logger appends to one file of the log folder. Everything it opens stays
 // inside that folder.
 type logger struct {
-	mu   sync.Mutex
-	out  io.Writer
-	root *os.Root // the log folder; nil when there is none
-	file *os.File
-	name string
-	size int64
-	max  int64
+	mu     sync.Mutex
+	out    io.Writer
+	root   *os.Root // the log folder; nil when there is none
+	file   *os.File
+	name   string
+	size   int64
+	max    int64
+	keep   int // set-aside files kept; older ones are removed
+	budget *budget
 }
 
 func newLogger(path string, max int64) *logger {
-	l := &logger{out: os.Stdout, max: max}
+	l := &logger{out: os.Stdout, max: max, keep: 8, budget: newBudget(defaultRates())}
 	if path == "" {
 		return l
 	}
@@ -99,10 +105,46 @@ func (l *logger) rotate() {
 		target = fmt.Sprintf("%s.%d", stamp, n)
 	}
 	l.root.Rename(l.name, target)
+	l.prune()
 	l.open()
 }
 
+// prune removes the oldest set-aside files, so that the folder stays bounded
+// whatever arrives. The names sort by their timestamp.
+func (l *logger) prune() {
+	aside, err := fs.Glob(l.root.FS(), l.name+".*")
+	if err != nil {
+		return
+	}
+	sort.Slice(aside, func(i, j int) bool { return asideOrder(aside[i]) < asideOrder(aside[j]) })
+	for _, name := range aside[:max(0, len(aside)-l.keep)] {
+		l.root.Remove(name)
+	}
+}
+
+// asideOrder pads the counter of names made within one second.
+func asideOrder(name string) string {
+	stem, counter := name, "1"
+	if i := strings.LastIndexByte(name, '.'); i >= 0 && len(name)-i < 10 {
+		stem, counter = name[:i], name[i+1:]
+	}
+	return stem + "." + strings.Repeat("0", max(0, 9-len(counter))) + counter
+}
+
+// flush writes the summaries of what was counted instead of written.
+func (l *logger) flush() {
+	for _, e := range l.budget.drain() {
+		l.write(e)
+	}
+}
+
 func (l *logger) emit(e event) {
+	if l.budget.allow(e.SrcIP) {
+		l.write(e)
+	}
+}
+
+func (l *logger) write(e event) {
 	e.Time = time.Now().UTC().Format(time.RFC3339Nano)
 	e.Sensor = "ipp-printer"
 	// The persona of the host the PJL printer on port 9100 belongs to.

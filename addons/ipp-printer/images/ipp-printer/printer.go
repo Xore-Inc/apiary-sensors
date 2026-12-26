@@ -72,19 +72,29 @@ func (j *job) state(now time.Time) (int, string) {
 		return jobAborted, "aborted-by-system"
 	case j.open:
 		return jobPending, "job-incoming"
-	case now.Sub(j.ready) < printTime:
+	case now.Sub(j.ready) < j.duration():
 		return jobProcessing, "job-printing"
 	}
 	return jobCompleted, "job-completed-successfully"
+}
+
+// duration is how long the job prints: a short job takes a moment, a large
+// one noticeably longer.
+func (j *job) duration() time.Duration {
+	return printTime + min(time.Duration(j.octets>>17)*time.Second, 2*time.Minute)
 }
 
 type printer struct {
 	mu      sync.Mutex
 	jobs    []*job
 	nextJob int
-	started time.Time
-	now     func() time.Time
-	uuid    string // of this installation, never one from this repository
+	// Job numbers up to reserved are written down, so that a restart goes on
+	// counting instead of starting somewhere else.
+	reserved int
+	folder   *os.Root
+	started  time.Time
+	now      func() time.Time
+	uuid     string // of this installation, never one from this repository
 }
 
 var uuidForm = regexp.MustCompile(`^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -110,6 +120,38 @@ func deviceUUID(root *os.Root) string {
 		}
 	}
 	return id
+}
+
+const (
+	counterFile = "job-counter"
+	reserveJobs = 20
+)
+
+// keepJobNumbers goes on where the counter written in the folder stands.
+func (p *printer) keepJobNumbers(root *os.Root) {
+	if root == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.folder = root
+	if b, err := root.ReadFile(counterFile); err == nil {
+		if n, err := strconv.Atoi(string(b)); err == nil && n > 0 && n < 1<<30 {
+			p.nextJob = n
+		}
+	}
+	p.reserve()
+}
+
+// reserve writes down a number above every job given out so far. p.mu is held.
+func (p *printer) reserve() {
+	if p.folder == nil || p.nextJob < p.reserved {
+		return
+	}
+	p.reserved = p.nextJob + reserveJobs
+	if err := p.folder.WriteFile(counterFile, []byte(strconv.Itoa(p.reserved)), 0o640); err != nil {
+		fmt.Fprintf(os.Stderr, "ipp-printer: a restart changes the job numbers: %v\n", err)
+	}
 }
 
 // newPrinter starts with an up-time and a job number of a device that has
@@ -201,7 +243,7 @@ func (p *printer) handle(m *message, source, hostHeader string, documentBytes in
 
 	switch m.code {
 	case 0x000b:
-		return result(stOK, group{tagPrinter, filter(p.attributes(base), m.get(tagOperation, "requested-attributes"))})
+		return result(stOK, group{tagPrinter, filter(p.attributes(base, source), m.get(tagOperation, "requested-attributes"))})
 	case 0x0002, 0x0004, 0x0005:
 		if f := m.first("document-format"); f != "" && !known(f) {
 			return result(stFormatNotSupported)
@@ -309,6 +351,7 @@ func (p *printer) addJob(source, name, user string, open bool, octets int64) *jo
 	now := p.now()
 	j := &job{id: p.nextJob, owner: source, name: name, user: user, created: now, ready: now, open: open, octets: octets}
 	p.nextJob++
+	p.reserve()
 	if p.jobs = append(p.jobs, j); len(p.jobs) > maxJobs {
 		p.jobs = append(p.jobs[:0], p.jobs[len(p.jobs)-maxJobs:]...)
 	}
@@ -390,7 +433,7 @@ func (p *printer) jobAttributes(base string, j *job) []attribute {
 		started = intValue(vInteger, p.seconds(j.ready))
 	}
 	if state >= jobCanceled {
-		done = intValue(vInteger, p.seconds(j.ready.Add(printTime)))
+		done = intValue(vInteger, p.seconds(j.ready.Add(j.duration())))
 	}
 	return []attribute{
 		{name: "job-id", values: ints(vInteger, j.id)},
@@ -450,13 +493,13 @@ func filter(all []attribute, requested *attribute) []attribute {
 	return out
 }
 
-func (p *printer) attributes(base string) []attribute {
+func (p *printer) attributes(base, source string) []attribute {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
 	queued := 0
 	for _, j := range p.jobs {
-		if s, _ := j.state(now); s < jobCanceled {
+		if s, _ := j.state(now); s < jobCanceled && j.owner == source {
 			queued++
 		}
 	}

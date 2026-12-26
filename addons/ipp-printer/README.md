@@ -23,6 +23,13 @@ it. An address in a request (Print-URI, Send-URI) is logged and never contacted.
 Headers 16 KiB, attributes 64 KiB and 512 entries, one request body 32 MiB (refused from the
 declared length before anything is read), 30 s for a request to start, 60 s to arrive, 3 minutes
 per connection, 40 requests per connection, 8 connections per address and 200 in all.
+An IPv6 /64 counts as one address.
+
+Events have a rate limit, so that a flood does not fill the disk: per address 100 at once and
+then one a second, in all 1000 and then 20 a second. What is above it is counted and written once
+a minute as one `flood` event with `suppressed`. The program keeps the eight newest set-aside
+log files and removes older ones. Job numbers and the printer's UUID are kept beside the
+log, so a restart goes on where it was.
 
 ## What it logs
 
