@@ -89,19 +89,24 @@ type printer struct {
 
 var uuidForm = regexp.MustCompile(`^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
-// deviceUUID returns the printer-uuid kept in the file, making one on the
+const uuidFile = "printer-uuid"
+
+// deviceUUID returns the printer-uuid kept in the folder, making one on the
 // first start: a device keeps its UUID, and two installations never share one.
-func deviceUUID(path string) string {
-	if b, err := os.ReadFile(path); err == nil && uuidForm.Match(b) {
-		return string(b)
+// root may be nil (no folder): the UUID then lasts until the next start.
+func deviceUUID(root *os.Root) string {
+	if root != nil {
+		if b, err := root.ReadFile(uuidFile); err == nil && uuidForm.Match(b) {
+			return string(b)
+		}
 	}
 	b := make([]byte, 16)
 	rand.Read(b)
 	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
 	id := fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
-	if path != "" {
-		if err := os.WriteFile(path, []byte(id), 0o640); err != nil {
-			fmt.Fprintf(os.Stderr, "ipp-printer: cannot keep %q, a restart changes the printer's UUID: %v\n", path, err)
+	if root != nil {
+		if err := root.WriteFile(uuidFile, []byte(id), 0o640); err != nil {
+			fmt.Fprintf(os.Stderr, "ipp-printer: a restart changes the printer's UUID: %v\n", err)
 		}
 	}
 	return id

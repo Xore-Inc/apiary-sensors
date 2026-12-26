@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -46,28 +47,37 @@ type event struct {
 	Reason       string   `json:"reason,omitempty"`
 }
 
+// logger appends to one file of the log folder. Everything it opens stays
+// inside that folder.
 type logger struct {
 	mu   sync.Mutex
 	out  io.Writer
+	root *os.Root // the log folder; nil when there is none
 	file *os.File
-	path string
+	name string
 	size int64
 	max  int64
 }
 
 func newLogger(path string, max int64) *logger {
-	l := &logger{out: os.Stdout, path: path, max: max}
+	l := &logger{out: os.Stdout, max: max}
+	if path == "" {
+		return l
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "ipp-printer: log folder unavailable, stdout only: %v\n", err)
+		return l
+	}
+	l.root, l.name = root, filepath.Base(path)
 	l.open()
 	return l
 }
 
 func (l *logger) open() {
-	if l.path == "" {
-		return
-	}
-	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
+	f, err := l.root.OpenFile(l.name, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o640)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "ipp-printer: log file %q unavailable, stdout only: %v\n", l.path, err)
+		fmt.Fprintf(os.Stderr, "ipp-printer: log file unavailable, stdout only: %v\n", err)
 		l.file = nil
 		return
 	}
@@ -80,14 +90,15 @@ func (l *logger) open() {
 // rotate renames a full file aside with a timestamp and opens a new one (#120).
 func (l *logger) rotate() {
 	l.file.Close()
-	target := l.path + "." + time.Now().UTC().Format("20060102-150405")
+	stamp := l.name + "." + time.Now().UTC().Format("20060102-150405")
+	target := stamp
 	for n := 2; ; n++ {
-		if _, err := os.Stat(target); err != nil {
+		if _, err := l.root.Stat(target); err != nil {
 			break
 		}
-		target = fmt.Sprintf("%s.%s.%d", l.path, time.Now().UTC().Format("20060102-150405"), n)
+		target = fmt.Sprintf("%s.%d", stamp, n)
 	}
-	os.Rename(l.path, target)
+	l.root.Rename(l.name, target)
 	l.open()
 }
 

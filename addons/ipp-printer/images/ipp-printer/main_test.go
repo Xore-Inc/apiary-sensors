@@ -202,12 +202,19 @@ func TestOutcomePerRequest(t *testing.T) {
 
 // The UUID is made once per installation and then kept.
 func TestDeviceUUIDIsKept(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "printer-uuid")
-	first := deviceUUID(path)
-	if !uuidForm.MatchString(first) || deviceUUID(path) != first {
+	folder := func() *os.Root {
+		root, err := os.OpenRoot(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return root
+	}
+	root := folder()
+	first := deviceUUID(root)
+	if !uuidForm.MatchString(first) || deviceUUID(root) != first {
 		t.Fatalf("not kept: %q", first)
 	}
-	if other := deviceUUID(filepath.Join(t.TempDir(), "printer-uuid")); other == first {
+	if other := deviceUUID(folder()); other == first {
 		t.Fatal("two installations share a UUID")
 	}
 }

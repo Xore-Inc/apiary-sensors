@@ -14,7 +14,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -325,13 +324,9 @@ func main() {
 	}
 	var seed [4]byte
 	rand.Read(seed[:])
-	path, state := os.Getenv("LOG_PATH"), ""
-	if path != "" {
-		// The log folder is the one place the container can write.
-		state = filepath.Join(filepath.Dir(path), "printer-uuid")
-	}
+	log := newLogger(os.Getenv("LOG_PATH"), maxLog)
 	p := newPrinter(binary.BigEndian.Uint32(seed[:]))
-	p.uuid = deviceUUID(state)
-	s := newServer(defaultLimits(), newLogger(path, maxLog), p)
+	p.uuid = deviceUUID(log.root) // the log folder is the one place it can write
+	s := newServer(defaultLimits(), log, p)
 	s.accept(ln)
 }
