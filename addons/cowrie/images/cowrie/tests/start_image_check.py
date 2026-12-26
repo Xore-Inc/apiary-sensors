@@ -79,7 +79,9 @@ class Starts(unittest.TestCase):
         self.put("honeyfs.dist/etc/group", "root:x:0:\n")
         self.put("honeyfs.dist/etc/shadow", "root:!:1:0:99999:7:::\n")
         self.put("txtcmds.dist/bin/ps", "PID\n")
-        self.tree(folder("bin", program("busybox"), program("ps")), folder("etc"))
+        self.tree(
+            folder("bin", program("busybox"), program("ps")), folder("etc", program("shadow"))
+        )
 
     def tidy(self) -> None:
         for place in self.places:
@@ -90,7 +92,7 @@ class Starts(unittest.TestCase):
     def put(self, name: str, text: str) -> None:
         file = self.device / name
         file.write_text(text)
-        os.utime(file, (WHEN, WHEN))
+        os.utime(file, (WHEN + 60, WHEN + 60))
 
     def tree(self, *entries) -> None:
         (self.device / "fs.pickle.dist").write_bytes(pickle.dumps(folder("/", *entries)))
@@ -140,7 +142,9 @@ class Starts(unittest.TestCase):
         self.assertEqual((STATE / "accounts.txt").read_text(), "root:first\n")
         self.assertEqual((STATE / "accounts.txt").stat().st_mode & 0o777, 0o600)
         self.assertEqual(sorted(x.name for x in ANSWERS.rglob("*")), ["bin", "ps"])
-        self.assertEqual(int(names["/etc/group"][6]), WHEN)
+        # The tree's date stays, and a file it does not name has the folder's.
+        self.assertEqual(int(names["/etc/shadow"][6]), WHEN)
+        self.assertEqual(int(names["/etc/group"][6]), WHEN + 60)
 
     def test_accounts_and_state_stay_over_restarts(self) -> None:
         self.starts(str(self.device))
@@ -236,6 +240,8 @@ class Starts(unittest.TestCase):
         self.refused("points to a file of the container")
         (self.device / "fs.pickle.dist").write_bytes(b"no tree")
         self.refused("fs.pickle.dist")
+        self.tree(folder("etc", program(Path("a class"))))
+        self.refused("which is no part of a file tree")
 
     def test_a_command_about_the_machine_needs_an_answer(self) -> None:
         self.tree(folder("bin", program("dmesg")))
