@@ -11,6 +11,7 @@ import unittest
 WORK = tempfile.mkdtemp()
 TREE = os.path.join(WORK, "fs.pickle")
 os.environ["COWRIE_HONEYPOT_DOWNLOAD_PATH"] = WORK
+os.environ["COWRIE_HONEYPOT_STATE_PATH"] = WORK
 os.environ["COWRIE_HONEYPOT_CONTENTS_PATH"] = "honeyfs.dist"
 os.environ["COWRIE_HONEYPOT_TXTCMDS_PATH"] = "txtcmds.dist"
 os.environ["COWRIE_HONEYPOT_INTERNET_FACING_IP"] = "192.0.2.42"
@@ -24,6 +25,7 @@ subprocess.run(  # noqa: S603 - the image's own script
     check=True,
 )
 
+from cowrie.commands import server  # noqa: E402
 from cowrie.shell import fs  # noqa: E402
 from cowrie.shell.protocol import HoneyPotInteractiveProtocol  # noqa: E402
 from cowrie.test.fake_server import FakeAvatar, FakeServer  # noqa: E402
@@ -76,6 +78,10 @@ class ServerCommands(unittest.TestCase):
         old, new = self.says("ifconfig"), self.says("ip addr show")
         card = re.search(r"HWaddr (\S+)", old)[1]
         self.assertIn(f"link/ether {card} ", new)
+        self.assertEqual(server.card("b0:7b:25", "eth0"), card)
+        self.assertNotIn(card[9:], self.says("ip neigh"))
+        self.assertEqual(server.link_local("02:00:5e:10:20:30"), "fe80::5eff:fe10:2030/64")
+        self.assertIn(server.link_local(card), new)
         for text in (old, new):
             self.assertIn("192.0.2.42", text)
         self.assertNotIn("inet", self.says("ip link").replace("link/", ""))
@@ -114,6 +120,8 @@ class ServerCommands(unittest.TestCase):
 
     def test_release(self) -> None:
         self.assertIn("Operating System: Ubuntu 22.04", self.says("hostnamectl"))
+        self.says("rm /etc/os-release")
+        self.assertIn("Operating System: Linux\n", self.says("hostnamectl"))
 
 
 if __name__ == "__main__":

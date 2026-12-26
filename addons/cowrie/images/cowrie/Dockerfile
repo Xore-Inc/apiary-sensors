@@ -51,6 +51,11 @@ WORKDIR /cowrie/cowrie-git
 # for the two regressions that scoping prevents.
 COPY txtcmds_priority_patch.py /tmp/txtcmds_priority_patch.py
 RUN python3 /tmp/txtcmds_priority_patch.py && rm /tmp/txtcmds_priority_patch.py
+# A downloaded program for this processor starts, judged by its header; nothing
+# is run. See program.py.
+COPY program.py program_patch.py /tmp/
+RUN python3 /tmp/program_patch.py /tmp/program.py \
+ && rm /tmp/program.py /tmp/program_patch.py
 # Commands of a server that cowrie does not have; see the module's docstring.
 COPY server_commands.py server_commands_patch.py /tmp/
 RUN python3 /tmp/server_commands_patch.py /tmp/server_commands.py \
@@ -78,6 +83,16 @@ RUN python3 /tmp/exec_reply_patch.py && rm /tmp/exec_reply_patch.py
 COPY account_auth.py account_files.py account_auth_patch.py /tmp/
 RUN python3 /tmp/account_auth_patch.py /tmp/account_auth.py \
  && rm /tmp/account_auth.py /tmp/account_files.py /tmp/account_auth_patch.py
+# Record why a session ended and why a download failed; a download without
+# data is a failed one. See the patch's docstring.
+COPY outcome_patch.py /tmp/outcome_patch.py
+RUN python3 /tmp/outcome_patch.py && rm /tmp/outcome_patch.py
+# A signed-in visitor who keeps typing is not cut off any more.
+COPY idle_patch.py /tmp/idle_patch.py
+RUN python3 /tmp/idle_patch.py && rm /tmp/idle_patch.py
+# A login no longer copies the whole file tree; see the patch's docstring.
+COPY tree_patch.py /tmp/tree_patch.py
+RUN python3 /tmp/tree_patch.py && rm /tmp/tree_patch.py
 
 # #4460: the dependencies come from requirements.cowrie.lock, a hash-pinned
 # lock of upstream's requirements.txt at the commit above
@@ -144,10 +159,22 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py \
 ENV PYTHONPATH="/cowrie/cowrie-git/src"
 RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 
+# Behaviour of tree_patch.py in the cowrie just built.
+COPY tests/tree_image_check.py /tmp/tree_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/tree_image_check.py && rm /tmp/tree_image_check.py
+# Behaviour of program_patch.py in the cowrie just built.
+COPY tests/program_image_check.py /tmp/program_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/program_image_check.py \
+ && rm /tmp/program_image_check.py
 # Behaviour of server_commands.py in the cowrie just built.
 COPY tests/server_commands_image_check.py /tmp/server_commands_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/server_commands_image_check.py \
  && rm /tmp/server_commands_image_check.py
+# Behaviour of outcome_patch.py and idle_patch.py in the cowrie just built, on loopback only,
+# including a TFTP transfer of several blocks.
+COPY tests/outcome_image_check.py /tmp/outcome_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/outcome_image_check.py \
+ && rm /tmp/outcome_image_check.py
 
 # Behaviour of device.py in the cowrie just built, with a made-up device.
 COPY tests/device_image_check.py /tmp/device_image_check.py
@@ -164,6 +191,10 @@ RUN chmod +x \
       /cowrie/cowrie-git/bin/entrypoint.sh \
       /cowrie/cowrie-git/bin/gen-dynamic-txtcmds.py \
       /cowrie/cowrie-git/bin/healthcheck-probe.py
+
+# The stack mounts a tmpfs here. It takes the mode of this folder: without the
+# folder a container that is started a second time gets 0755 and cannot write.
+RUN mkdir -m 1777 /cowrie/cowrie-git/txtcmds
 
 RUN chown -R cowrie:cowrie /cowrie
 
@@ -194,5 +225,5 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /cowrie/cowrie-git
 USER cowrie
 
-EXPOSE 2222 2223
+EXPOSE 2222 2223 2224 2225
 ENTRYPOINT ["/cowrie/cowrie-git/bin/entrypoint.sh"]

@@ -1,6 +1,6 @@
 # Canarytoken live-fire checklist
 
-Catalogued in [`docs/DECEPTION-EXTENSIONS.md`](../../../docs/DECEPTION-EXTENSIONS.md)'s
+Catalogued in [`docs/DECEPTION-EXTENSIONS.md`](https://github.com/Xore-Inc/APIARY/blob/main/docs/DECEPTION-EXTENSIONS.md)'s
 Canarytokens row, alongside [`docs/SENSORS.md`](../../../docs/SENSORS.md)'s description of the
 stack this exercises.
 

@@ -198,7 +198,7 @@ class AccountList:
         self._log.info("account added by login_policy.py: {user}", user=user)
         try:
             account_files.appear(user, password, honeyfs)
-        except (OSError, ValueError) as error:
+        except Exception as error:  # e.g. a damaged passwd line: the login goes on
             self._log.error(
                 "{user} is not in the decoy's passwd: {error}", user=user, error=str(error)
             )
