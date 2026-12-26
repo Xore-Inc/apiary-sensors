@@ -37,6 +37,7 @@ import (
 )
 
 type event struct {
+	labFields
 	Time    string `json:"time"`
 	Sensor  string `json:"sensor"`
 	Persona string `json:"persona_id"`
@@ -775,6 +776,7 @@ func classify(path string) string {
 }
 
 type server struct {
+	labState
 	log       *logger
 	sensor    string
 	serverHdr string
@@ -887,7 +889,9 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// event that gets logged either way.
 	s.observeLaundering(r, &e, string(body))
 
-	if s.tarpitEnabled && tarpitCategory(e.Category) {
+	if s.labServe(w, r, &e, body) {
+		// A lab build answered from its fixture.
+	} else if s.tarpitEnabled && tarpitCategory(e.Category) {
 		e.Status = http.StatusOK
 		e.Tarpitted = true
 		// A tarpit is the absence of a decision: the request was slowed
@@ -1240,6 +1244,8 @@ func main() {
 			)
 		}(),
 	}
+
+	s.labInit()
 
 	srv := &http.Server{
 		Handler:           s,
