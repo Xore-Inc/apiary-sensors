@@ -31,7 +31,8 @@ Logins: `auth_class = AccountList` accepts one password per account from
 2000). A missing file is generated once at random; an edit applies to the next login without a
 restart. The file is private to the installation, never commit it. An installation can add accounts
 by rules of its own in `login_policy.py` next to it, a file that must belong to root; see
-`account_auth.py`.
+`account_auth.py`. Every account also exists in the decoy's own `/etc/passwd` and `/home`
+(`account_files.py`, run at start and for an account added later).
 
 ## What the events say
 

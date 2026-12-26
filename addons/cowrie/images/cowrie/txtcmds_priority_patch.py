@@ -86,11 +86,12 @@ NEW = """    def getCommand(self, cmd, paths, cwd):
             # faithful stand-in for an argument-insensitive informational
             # command. uname (persona rendered from cowrie.cfg's [shell]
             # keys) and dd (operand parsing + input_data capture) both
-            # regress if a canned overlay outranks them.
+            # regress if a canned overlay outranks them. The overlay of id
+            # describes root, so other accounts get the builtin.
             if "/" not in cmd and cmd in (
                 "free", "id", "last", "lspci", "netstat",
                 "ps", "uptime", "w", "who",
-            ):
+            ) and (cmd != "id" or self.user.uid == 0):
                 txtcmds_path = CowrieConfig.get("honeypot", "txtcmds_path", fallback="")
                 if txtcmds_path:
                     for prefix in ("bin", "usr/bin", "sbin", "usr/sbin"):

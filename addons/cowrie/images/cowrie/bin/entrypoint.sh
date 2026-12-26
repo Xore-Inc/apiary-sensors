@@ -81,11 +81,18 @@ if [ ! -f "$FS_PICKLE" ]; then
   cp "$FS_PICKLE_DIST" "$FS_PICKLE"
 fi
 
+# Sample values of the public repository become this installation's own.
+/cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/fill-examples.py "$HONEYFS_DIR" \
+  /cowrie/cowrie-git/var/lib/cowrie/.example-values.key
+
+# Every account that can sign in exists in the decoy's passwd and /home.
+/cowrie/cowrie-env/bin/python3 -m cowrie.core.account_files "$HONEYFS_DIR"
+
 # Always re-merge honeyfs into fs.pickle, seeded or not -- picks up
 # anything the honeyfs-implant service wrote since this container's last
 # boot. Cheap and idempotent (bin/sync-fs.py is pure stdlib, no cowrie
 # dependencies, and only touches nodes that actually changed).
-/cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py "$FS_PICKLE" "$HONEYFS_DIR"
+/cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/sync-fs.py "$FS_PICKLE" "$HONEYFS_DIR" "$HONEYFS_DIST" "$TXTCMDS_DIR"
 
 # Clear the implant-pending marker (if honeyfs-implant set one to force
 # this restart via autoheal) now that the fresh content is indexed --
