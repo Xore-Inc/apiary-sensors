@@ -39,6 +39,11 @@ stack:
   resources:
     cpus: "1.0"
     memory: 256M
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
   pause_reason: standalone OPC UA decoy, no dependents (scripts/honeypot-pause.sh)
 ports:
   # No public side yet: `public: 4840` and `attribution: proxy-protocol` are added when the
