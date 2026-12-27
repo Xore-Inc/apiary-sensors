@@ -1,0 +1,226 @@
+"""The network side: the PROXY header, limits on connections, sizes and time, and one message at
+a time into the protocol. A message's size is checked from its first eight bytes, before anything
+of its body is read."""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import secrets
+import struct
+
+from asyncua import ua
+from asyncua.common.connection import TransportLimits
+from asyncua.common.utils import Buffer, ServiceError
+from asyncua.ua.ua_binary import header_from_binary, struct_from_binary, uatcp_to_binary
+from eventlog import source_key
+from processor import MAX_RESPONSE, Processor, clean
+
+MAX_MESSAGE = 64 << 10  # one chunk
+MAX_REQUEST = 128 << 10  # a request sent in several chunks
+TYPES = (b"HEL", b"OPN", b"MSG", b"CLO")
+
+
+class Limits:
+    connections = 64
+    per_source = 8
+    sessions = 50
+    sessions_per_source = 4
+    header_seconds = 10.0  # for the PROXY header and the Hello
+    message_seconds = 30.0  # for the body of a message once announced
+    idle_seconds = 120.0
+    life_seconds = 600.0
+    messages = 1000  # per connection
+
+
+def transport_limits() -> TransportLimits:
+    """The library's limits, which also cut its answers into chunks. Requests are bounded here."""
+    return TransportLimits(
+        max_recv_buffer=MAX_MESSAGE,
+        max_send_buffer=MAX_MESSAGE,
+        max_chunk_count=10,
+        max_message_size=MAX_RESPONSE + MAX_MESSAGE,
+    )
+
+
+async def read_proxy(reader: asyncio.StreamReader) -> tuple[str, int]:
+    """The visitor's address from the PROXY v1 line portbridge puts first."""
+    line = await reader.readuntil(b"\r\n")
+    fields = line[:-2].split(b" ")
+    if (
+        len(line) > 107
+        or len(fields) != 6
+        or fields[0] != b"PROXY"
+        or fields[1] not in (b"TCP4", b"TCP6")
+    ):
+        raise ValueError("no PROXY line")
+    address = ipaddress.ip_address(fields[2].decode("ascii"))
+    port = int(fields[4])
+    if not 0 <= port <= 65535:
+        raise ValueError("port out of range")
+    return str(address), port
+
+
+class Adapter:
+    """What the protocol writes to: the connection, with the visitor's address as its peer."""
+
+    def __init__(self, writer: asyncio.StreamWriter, peer: tuple[str, int]) -> None:
+        self.writer, self.peer = writer, peer
+
+    def get_extra_info(self, name: str, default=None):
+        return self.peer if name == "peername" else self.writer.get_extra_info(name, default)
+
+    def write(self, data: bytes) -> None:
+        self.writer.write(data)
+
+
+class Front:
+    def __init__(self, server, log, proxy: bool, limits: Limits | None = None) -> None:
+        self.server, self.log, self.proxy = server, log, proxy
+        self.limits = limits or Limits()
+        self.open: dict[str, int] = {}
+        self.total = 0
+        self.processors: dict[Processor, str] = {}
+
+    def _allow_session(self, key: str):
+        def allow() -> bool:
+            with_session = [k for p, k in self.processors.items() if p.session is not None]
+            return (
+                len(with_session) < self.limits.sessions
+                and with_session.count(key) < self.limits.sessions_per_source
+            )
+
+        return allow
+
+    async def serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        session, peer = secrets.token_hex(6), ("", 0)
+
+        def report(event: dict) -> None:
+            self.log.emit({"src_ip": peer[0], "src_port": peer[1], "session": session, **event})
+
+        key = None
+        try:
+            async with asyncio.timeout(self.limits.header_seconds):
+                if self.proxy:
+                    peer = await read_proxy(reader)
+                else:
+                    peer = writer.get_extra_info("peername")[:2]
+            if (
+                self.total >= self.limits.connections
+                or self.open.get(source_key(peer[0]), 0) >= self.limits.per_source
+            ):
+                report({"event": "rejected", "reason": "too many connections"})
+                return
+            key = source_key(peer[0])
+            self.total += 1
+            self.open[key] = self.open.get(key, 0) + 1
+            async with asyncio.timeout(self.limits.life_seconds):
+                await self._talk(reader, writer, peer, key, report)
+        except asyncio.IncompleteReadError as error:
+            if error.partial:
+                report({"event": "aborted", "reason": "connection ended inside a message"})
+        except TimeoutError:
+            report({"event": "aborted", "reason": "too slow or too long"})
+        except (ValueError, asyncio.LimitOverrunError) as error:
+            report({"event": "opcua_malformed", "reason": clean(error)})
+        except (ConnectionError, OSError):
+            pass
+        except Exception as error:  # a visitor's bytes must never end the server
+            report({"event": "handler_error", "reason": clean(type(error).__name__)})
+        finally:
+            if key is not None:
+                self.total -= 1
+                self.open[key] -= 1
+                if not self.open[key]:
+                    del self.open[key]
+            writer.close()
+
+    async def _talk(self, reader, writer, peer, key, report) -> None:
+        processor = Processor(
+            self.server.iserver,
+            Adapter(writer, peer),
+            transport_limits(),
+            self._allow_session(key),
+            report,
+        )
+        processor.set_policies(self.server._policies)
+        self.processors[processor] = key
+        pending = 0  # bytes of a request still arriving in chunks
+        try:
+            for n in range(self.limits.messages):
+                wait = self.limits.header_seconds if n == 0 else self.limits.idle_seconds
+                async with asyncio.timeout(wait):
+                    head = await reader.readexactly(8)
+                kind, chunk, size = struct.unpack("<3scI", head)
+                if (
+                    kind not in TYPES
+                    or chunk not in (b"F", b"C", b"A")
+                    or (n == 0 and kind != b"HEL")
+                ):
+                    self._error(writer, ua.StatusCodes.BadTcpMessageTypeInvalid)
+                    report(
+                        {
+                            "event": "opcua_malformed",
+                            "reason": "not an OPC UA message",
+                            "bytes": clean(head.hex()),
+                        }
+                    )
+                    return
+                pending += size
+                if not 8 < size <= MAX_MESSAGE or pending > MAX_REQUEST:
+                    self._error(writer, ua.StatusCodes.BadTcpMessageTooLarge)
+                    report(
+                        {"event": "rejected", "reason": "announced size too large", "size": size}
+                    )
+                    return
+                async with asyncio.timeout(self.limits.message_seconds):
+                    body = await reader.readexactly(size - 8)
+                buffer = Buffer(head + body)
+                about = self._hello(buffer.copy()) if kind == b"HEL" else {}
+                try:
+                    # (The header reader takes its bytes off the buffer.)
+                    going = await processor.process(header_from_binary(buffer), buffer)
+                except (ua.UaError, ua.UaStatusCodeError, ServiceError) as error:
+                    code = getattr(error, "code", ua.StatusCodes.BadDecodingError)
+                    self._error(writer, code)
+                    report(
+                        {
+                            **self._channel(kind, about),
+                            "event": "rejected",
+                            "status": clean(ua.StatusCode(code).name),
+                        }
+                    )
+                    return
+                if kind == b"HEL":
+                    report(about)
+                elif kind == b"OPN" or kind == b"CLO":
+                    report(self._channel(kind, about))
+                if not going:
+                    return
+                if chunk != b"C":
+                    pending = 0
+                async with asyncio.timeout(self.limits.message_seconds):
+                    await writer.drain()
+            report({"event": "rejected", "reason": "too many messages on one connection"})
+        finally:
+            del self.processors[processor]
+            await processor.close()
+
+    def _channel(self, kind: bytes, about: dict) -> dict:
+        """The event of a message the library handles itself, beside the service requests."""
+        names = {b"OPN": "OpenSecureChannel", b"CLO": "CloseSecureChannel"}
+        if kind not in names:
+            return about or {"event": "rejected", "operation": kind.decode()}
+        return {"event": "opcua_request", "operation": names[kind], "status": "Good"}
+
+    def _hello(self, buffer: Buffer) -> dict:
+        try:
+            header_from_binary(buffer)
+            url = struct_from_binary(ua.Hello, buffer).EndpointUrl
+        except Exception:
+            url = ""
+        return {"event": "hello", "endpoint_url": clean(url or "")}
+
+    def _error(self, writer: asyncio.StreamWriter, code: int) -> None:
+        message = ua.ErrorMessage(ua.StatusCode(code), "")
+        writer.write(uatcp_to_binary(ua.MessageType.Error, message))

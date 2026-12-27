@@ -1,0 +1,3 @@
+# The OPC UA protocol library (FreeOpcUa asyncua, LGPL-3.0-or-later, see NOTICE),
+# installed unchanged from PyPI. After a change run scripts/python-locks.sh --write.
+asyncua==3.0.1

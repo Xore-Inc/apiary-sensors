@@ -5,3 +5,4 @@ addons/elasticpot/images/elasticpot/requirements.elasticpot.txt
 addons/tanner/images/tanner/requirements.tanner.txt
 addons/snare/images/snare/requirements.snare.txt --no-annotate
 addons/mailoney/images/mailoney/requirements.mailoney.txt
+addons/opcua/images/opcua/requirements.opcua.txt
