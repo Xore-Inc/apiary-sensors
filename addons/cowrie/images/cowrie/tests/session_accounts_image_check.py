@@ -115,6 +115,8 @@ class Session(unittest.TestCase):
                 self.assertRegex(run(b"ls -la /home/visitor"), r"visitor +visitor .*\.bashrc")
                 self.assertRegex(run(b"ls -l /home"), r"visitor +visitor .* visitor")
                 self.assertIn("fi", run(b"cat ~/.bashrc"))
+                self.assertIn("/home/visitor", run(b"pwd"))
+                self.assertIn(".bashrc", run(b"ls -a ~"))
                 size = run(b"ls -l /etc/passwd").split()[4]
                 self.assertEqual(run(b"wc -c < /etc/passwd").split()[0], size)
 

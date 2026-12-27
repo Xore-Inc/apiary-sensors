@@ -225,8 +225,8 @@ def own_directory(node: list, name: str) -> list | None:
     return new
 
 
-def join(fs: HoneyPotFilesystem, lines: dict[str, list[str]], honeyfs: Path) -> None:
-    """Show these files, and a home for every new account, in one session. Only
+def join(fs: HoneyPotFilesystem, lines: dict[str, list[str]]) -> None:
+    """Show these files, and a home for every account, in one session. Only
     the few nodes on the way are copied; the shared tree stays as it is."""
     root = [*fs.fs[:7], list(fs.fs[7]), *fs.fs[8:]]
     etc, homes = own_directory(root, "etc"), own_directory(root, "home")
@@ -237,10 +237,9 @@ def join(fs: HoneyPotFilesystem, lines: dict[str, list[str]], honeyfs: Path) -> 
         if old is not None:
             data = ("\n".join(text) + "\n").encode()
             etc[7][etc[7].index(old)] = [*old[:4], len(data), *old[5:7], data, *old[8:9], None]
-    before = {line.split(":")[0] for line in read(honeyfs / "etc/passwd")}
     for line in lines["passwd"]:
-        user, _, uid, gid = line.split(":")[:4]
-        if user in before or homes is None or child(homes, user) is not None:
+        user, _, uid, gid, _, home = line.split(":")[:6]
+        if homes is None or home != f"/home/{user}" or child(homes, user) is not None:
             continue
         files = [
             [f.name, 2, int(uid), int(gid), f.stat().st_size, 0o100644, SET_UP, f.read_bytes()]

@@ -97,8 +97,7 @@ EDITS: dict[str, list[tuple[str, str, int]]] = {
             "        self.fs = fs.HoneyPotFilesystem(self.arch, home)\n",
             "        self.fs = fs.HoneyPotFilesystem(self.arch, home)\n"
             "        if self.accounts is not None:\n"
-            '            honeyfs = Path(CowrieConfig.get("honeypot", "contents_path"))\n'
-            "            account_files.join(self.fs, self.accounts, honeyfs)\n",
+            "            account_files.join(self.fs, self.accounts)\n",
             1,
         ),
     ],
@@ -182,6 +181,7 @@ EDITS: dict[str, list[tuple[str, str, int]]] = {
             "        self.accounts: dict[str, list[str]] | None = None\n",
             1,
         ),
+        ('if pathspec.startswith("~/"):', 'if pathspec == "~" or pathspec.startswith("~/"):', 1),
         # A session with accounts of its own still shares the other files.
         (
             "if f is None or (self.fs is _prepared and not self._private_fs):",
