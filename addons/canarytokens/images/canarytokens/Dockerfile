@@ -131,6 +131,11 @@ RUN grep -qF '"pydantic[email]==2.13.4"' pyproject.toml \
 # A patched module that does not load stops the build, not the running service.
 RUN CANARY_PUBLIC_IP=127.0.0.1 CANARY_WG_PRIVATE_KEY_SEED=not-a-key CANARY_DOMAINS=build.invalid CANARY_NXDOMAINS=build.invalid CANARY_PUBLIC_DOMAIN=build.invalid \
     uv run --no-sync python -c "import canarytokens.kubeconfig"
+# Behaviour of kube_channel_patch.py in the program just built.
+COPY tests/kube_channel_image_check.py /tmp/kube_channel_image_check.py
+RUN CANARY_PUBLIC_IP=127.0.0.1 CANARY_WG_PRIVATE_KEY_SEED=not-a-key CANARY_DOMAINS=build.invalid CANARY_NXDOMAINS=build.invalid CANARY_PUBLIC_DOMAIN=build.invalid \
+    PYTHONPATH=/srv uv run --no-sync python /tmp/kube_channel_image_check.py \
+ && rm /tmp/kube_channel_image_check.py
 
 # /logs is a bind-mount point for the adapter's own output, not written to
 # by canarytokens itself (frontend/switchboard log to stdout/stderr, picked
