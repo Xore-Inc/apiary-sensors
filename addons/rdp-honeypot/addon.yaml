@@ -9,7 +9,7 @@ description: >-
   RDP decoy: connection cookies, requested security protocols and offered credentials.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-rdp-honeypot@sha256:256a18e3a47efa71fb8f2e82687eea71cd855e72ffa482a8bb4ac3fa2a82434a
+  ref: ghcr.io/xore-inc/honeypot-rdp-honeypot@sha256:2ccea2942ebdf32c500da448edddaaf270ca94a50a6963737aae82235b0e2bbd
   source: addons/rdp-honeypot/images/rdp-honeypot
 stack:
   name: sensor-rdp

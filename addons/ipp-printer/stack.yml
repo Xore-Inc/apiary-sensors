@@ -8,7 +8,7 @@
 # - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
 services:
   ipp-printer:
-    image: ghcr.io/xore-inc/honeypot-ipp-printer@sha256:5a73104f5dbc57a218509e43ea63c4a38bab3a1c61a06a1e86127cda13bce3f9
+    image: ghcr.io/xore-inc/honeypot-ipp-printer@sha256:3a41d963c8c78c69e79f5f0bfdd17bcdf7eff6d48f6f8e92885f6d9139ee7082
     ports:
     - target: 631
       published: 19631

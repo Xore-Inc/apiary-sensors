@@ -8,7 +8,7 @@ description: >-
   Telnet decoy: a second machine from cowrie's image, described by a private folder of the installation.
 issues: [3219]
 image:
-  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:9dba172f6b63961511a239e6313acb23a2f4e104645a3aa12ee88a5d37a4f937
+  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:e9b32bf12d7950ed46ee5efd042a998bc50092fc31149531108a52ff7744a867
   source: addons/cowrie/images/cowrie
 stack:
   name: sensor-cowrie-2
