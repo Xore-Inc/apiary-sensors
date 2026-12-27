@@ -7,15 +7,16 @@ import (
 	"strings"
 )
 
+var scheme = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
+
 // authority gives where the user part and the host of an address lie: up to
 // the first / ? or #. A password typed with one of these is still found, by a
 // port that is no number.
 func authority(target string) (start, at int, found bool) {
-	start = strings.Index(target, "://")
-	if start < 0 {
+	start = len(scheme.FindString(target))
+	if start == 0 { // only a path; an address inside it is part of what was asked for
 		return 0, 0, false
 	}
-	start += len("://")
 	rest := target[start:]
 	end := strings.IndexAny(rest, "/?#")
 	if end < 0 {

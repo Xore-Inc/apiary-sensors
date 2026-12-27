@@ -27,6 +27,9 @@ func TestASignInInTheAddress(t *testing.T) {
 		{"/a?USR=admin&pwd=p%26w", "/a?USR=&pwd=", "admin", "p&w"},
 		{"rtsp://a:b@cam/?user=c&pass=d", "rtsp://cam/?user=&pass=", "a", "b"},
 		{"/user/pass", "/user/pass", "", ""},
+		{"/x?u=http://a:b@c/", "/x?u=http://a:b@c/", "", ""},
+		{"/x?u=rtsp://h:abc/y@z", "/x?u=rtsp://h:abc/y@z", "", ""},
+		{"rtsp://cam/x?u=http://a:b@c/", "rtsp://cam/x?u=http://a:b@c/", "", ""},
 	} {
 		if path, user, password := signIn(c.target); path != c.path || user != c.user || password != c.password {
 			t.Errorf("%q: %q %q %q", c.target, path, user, password)
