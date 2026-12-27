@@ -1,0 +1,91 @@
+# opcua: an OPC UA endpoint on TCP 4840 (APIARY-4471). Our own sensor on the asyncua library
+# (LGPL-3.0-or-later, see NOTICE). Disabled until CI has published its image and the platform has its
+# port and log folder; `repin`, then `enable`.
+apiVersion: apiary.addon/v1
+name: opcua
+kind: sensor
+status: disabled
+description: >-
+  OPC UA decoy: a small data server of a water intake with two read-only values. Discovery,
+  browse and read; writes are denied, and no device stands behind it.
+issues: [4471]
+image:
+  ref: ghcr.io/xore-inc/honeypot-opcua@sha256:df50de5634cd12b6e9f589875342fb6993ed60bbb457428f43bfdfe8f9c1edc4
+  source: addons/opcua/images/opcua
+stack:
+  name: sensor-opcua
+  service: opcua
+  subnet: 10.200.53.0/24
+  header: |
+    APIARY-4471: the OPC UA endpoint on TCP 4840, pinned to the homeserver.
+
+    - The VPS portbridge will map public 4840 to 10.8.0.2:19840 and prepend a PROXY header, so
+      events carry the visitor's address. home-swarm-host-guard.sh drops NEW flows to 19840
+      unless they come from the VPS hub on wg0.
+    - Runs as 65534 with cap_drop ALL and read_only; it opens no connection of its own.
+  environment:
+    LISTEN_ADDR: :4840
+    LOG_PATH: /var/log/honeypot/opcua.json
+    PROXY_PROTOCOL: '1'
+    TZ: Europe/Berlin
+  read_only: true
+  cap_drop: [ALL]
+  healthcheck:
+    test: [CMD, /venv/bin/python, -I, -c, "import socket; socket.create_connection(('127.0.0.1', 4840), 3).close()"]
+    interval: 30s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
+  resources:
+    cpus: "1.0"
+    memory: 384M
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
+  pause_reason: standalone OPC UA decoy, no dependents (scripts/honeypot-pause.sh)
+ports:
+  # No public side yet: `public: 4840` and `attribution: proxy-protocol` are added when the
+  # route is approved, so that no deploy on the edge can open it before.
+  - proto: tcp
+    host: 19840
+    container: 4840
+logs:
+  dir: opcua
+  file: opcua.json
+ingest:
+  read_from: raw
+  index: honeypot-v2
+  persona:
+    persona_id: rheinwerk-water-intake-gw
+    site_id: rheinwerk-intake
+    asset_id: gw-intake-01
+    organization: Rheinwerk Municipal Water
+enrichment:
+  roster: none
+dashboard:
+  kind: OPC UA server
+  what: "OPC UA: who asked which service, which nodes were browsed or read, and what was tried against them"
+  protocols: [opcua]
+  ingress: [portbridge]
+  columns:
+    - {header: event, field: event, mono: true}
+    - {header: service, field: operation, mono: true}
+    - {header: status, field: status, badge: info}
+    - {header: items, field: items}
+    - {header: bad items, field: results_bad}
+    - {header: nodes, field: node_ids, mono: true}
+    - {header: client, field: application_uri, mono: true}
+    - {header: user, field: username}
+  artefacts: []
+  tops:
+    - {label: services asked for, field: operation}
+    - {label: client programs, field: application_uri}
+    - {label: nodes asked for, field: node_ids}
+    - {label: user names, field: username}
+  measures:
+    - {label: requests, match: {eq: {field: event, values: [opcua_request]}}}
+    - {label: answered, match: {eq: {field: status, values: [Good]}}}
+    - {label: refused, match: {eq: {field: status, values: [BadServiceUnsupported, BadUserAccessDenied, BadIdentityTokenRejected, BadTooManyOperations, BadTooManySessions, BadResponseTooLarge]}}}
+    - {label: items denied or unknown, match: {eq: {field: item_status, values: [BadUserAccessDenied, BadNodeIdUnknown]}}}

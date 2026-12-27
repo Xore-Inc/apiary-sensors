@@ -10,7 +10,7 @@ description: >-
   with another persona; also the relay target of the sonicwall-sma decoy.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-http-honeypot@sha256:ed65fa1fdeb663ec45929aafbda9c20fac8da185d60b96fa2f4fe486052811d4
+  ref: ghcr.io/xore-inc/honeypot-http-honeypot@sha256:cf22ec6f2e4b25831cab6e7302b591f67e6d465aaf3061d18c79160d6ebca471
   source: addons/http-honeypot/images/http-honeypot
 stack:
   name: sensor-api-honeypot
