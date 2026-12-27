@@ -190,7 +190,8 @@ run_pass() {
   python3 "$src_root/tools/golden/golden.py" simulate-body "$work/filebeat.ndjson" >"$work/body.json"
   curl -fsS -X POST "$es_url/_ingest/pipeline/geoip-honeypot/_simulate" -H 'Content-Type: application/json' \
     --data-binary "@$work/body.json" >"$work/response.json" || fail "_simulate failed for $name"
-  python3 "$src_root/tools/golden/golden.py" documents "$work/response.json" >"$work/expected.ndjson"
+  python3 "$src_root/tools/golden/golden.py" documents "$work/response.json" \
+    "$work/filebeat.ndjson" "$setup" >"$work/expected.ndjson"
 }
 
 # The released result against what this checkout makes of the same logs.
@@ -226,13 +227,13 @@ for name in "${names[@]}"; do
   work="$tmp/work/$name"
   in_lines=$(cat "$work"/logs/*/* | grep -c . || true)
   out_lines=$(grep -c . "$work/filebeat.ndjson" || true)
-  [ "$in_lines" = "$out_lines" ] || {
+  python3 "$src_root/tools/golden/golden.py" coverage "$work/filebeat.ndjson" "$work/logs" || {
     echo "FAIL: $name: $in_lines input lines, $out_lines events" >&2
     status=1
   }
   doc_lines=$(grep -c . "$work/expected.ndjson" || true)
-  if [ "$doc_lines" != "$in_lines" ] || [ "$doc_lines" = 0 ] || grep -q '"_golden_error"' "$work/expected.ndjson"; then
-    fail "$name: $in_lines input lines, $doc_lines documents, or a document the pipeline refused"
+  if [ "$doc_lines" != "$out_lines" ] || [ "$doc_lines" = 0 ] || grep -q '"_golden_error"' "$work/expected.ndjson"; then
+    fail "$name: $out_lines events, $doc_lines documents, or a document the pipeline refused"
   fi
   [ ! -f "$g/../golden-meaning.json" ] || compare_meaning "$name"
 
