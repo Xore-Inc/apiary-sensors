@@ -37,20 +37,20 @@ services:
   cowrie:
     image: ghcr.io/xore-inc/honeypot-cowrie@sha256:7335d6b8aaf75ec15444e6f2a822e7617185269b170a671403dcefc0ba317c67
     ports:
-    - target: 2222
-      published: 19022
-      protocol: tcp
-      mode: host
-    - target: 2223
-      published: 19023
-      protocol: tcp
-      mode: host
     - target: 2224
       published: 19122
       protocol: tcp
       mode: host
     - target: 2225
       published: 19123
+      protocol: tcp
+      mode: host
+    - target: 2222
+      published: 19022
+      protocol: tcp
+      mode: host
+    - target: 2223
+      published: 19023
       protocol: tcp
       mode: host
     volumes:
