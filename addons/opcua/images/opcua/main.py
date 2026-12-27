@@ -7,10 +7,12 @@ are made here.
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import logging
 import math
 import os
 import random
+import re
 import signal
 import time
 from datetime import UTC, datetime
@@ -26,6 +28,30 @@ APPLICATION_URI = "urn:gw-intake-01:rheinwerk:dataserver"
 NAMESPACE = "urn:rheinwerk:intake:process"
 # The persona fields are added by Filebeat (addon.yaml).
 STATIC = {"sensor": "opcua", "port": 4840}
+CUBIC_METRES_PER_HOUR = ua.EUInformation(
+    NamespaceUri="http://www.opcfoundation.org/UA/units/un/cefact",
+    UnitId=int.from_bytes(b"MQH"),
+    DisplayName=ua.LocalizedText("m\u00b3/h"),
+    Description=ua.LocalizedText("cubic metre per hour"),
+)
+
+
+# An address a client says it used: opc.tcp, a full host name or an address literal, our port.
+ASKED = re.compile(
+    r"opc\.tcp://(\[[0-9A-Fa-f:.]{2,45}\]|[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+)(?::4840)?(?:/[!-~]*)?"
+)
+
+
+def asked_address(url: str | None) -> str | None:
+    """The client's own address for the server, when an answer may carry it back, else None and
+    the answer names the gateway. It is only written back, never resolved or contacted."""
+    if not url or len(url) > 200 or not (match := ASKED.fullmatch(url)):
+        return None
+    host = match[1].strip("[]")
+    try:
+        return url if ipaddress.ip_address(host).is_global else None
+    except ValueError:  # a name: not a bracketed literal gone wrong, not numbers in another form
+        return None if match[1].startswith("[") or host.rsplit(".", 1)[-1].isdigit() else url
 
 
 def flow(now: float, noise: float) -> float:
@@ -38,10 +64,14 @@ def flow(now: float, noise: float) -> float:
 async def build() -> tuple[Server, ua.NodeId]:
     server = Server()
     await server.init()
-    # A gateway names itself, not the address it was asked at.
     server.set_endpoint(ENDPOINT)
-    server.set_match_discovery_endpoint_url(False)
+    # Discovery answers with the address the client used (OPC UA Part 4, GetEndpoints), so that
+    # it can go on from there; never with an address of this side.
     server.set_match_discovery_client_ip(False)
+    own = server.iserver._mangle_endpoint_url
+    server.iserver._mangle_endpoint_url = lambda url, params_ep_url=None, sockname=None: own(
+        url, asked_address(params_ep_url)
+    )
     server.set_server_name("Intake Data Server")
     server.application_type = ua.ApplicationType.Server
     server.product_uri = "urn:rheinwerk:intake:dataserver"
@@ -68,6 +98,15 @@ async def build() -> tuple[Server, ua.NodeId]:
         ua.QualifiedName("RawWaterFlow", index),
         ua.Variant(flow(time.time(), 0.0), ua.VariantType.Double),
     )
+    for name, content in (
+        ("EURange", ua.Range(Low=0.0, High=800.0)),
+        ("EngineeringUnits", CUBIC_METRES_PER_HOUR),
+    ):
+        await value.add_property_with_id(
+            ua.NodeId(f"Intake.RawWaterFlow.{name}", index),
+            ua.QualifiedName(name, 0),
+            ua.Variant(content, ua.VariantType.ExtensionObject),
+        )
     await intake.add_variable_with_id(
         ua.NodeId("Intake.Pump1Running", index),
         ua.QualifiedName("Pump1Running", index),
@@ -104,6 +143,15 @@ async def describe(server: Server) -> None:
         (ua.ObjectIds.Server_ServerCapabilities_LocaleIdArray, "en-US"),
     ):
         await server.get_node(ua.NodeId(node)).write_value([value], ua.VariantType.String)
+    for node, value, kind in (
+        (
+            ua.ObjectIds.Server_ServerCapabilities_MinSupportedSampleRate,
+            100.0,
+            ua.VariantType.Double,
+        ),
+        (ua.ObjectIds.Server_Auditing, False, ua.VariantType.Boolean),
+    ):
+        await server.get_node(ua.NodeId(node)).write_value(value, kind)
 
 
 async def every(seconds: float, work) -> None:

@@ -10,6 +10,8 @@ The library's default bounds are generous; the ones here fit a small server.
 
 from __future__ import annotations
 
+import struct
+
 from asyncua import ua
 from asyncua.common.utils import ServiceError
 from asyncua.server import browse_continuation
@@ -19,8 +21,10 @@ from asyncua.ua.ua_binary import nodeid_from_binary, struct_from_binary, struct_
 
 # Items in one request, bytes in one answer, unfetched browse results of one session.
 MAX_OPERATIONS = 100
-MAX_RESPONSE = 512 << 10
+MAX_RESPONSE = 384 << 10  # the largest single value, the type dictionary, is 340 KiB
 MAX_CONTINUATION_POINTS = 5
+# Written values are decoded, to be logged, only in requests up to this size.
+MAX_VALUES_BYTES = 2048
 ua_binary.MAX_RESHAPE_ELEMENTS = 100
 browse_continuation.MAX_CONTINUATION_POINTS = MAX_CONTINUATION_POINTS
 
@@ -68,6 +72,12 @@ def quality(status: ua.StatusCode | None) -> str:
 
 def request_details(name: str, body) -> dict:
     """What was asked, from a copy of the request's body after its header."""
+    if name in ("Write", "Call") and len(body) > MAX_VALUES_BYTES:
+        # The number of items leads the request; the values are not worth their decoding.
+        return {
+            "items": max(0, struct.unpack("<i", body.read(4))[0]),
+            "reason": "values not decoded",
+        }
     if name == "Read":
         items = struct_from_binary(ua.ReadParameters, body).NodesToRead or []
         return {
@@ -158,7 +168,11 @@ class Processor(UaProcessor):
     def __init__(self, iserver, transport, limits, allow_session, report) -> None:
         super().__init__(iserver, transport, limits)
         self.allow_session, self.report = allow_session, report
-        self._response, self._items = None, 0
+        self._response, self._items, self._undecoded = None, 0, False
+        # Only the channel without security is offered: a certificate sent with it means nothing
+        # and is never parsed.
+        select = self._connection.select_policy
+        self._connection.select_policy = lambda uri, certificate, mode=None: select(uri, None, mode)
 
     def send_response(self, requesthandle, seqhdr, response, msgtype=ua.MessageType.SecureMessage):
         response.ResponseHeader.RequestHandle = requesthandle
@@ -187,6 +201,7 @@ class Processor(UaProcessor):
         except Exception:  # whatever cannot be decoded is still a request
             details = {"reason": "request not decoded"}
         self._response, self._items = None, details.get("items", 0)
+        self._undecoded = details.get("reason") == "request not decoded"
         try:
             return await super().process_message(seqhdr, body)
         finally:
@@ -203,21 +218,23 @@ class Processor(UaProcessor):
         name = service_name(typeid)
         if name not in ANSWERED:
             raise ServiceError(ua.StatusCodes.BadServiceUnsupported)
+        if self._undecoded:
+            raise ServiceError(ua.StatusCodes.BadDecodingError)
         if self._items > MAX_OPERATIONS:
             raise ServiceError(ua.StatusCodes.BadTooManyOperations)
         if name == "CreateSession" and (self.session is not None or not self.allow_session()):
             raise ServiceError(ua.StatusCodes.BadTooManySessions)
         if name == "Write":
-            return self._deny_write(requesthdr, seqhdr, body)
+            return self._deny_write(requesthdr, seqhdr)
         return await super()._process_message(typeid, requesthdr, seqhdr, body)
 
-    def _deny_write(self, requesthdr, seqhdr, body) -> bool:
+    def _deny_write(self, requesthdr, seqhdr) -> bool:
         if self.session is None or not self.session.is_activated():
             raise ServiceError(ua.StatusCodes.BadSessionNotActivated)
         self._check_session_binding(requesthdr)
-        items = struct_from_binary(ua.WriteParameters, body).NodesToWrite or []
         response = ua.WriteResponse()
-        response.Results = [ua.StatusCode(ua.StatusCodes.BadUserAccessDenied) for _ in items]
+        denied = ua.StatusCode(ua.StatusCodes.BadUserAccessDenied)
+        response.Results = [denied] * self._items
         self.send_response(requesthdr.RequestHandle, seqhdr, response)
         return True
 

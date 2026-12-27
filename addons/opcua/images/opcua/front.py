@@ -1,13 +1,15 @@
 """The network side: the PROXY header, limits on connections, sizes and time, and one message at
 a time into the protocol. A message's size is checked from its first eight bytes, before anything
-of its body is read."""
+of its body is read. A source gets a share of the server's time; past it, its messages wait."""
 
 from __future__ import annotations
 
 import asyncio
 import ipaddress
 import secrets
+import socket
 import struct
+import time
 
 from asyncua import ua
 from asyncua.common.connection import TransportLimits
@@ -16,8 +18,12 @@ from asyncua.ua.ua_binary import header_from_binary, struct_from_binary, uatcp_t
 from eventlog import source_key
 from processor import MAX_RESPONSE, Processor, clean
 
-MAX_MESSAGE = 64 << 10  # one chunk
-MAX_REQUEST = 128 << 10  # a request sent in several chunks
+# A request of this server's clients is a few hundred bytes; decoding one is the work a visitor
+# can ask for, so a chunk and a whole request are small. Answers go out in larger chunks.
+MAX_REQUEST = 16 << 10
+MAX_SEND_CHUNK = 64 << 10
+# What a connection may have unsent in the kernel and in the program before the next request waits.
+SEND_BUFFER = 64 << 10
 TYPES = (b"HEL", b"OPN", b"MSG", b"CLO")
 
 
@@ -29,17 +35,21 @@ class Limits:
     header_seconds = 10.0  # for the PROXY header and the Hello
     message_seconds = 30.0  # for the body of a message once announced
     idle_seconds = 120.0
+    send_seconds = 10.0  # for an answer to be taken
     life_seconds = 600.0
     messages = 1000  # per connection
+    share = 0.1  # of each second, the work one source may keep asking for
+    burst = 0.5  # seconds of work it may ask for at once
+    sources = 4096  # remembered for their share
 
 
 def transport_limits() -> TransportLimits:
     """The library's limits, which also cut its answers into chunks. Requests are bounded here."""
     return TransportLimits(
-        max_recv_buffer=MAX_MESSAGE,
-        max_send_buffer=MAX_MESSAGE,
-        max_chunk_count=10,
-        max_message_size=MAX_RESPONSE + MAX_MESSAGE,
+        max_recv_buffer=MAX_REQUEST,
+        max_send_buffer=MAX_SEND_CHUNK,
+        max_chunk_count=MAX_RESPONSE // 8192 + 2,
+        max_message_size=MAX_RESPONSE + MAX_SEND_CHUNK,
     )
 
 
@@ -71,6 +81,8 @@ class Adapter:
         return self.peer if name == "peername" else self.writer.get_extra_info(name, default)
 
     def write(self, data: bytes) -> None:
+        if data[:3] == b"ERR":  # the code alone, without the library's own wording
+            data = data[:4] + struct.pack("<I", 16) + data[8:12] + struct.pack("<i", -1)
         self.writer.write(data)
 
 
@@ -81,6 +93,21 @@ class Front:
         self.open: dict[str, int] = {}
         self.total = 0
         self.processors: dict[Processor, str] = {}
+        self.credit: dict[str, tuple[float, float]] = {}  # seconds of work left, and when
+
+    def _spend(self, key: str, seconds: float = 0.0) -> float:
+        """Take a source's work off its share; how long it now has to wait."""
+        now, limits = time.monotonic(), self.limits
+        credit, at = self.credit.get(key, (limits.burst, now))
+        credit = min(limits.burst, credit + (now - at) * limits.share) - seconds
+        if key not in self.credit and len(self.credit) >= limits.sources:
+            self.credit = {
+                k: (c, t)
+                for k, (c, t) in self.credit.items()
+                if c + (now - t) * limits.share < limits.burst
+            }
+        self.credit[key] = (credit, now)
+        return max(0.0, -credit) / limits.share
 
     def _allow_session(self, key: str):
         def allow() -> bool:
@@ -99,6 +126,9 @@ class Front:
             self.log.emit({"src_ip": peer[0], "src_port": peer[1], "session": session, **event})
 
         key = None
+        gone = False  # the other side does not take what it was sent
+        writer.get_extra_info("socket").setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SEND_BUFFER)
+        writer.transport.set_write_buffer_limits(high=SEND_BUFFER)
         try:
             async with asyncio.timeout(self.limits.header_seconds):
                 if self.proxy:
@@ -120,6 +150,7 @@ class Front:
             if error.partial:
                 report({"event": "aborted", "reason": "connection ended inside a message"})
         except TimeoutError:
+            gone = True
             report({"event": "aborted", "reason": "too slow or too long"})
         except (ValueError, asyncio.LimitOverrunError) as error:
             report({"event": "opcua_malformed", "reason": clean(error)})
@@ -133,6 +164,16 @@ class Front:
                 self.open[key] -= 1
                 if not self.open[key]:
                     del self.open[key]
+            self._close(writer, gone)
+
+    def _close(self, writer: asyncio.StreamWriter, gone: bool) -> None:
+        """End a connection and free what it has not taken: a plain close would keep it."""
+        if gone or writer.transport.get_write_buffer_size():
+            sock = writer.get_extra_info("socket")
+            if sock is not None and sock.fileno() >= 0:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            writer.transport.abort()
+        else:
             writer.close()
 
     async def _talk(self, reader, writer, peer, key, report) -> None:
@@ -167,7 +208,7 @@ class Front:
                     )
                     return
                 pending += size
-                if not 8 < size <= MAX_MESSAGE or pending > MAX_REQUEST:
+                if not 8 < size <= MAX_REQUEST or pending > MAX_REQUEST:
                     self._error(writer, ua.StatusCodes.BadTcpMessageTooLarge)
                     report(
                         {"event": "rejected", "reason": "announced size too large", "size": size}
@@ -176,10 +217,16 @@ class Front:
                 async with asyncio.timeout(self.limits.message_seconds):
                     body = await reader.readexactly(size - 8)
                 buffer = Buffer(head + body)
+                while wait := self._spend(key):
+                    await asyncio.sleep(wait)
                 about = self._hello(buffer.copy()) if kind == b"HEL" else {}
                 try:
                     # (The header reader takes its bytes off the buffer.)
-                    going = await processor.process(header_from_binary(buffer), buffer)
+                    began = time.monotonic()
+                    try:
+                        going = await processor.process(header_from_binary(buffer), buffer)
+                    finally:
+                        self._spend(key, time.monotonic() - began)
                 except (ua.UaError, ua.UaStatusCodeError, ServiceError) as error:
                     code = getattr(error, "code", ua.StatusCodes.BadDecodingError)
                     if str(error).startswith("No matching policy"):  # the library names no status
@@ -201,7 +248,7 @@ class Front:
                     return
                 if chunk != b"C":
                     pending = 0
-                async with asyncio.timeout(self.limits.message_seconds):
+                async with asyncio.timeout(self.limits.send_seconds):
                     await writer.drain()
             report({"event": "rejected", "reason": "too many messages on one connection"})
         finally:

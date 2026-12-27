@@ -38,7 +38,7 @@ stack:
     start_period: 30s
   resources:
     cpus: "1.0"
-    memory: 256M
+    memory: 384M
   logging:
     driver: local
     options:

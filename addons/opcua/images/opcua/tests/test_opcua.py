@@ -3,10 +3,12 @@
 import asyncio
 import io
 import json
+import socket
 import struct
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from asyncua import Client, ua
@@ -14,8 +16,10 @@ from asyncua import Client, ua
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import main  # noqa: E402
-from eventlog import MAX_LINE, Budget, Logger, Rates, encode, source_key  # noqa: E402
-from front import Front, Limits  # noqa: E402
+from asyncua.ua.ua_binary import uatcp_to_binary
+from eventlog import MAX_LINE, Budget, Logger, Rates, description, encode, source_key  # noqa: E402
+from front import SEND_BUFFER, Front, Limits  # noqa: E402
+from processor import MAX_RESPONSE  # noqa: E402
 
 NS = "urn:rheinwerk:intake:process"
 
@@ -469,3 +473,322 @@ def test_a_channel_with_security_is_refused():
             assert (refused["event"], refused["operation"]) == ("rejected", "OpenSecureChannel")
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("asked", "answered"),
+    [
+        ("opc.tcp://intake.example.org:4840/", "opc.tcp://intake.example.org:4840/"),
+        ("opc.tcp://intake.example.org/any/path", "opc.tcp://intake.example.org/"),
+        ("opc.tcp://1.1.1.1:4840", "opc.tcp://1.1.1.1:4840/"),
+        ("opc.tcp://[2606:4700:4700::1111]:4840", "opc.tcp://[2606:4700:4700::1111]:4840/"),
+        ("opc.tcp://intake.example.org:1234/", None),
+        ("opc.tcp://someone@intake.example.org:4840/", None),
+        ("http://intake.example.org:4840/", None),
+        ("opc.tcp://shortname:4840/", None),
+        ("opc.tcp://10.0.0.1:4840/", None),
+        ("opc.tcp://127.1:4840/", None),
+        ("opc.tcp://[fe80::1]:4840/", None),
+        ("opc.tcp://[::::]:4840/", None),
+        ("opc.tcp://" + "a." * 200 + "org:4840/", None),
+        ("opc.tcp://intake.example.org:4840\n", None),
+        ("", None),
+    ],
+)
+def test_discovery_carries_the_clients_own_address_or_the_gateways_name(asked, answered):
+    async def run():
+        async with sensor() as (url, _, _, _, _):
+            client = Client(url)
+            await client.connect_socket()
+            await client.send_hello()
+            await client.open_secure_channel()
+            params = ua.GetEndpointsParameters()
+            params.EndpointUrl = asked
+            (endpoint,) = await client.uaclient.get_endpoints(params)
+            find = ua.FindServersParameters()
+            find.EndpointUrl = asked
+            (server,) = await client.uaclient.find_servers(find)
+            expected = answered or main.ENDPOINT
+            assert endpoint.EndpointUrl == expected
+            assert endpoint.Server.DiscoveryUrls == server.DiscoveryUrls == [expected]
+            client.disconnect_socket()
+
+    asyncio.run(run())
+
+
+def test_a_request_is_small_and_a_long_write_is_denied_without_reading_its_values():
+    async def run():
+        async with sensor() as (url, port, events, _, _):
+            assert (await talk(port, b"HELF" + struct.pack("<I", 16 * 1024 + 1))).startswith(
+                b"ERRF"
+            )
+            async with Client(url) as client:
+                index = await client.get_namespace_index(NS)
+                item = ua.WriteValue()
+                item.NodeId = ua.NodeId("Intake.Pump1Running", index)
+                item.AttributeId = ua.AttributeIds.Value
+                item.Value = ua.DataValue(ua.Variant("x" * 100, ua.VariantType.String))
+                params = ua.WriteParameters()
+                params.NodesToWrite = [item] * 40
+                codes = await client.uaclient.write(params)
+                assert [c.value for c in codes] == [ua.StatusCodes.BadUserAccessDenied] * 40
+            (write,) = [e for e in events() if e.get("operation") == "Write"]
+            assert (write["items"], write["reason"], write["results_bad"]) == (
+                40,
+                "values not decoded",
+                40,
+            )
+
+    asyncio.run(run())
+
+
+def test_a_certificate_sent_without_security_is_not_read():
+    async def run():
+        async with sensor() as (url, _, events, _, _):
+            client = Client(url)
+            await client.connect_socket()
+            await client.send_hello()
+            client.uaclient.protocol._connection.security_policy.host_certificate = (
+                b"not a certificate"
+            )
+            await client.open_secure_channel()
+            client.disconnect_socket()
+            await asyncio.sleep(0.1)
+            assert [
+                e.get("status") for e in events() if e.get("operation") == "OpenSecureChannel"
+            ] == ["Good"]
+
+    asyncio.run(run())
+
+
+def test_a_source_that_asks_for_much_work_waits_and_others_do_not():
+    front = Front(None, None, False)
+    assert front._spend("192.0.2.1") == 0
+    assert 4.5 < front._spend("192.0.2.1", 1.0) <= 5.0
+    assert front._spend("192.0.2.2", 0.01) == 0
+
+    async def run():
+        limits = Limits()
+        limits.burst, limits.share = 0.0005, 0.01
+        async with sensor(limits) as (url, _, _, front, _):
+            async with Client(url, timeout=60) as client:
+                start = asyncio.get_running_loop().time()
+                await client.nodes.server.get_children()
+                await client.nodes.server.get_children()
+                assert asyncio.get_running_loop().time() - start > 0.05
+                assert min(c for c, _ in front.credit.values()) < limits.burst
+
+    asyncio.run(run())
+
+
+def test_the_memory_of_shares_is_bounded():
+    limits = Limits()
+    limits.sources = 4
+    front = Front(None, None, False, limits)
+    for n in range(100):
+        front._spend(f"198.51.100.{n}")
+    assert len(front.credit) <= 5
+
+
+def test_a_visitor_who_takes_no_answers_is_dropped_and_nothing_stays_behind():
+    async def run():
+        limits = Limits()
+        limits.send_seconds = 0.3
+        limits.idle_seconds = 1.0
+        async with sensor(limits) as (url, port, events, front, _):
+            writers = []
+            relay = await take_nothing(port, writers)
+            client = Client(relay, timeout=20)
+            await client.connect()
+            browse = ua.BrowseParameters()
+            for _ in range(20):
+                description = ua.BrowseDescription()
+                description.NodeId = ua.NodeId(ua.ObjectIds.BaseObjectType)
+                description.ReferenceTypeId = ua.NodeId(ua.ObjectIds.References)
+                description.ResultMask = 63
+                browse.NodesToBrowse.append(description)
+            writers[0].pause()
+            tasks = [asyncio.create_task(client.uaclient.browse(browse)) for _ in range(20)]
+            for _ in range(60):
+                await asyncio.sleep(0.1)
+                if front.total == 0:
+                    break
+            assert front.total == 0 and front.open == {}
+            assert any(e["event"] == "aborted" for e in events())
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            client.disconnect_socket()
+
+    asyncio.run(run())
+
+
+async def take_nothing(port, taps, address=None):
+    """A relay whose reading from the sensor can be stopped."""
+
+    async def handle(client_reader, client_writer):
+        reader, writer = await asyncio.open_connection("127.0.0.1", port, limit=1024)
+        writer.get_extra_info("socket").setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+        if address:
+            writer.write(f"PROXY TCP4 {address} 192.0.2.1 40000 4840\r\n".encode())
+        go = asyncio.Event()
+        go.set()
+        taps.append(SimpleNamespace(pause=go.clear))
+
+        async def up():
+            while data := await client_reader.read(65536):
+                writer.write(data)
+
+        async def down():
+            while True:
+                await go.wait()
+                if not (data := await reader.read(1024)):
+                    break
+                client_writer.write(data)
+
+        await asyncio.gather(up(), down(), return_exceptions=True)
+        writer.close()
+        client_writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    return "opc.tcp://127.0.0.1:%d/" % server.sockets[0].getsockname()[1]
+
+
+@asynccontextmanager
+async def seen_as(port, address):
+    """A way to the sensor on which a stock client has the given address, as behind the relay."""
+
+    async def handle(client_reader, client_writer):
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write(f"PROXY TCP4 {address} 192.0.2.1 40000 4840\r\n".encode())
+
+        async def pipe(source, sink):
+            while data := await source.read(65536):
+                sink.write(data)
+                await sink.drain()
+            sink.close()
+
+        await asyncio.gather(
+            pipe(client_reader, writer), pipe(reader, client_writer), return_exceptions=True
+        )
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    try:
+        yield "opc.tcp://127.0.0.1:%d/" % server.sockets[0].getsockname()[1]
+    finally:
+        server.close()
+
+
+def large_browse(entries=100):
+    params = ua.BrowseParameters()
+    for _ in range(entries):
+        description = ua.BrowseDescription()
+        description.NodeId = ua.NodeId(ua.ObjectIds.BaseObjectType)
+        description.ReferenceTypeId = ua.NodeId(ua.ObjectIds.References)
+        description.ResultMask = 63
+        params.NodesToBrowse.append(description)
+    return params
+
+
+def test_another_address_is_served_in_a_stock_clients_time_while_one_floods():
+    async def run():
+        async with (
+            sensor(proxy=True) as (_, port, _, _, _),
+            seen_as(port, "198.51.100.1") as flooding,
+            seen_as(port, "192.0.2.77") as visiting,
+        ):
+
+            async def flood():
+                async with Client(flooding, timeout=60) as client:
+                    while True:
+                        try:
+                            await client.uaclient.browse(large_browse())
+                        except ua.UaStatusCodeError:
+                            pass
+
+            floods = [asyncio.create_task(flood()) for _ in range(8)]
+            await asyncio.sleep(1.0)
+            for _ in range(3):
+                async with Client(visiting) as client:  # its own default timeout
+                    index = await client.get_namespace_index(NS)
+                    node = client.get_node(ua.NodeId("Intake.RawWaterFlow", index))
+                    assert await node.read_value() > 0
+            for task in floods:
+                task.cancel()
+            await asyncio.gather(*floods, return_exceptions=True)
+
+    asyncio.run(run())
+
+
+def test_many_connections_that_read_nothing_leave_little_behind_and_are_dropped():
+    async def run():
+        limits = Limits()
+        limits.send_seconds = 1.0
+        limits.share, limits.burst = 100.0, 100.0  # the answers are the subject here
+        limits.sessions, limits.sessions_per_source = 63, 8
+        async with sensor(limits, proxy=True) as (_, port, _, front, _):
+            clients, relays, sends = [], [], []
+            for number in range(63):
+                taps = []
+                relay = await take_nothing(port, taps, f"198.51.{number // 8}.1")
+                client = Client(relay, timeout=60)
+                await client.connect()
+                clients.append(client)
+                relays.append(taps[0])
+            for client, tap in zip(clients, relays, strict=True):
+                tap.pause()
+                sends += [
+                    asyncio.create_task(client.uaclient.browse(large_browse(40))) for _ in range(6)
+                ]
+            most = 0
+            for _ in range(300):
+                await asyncio.sleep(0.1)
+                held = sum(
+                    p._transport.writer.transport.get_write_buffer_size() for p in front.processors
+                )
+                most = max(most, held)
+                if front.total == 0:
+                    break
+            assert front.total == 0
+            assert most < 63 * (MAX_RESPONSE + SEND_BUFFER)
+            for task in sends:
+                task.cancel()
+            await asyncio.gather(*sends, return_exceptions=True)
+            for client in clients:
+                client.disconnect_socket()
+
+    asyncio.run(run())
+
+
+def test_the_librarys_wording_does_not_leave_the_server():
+    async def run():
+        async with sensor() as (url, port, _, _, _):
+            hello = ua.Hello()
+            hello.EndpointUrl = url
+            frame = uatcp_to_binary(ua.MessageType.Hello, hello)
+            answer = await talk(port, frame, frame)
+            assert b"Hello" not in answer
+            assert answer[answer.index(b"ERRF") :][4:8] == struct.pack("<I", 16)
+
+    asyncio.run(run())
+
+
+def test_the_flow_has_a_unit_and_a_range():
+    async def run():
+        async with sensor() as (url, _, _, _, _), Client(url) as client:
+            index = await client.get_namespace_index(NS)
+            flow = client.get_node(ua.NodeId("Intake.RawWaterFlow", index))
+            found = {
+                (await node.read_browse_name()).Name: await node.read_value()
+                for node in await flow.get_properties()
+            }
+            assert found["EURange"].High == 800.0
+            assert found["EngineeringUnits"].UnitId == 5067080
+
+    asyncio.run(run())
+
+
+def test_a_summary_names_who_tried_and_not_the_password():
+    event = {"username": "operator", "password": "s3cret-value"}
+    text = description("ActivateSession", event)
+    assert "operator" in text and "s3cret-value" not in text
