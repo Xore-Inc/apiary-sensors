@@ -18,7 +18,7 @@
 #   events carry the attacker's address instead of the hub peer.
 services:
   endlessh:
-    image: ghcr.io/xore-inc/honeypot-endlessh-honeypot@sha256:37c79249b580c9f3266eb19a13d9e237f3e126d0efe00f42db8b08ac566b2f6e
+    image: ghcr.io/xore-inc/honeypot-endlessh-honeypot@sha256:7555cf4a849194285164353e649d55bca0605c054b9785e62728067edfd612dc
     ports:
     - target: 2222
       published: 19024
