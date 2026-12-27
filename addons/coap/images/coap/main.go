@@ -122,6 +122,17 @@ func (s *server) handle(datagram []byte, from netip.AddrPort) {
 	if a := from.Addr(); from.Port() == 0 || !(a.IsGlobalUnicast() || a.IsLoopback()) {
 		return
 	}
+	// With a relay named, only it and the health check are heard: every visitor
+	// comes through it, and no other source, forged or not, gets a reply.
+	if s.peer.IsValid() && from.Addr() != s.peer && !from.Addr().IsLoopback() {
+		return
+	}
+	// The health check is answered outside the limits, so that a flood cannot
+	// make the service look dead. Nothing from outside arrives from loopback.
+	if from.Addr().IsLoopback() && len(datagram) == 4 && string(datagram[:2]) == "\x40\x00" {
+		_ = s.send(encode(typeRST, codeEmpty, binary.BigEndian.Uint16(datagram[2:]), nil, -1, nil), from)
+		return
+	}
 	e := event{SrcIP: from.Addr().String(), SrcPort: int(from.Port()), Session: s.session(from), ReqBytes: len(datagram), source: s.source(from)}
 	m, err := parse(datagram)
 	if errors.Is(err, errNotCoAP) {
@@ -154,10 +165,6 @@ func (s *server) handle(datagram []byte, from netip.AddrPort) {
 		send(reset())
 		return
 	case m.code == codeEmpty && m.kind == typeCON: // a ping (section 4.3)
-		if from.Addr().IsLoopback() {
-			s.reply(reset(), from, len(datagram)) // the health check
-			return
-		}
 		e.Event = "ping"
 		send(reset())
 		return

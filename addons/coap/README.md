@@ -22,7 +22,8 @@ One datagram is handled at a time; message IDs are remembered for 4096 exchanges
 Log: 60 lines at once then 1 a second for one address, 600 then 20 a second in all; the rest is
 counted by kind in one `flood` line a minute. Files are set aside at 32 MiB and eight are kept.
 
-Behind the relay every datagram has the relay's address (`RELAY_PEER`), so shares are by address
+With `RELAY_PEER` set, only that address and the health check are heard. Behind the relay every
+datagram has its address, so shares are by address
 and port there. A limit for each real visitor belongs on the relay before a public route is added.
 
 ## What it logs

@@ -300,3 +300,27 @@ func TestSpecialSourcesAreNotAnswered(t *testing.T) {
 		}
 	}
 }
+
+func TestAFloodDoesNotStopTheHealthCheck(t *testing.T) {
+	h := newHarness()
+	for i := range 5000 {
+		h.ask(netip.AddrPortFrom(netip.AddrFrom4([4]byte{10, 1, byte(i >> 8), byte(i)}), 7), request(typeCON, codeGET, 1, nil, "temp"))
+	}
+	if h.ask(netip.MustParseAddrPort("127.0.0.1:5000"), []byte{0x40, 0, 0, 1}) == nil {
+		t.Fatal("no reset for the health check")
+	}
+}
+
+func TestWithARelayOnlyItIsHeard(t *testing.T) {
+	h := newHarness()
+	h.s.peer = netip.MustParseAddr("10.8.0.1")
+	q := request(typeCON, codeGET, 1, nil, "temp")
+	for _, from := range []string{"10.200.79.255:5", "203.0.113.7:5"} {
+		if h.ask(netip.MustParseAddrPort(from), q) != nil {
+			t.Fatal(from)
+		}
+	}
+	if h.ask(netip.MustParseAddrPort("10.8.0.1:40000"), q) == nil {
+		t.Fatal("the relay is not heard")
+	}
+}
