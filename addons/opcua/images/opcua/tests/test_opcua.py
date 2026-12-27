@@ -792,3 +792,31 @@ def test_a_summary_names_who_tried_and_not_the_password():
     event = {"username": "operator", "password": "s3cret-value"}
     text = description("ActivateSession", event)
     assert "operator" in text and "s3cret-value" not in text
+
+
+def test_a_visitor_who_stops_sending_and_never_reads_is_reset():
+    async def run():
+        limits = Limits()
+        limits.send_seconds = 1.0
+        async with sensor(limits) as (url, _, events, front, _):
+            client = Client(url, timeout=20)
+            await client.connect()
+            transport = client.uaclient.protocol.transport
+            transport.get_extra_info("socket").setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 2048)
+            transport.pause_reading()
+            # An answer small enough to be handed to the kernel whole.
+            task = asyncio.create_task(client.uaclient.browse(large_browse(10)))
+            await asyncio.sleep(0.2)
+            transport.write_eof()
+            await asyncio.sleep(0.3)
+            assert front.total == 1  # it counts for as long as its answer is kept
+            await asyncio.sleep(1.5)
+            assert front.total == 0 and front.open == {}
+            assert [e["reason"] for e in events() if e["event"] == "aborted"] == [
+                "answers not taken"
+            ]
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            client.disconnect_socket()
+
+    asyncio.run(run())

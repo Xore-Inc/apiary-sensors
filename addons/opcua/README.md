@@ -37,7 +37,7 @@ One request 16 KiB, in one chunk or several, judged from the header before the b
 items in a request, one answer 384 KiB, five unfetched browse results a session; 64 connections in
 all and 8 per source, 4 sessions per source, 1000 messages and 10 minutes a connection. A source
 may keep a tenth of the server busy, half a second at once; past that its messages wait. A
-connection that does not take an answer within 10 seconds is reset. An IPv6 /64 counts as one
+connection that does not take an answer within 10 seconds is reset, and counts until it has taken it. An IPv6 /64 counts as one
 source.
 
 The log is bounded, so that a flood does not fill the disk or the search index:

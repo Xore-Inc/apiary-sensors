@@ -5,10 +5,12 @@ of its body is read. A source gets a share of the server's time; past it, its me
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import ipaddress
 import secrets
 import socket
 import struct
+import termios
 import time
 
 from asyncua import ua
@@ -86,6 +88,18 @@ class Adapter:
         self.writer.write(data)
 
 
+def unsent(writer: asyncio.StreamWriter) -> int:
+    """Bytes the other side has not taken: in the program, and in the kernel until acknowledged."""
+    sock = writer.get_extra_info("socket")
+    if sock is None or sock.fileno() < 0:
+        return 0
+    try:
+        (queued,) = struct.unpack("i", fcntl.ioctl(sock.fileno(), termios.TIOCOUTQ, bytes(4)))
+    except OSError:
+        return 0
+    return queued + writer.transport.get_write_buffer_size()
+
+
 class Front:
     def __init__(self, server, log, proxy: bool, limits: Limits | None = None) -> None:
         self.server, self.log, self.proxy = server, log, proxy
@@ -159,16 +173,33 @@ class Front:
         except Exception as error:  # a visitor's bytes must never end the server
             report({"event": "handler_error", "reason": clean(type(error).__name__)})
         finally:
-            if key is not None:
-                self.total -= 1
-                self.open[key] -= 1
-                if not self.open[key]:
-                    del self.open[key]
-            self._close(writer, gone)
+            try:
+                # The connection counts until its answers are taken, or is reset.
+                if not gone and not await self._taken(writer):
+                    gone = True
+                    report({"event": "aborted", "reason": "answers not taken"})
+            finally:
+                if key is not None:
+                    self.total -= 1
+                    self.open[key] -= 1
+                    if not self.open[key]:
+                        del self.open[key]
+                self._close(writer, gone)
+
+    async def _taken(self, writer: asyncio.StreamWriter) -> bool:
+        """Whether the other side takes what it was sent in the time an answer has."""
+        loop = asyncio.get_running_loop()
+        end = loop.time() + self.limits.send_seconds
+        while unsent(writer):
+            if loop.time() > end:
+                return False
+            await asyncio.sleep(0.05)
+        return True
 
     def _close(self, writer: asyncio.StreamWriter, gone: bool) -> None:
-        """End a connection and free what it has not taken: a plain close would keep it."""
-        if gone or writer.transport.get_write_buffer_size():
+        """End a connection. One that did not take its answers is reset: a plain close would
+        leave them in the kernel, on this server's account."""
+        if gone:
             sock = writer.get_extra_info("socket")
             if sock is not None and sock.fileno() >= 0:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
