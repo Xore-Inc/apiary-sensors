@@ -1,10 +1,10 @@
 # opcua: an OPC UA endpoint on TCP 4840 (APIARY-4471). Our own sensor on the asyncua library
-# (LGPL-3.0-or-later, see NOTICE). Disabled until CI has published its image and the platform has its
-# port and log folder; `repin`, then `enable`.
+# (LGPL-3.0-or-later, see NOTICE). The platform needs its port and log folder before the stack is
+# deployed.
 apiVersion: apiary.addon/v1
 name: opcua
 kind: sensor
-status: disabled
+status: enabled
 description: >-
   OPC UA decoy: a small data server of a water intake with two read-only values. Discovery,
   browse and read; writes are denied, and no device stands behind it.
