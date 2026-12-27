@@ -235,6 +235,15 @@
     {
       "stack": "canarytokens",
       "node": "supermicro",
+      "port": 19643,
+      "proto": "tcp",
+      "public_port": 6443,
+      "public_proto": "tcp",
+      "proxy_protocol": true
+    },
+    {
+      "stack": "canarytokens",
+      "node": "supermicro",
       "port": 19427,
       "proto": "tcp"
     },
@@ -1759,13 +1768,22 @@
       "what": "Canarytokens: which planted token fired, and what the trigger carried",
       "protocols": [
         "http",
+        "https",
         "dns"
       ],
-      "ports": [],
-      "ingress": [
-        "traefik"
+      "ports": [
+        {
+          "proto": "tcp",
+          "port": 6443
+        }
       ],
-      "attribution": [],
+      "ingress": [
+        "traefik",
+        "portbridge"
+      ],
+      "attribution": [
+        "proxy-protocol"
+      ],
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"

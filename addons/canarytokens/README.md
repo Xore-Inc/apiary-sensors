@@ -44,6 +44,21 @@ sudo grep -E '^CANARY_(WG_PRIVATE_KEY_SEED|PUBLIC_HOSTNAME|DNS_TOKEN_(ZONE|NS|A|
 Rotate by creating `_v(N+1)` and changing the stack file. Changing the seed
 invalidates every WireGuard token already issued.
 
+## The kubeconfig channel
+
+Kubeconfig tokens need a mutual-TLS listener of their own (switchboard, port
+6443 in the container, 19643 on the node). It is off until the settings secret
+carries `CANARY_KUBE_HOSTNAME`, a name that reaches the port forwarder without a
+TLS-terminating proxy in between. The first name goes into new files; keep an
+older name after a comma while files with it are still in place.
+
+The forwarder rule must add the PROXY header (`:pp`): a connection without it is
+closed. The public port is the stack's `APIARY_CANARY_KUBE_PORT`. The stack
+reads `canarytokens_settings_v2`: create it (with or without the name) before
+deploying this stack file. The backend
+offers the type only when `CANARYTOKENS_KUBECONFIG` is set for it. To close the
+channel, remove the forwarder rule first, then the name from the secret.
+
 ## Users and file owners
 
 `frontend` and `switchboard` run as 65534 without capabilities (issue 8). The log folders already
