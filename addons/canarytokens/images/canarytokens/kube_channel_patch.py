@@ -80,9 +80,9 @@ PATCHES = [
     ),
     (
         CHANNEL,
-        '            log.warn(\n'
+        "            log.warn(\n"
         '                "No token for {tf} | Cert: {f}".format(tf=trigger["tf"], f=trigger["f"])\n'
-        '            )\n',
+        "            )\n",
         '            log.warn("No token for a presented certificate")\n',
     ),
     (
@@ -122,13 +122,13 @@ PATCHES = [
     ),
     (
         CHANNEL,
-        '                cert = get_certificate(redis_key)\n'
+        "                cert = get_certificate(redis_key)\n"
         '                log.debug("cert found")\n',
-        '                cert = get_certificate(redis_key)\n'
-        '                if redis_key == server_cert_redis_key and not apiary_cert_matches(\n'
+        "                cert = get_certificate(redis_key)\n"
+        "                if redis_key == server_cert_redis_key and not apiary_cert_matches(\n"
         '                    cert["c"]\n'
-        '                ):\n'
-        '                    # The public name changed: a new certificate under the same CA.\n'
+        "                ):\n"
+        "                    # The public name changed: a new certificate under the same CA.\n"
         '                    raise LookupError("the server certificate names another address")\n'
         '                log.debug("cert found")\n',
     ),
@@ -144,13 +144,11 @@ PATCHES = [
         KUBECONFIG,
         "        username = self._get_random_username()\n"
         '        cluster_name = "k8s-prod-cluster"\n',
-        '        username = "kubernetes-admin"\n'
-        '        cluster_name = "kubernetes"\n',
+        '        username = "kubernetes-admin"\n        cluster_name = "kubernetes"\n',
     ),
     (
         KUBECONFIG,
-        "            username=username,\n"
-        "            ip=self.server_endpoint_ip,\n",
+        "            username=username,\n            ip=self.server_endpoint_ip,\n",
         "            username=username,\n",
     ),
     (
@@ -168,7 +166,9 @@ for target, old, new in PATCHES:
     text = texts.get(target) or target.read_text()
     count = text.count(old)
     if count != 1:
-        sys.exit(f"kube_channel_patch: expected exactly 1 match, found {count} in {target} for {old[:60]!r}")
+        sys.exit(
+            f"kube_channel_patch: expected exactly 1 match, found {count} in {target} for {old[:60]!r}"
+        )
     texts[target] = text.replace(old, new, 1)
 for target, text in texts.items():
     compile(text, str(target), "exec")
