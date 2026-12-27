@@ -117,7 +117,9 @@ func codeName(c byte) string { return fmt.Sprintf("%d.%02d", c>>5, c&31) }
 
 // handle takes one datagram. It is called from the one receive loop.
 func (s *server) handle(datagram []byte, from netip.AddrPort) {
-	if from.Port() == 0 || !from.Addr().IsValid() || from.Addr().IsMulticast() {
+	// A forged source can name a broadcast or other special address; one reply
+	// to it would reach many hosts.
+	if a := from.Addr(); from.Port() == 0 || !(a.IsGlobalUnicast() || a.IsLoopback()) {
 		return
 	}
 	e := event{SrcIP: from.Addr().String(), SrcPort: int(from.Port()), Session: s.session(from), ReqBytes: len(datagram), source: s.source(from)}

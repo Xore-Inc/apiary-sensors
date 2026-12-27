@@ -291,3 +291,12 @@ func TestLogFolderStaysBounded(t *testing.T) {
 		t.Fatal(len(files))
 	}
 }
+
+func TestSpecialSourcesAreNotAnswered(t *testing.T) {
+	h := newHarness()
+	for _, from := range []string{"255.255.255.255:5", "0.0.0.0:5", "224.0.1.187:5683", "169.254.1.1:5", "[ff02::fd]:5683", "203.0.113.7:0"} {
+		if h.ask(netip.MustParseAddrPort(from), request(typeCON, codeGET, 1, nil, "temp")) != nil {
+			t.Fatal(from)
+		}
+	}
+}
