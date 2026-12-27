@@ -99,7 +99,7 @@ stack:
 
     services:
       frontend:
-        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:21c05d02e1c899b399dc441e6d15ec20b6e3af5140afe70a1db068186e53d7c9
+        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:cd92802d97ce1f9f8aebfc013663c9ce1cda5c2ac6f618aaab1e9b6614164b08
         entrypoint: *settings-entrypoint
         command: ["bash", "-c", "cd frontend && exec uv run --no-sync python -m uvicorn app:app --host 0.0.0.0 --port 8082"]
         environment:
@@ -155,7 +155,7 @@ stack:
             apiary.pause.reason: "UNIT honeypot-canarytokens in scripts/honeypot-pause.sh: router->adapter->switchboard->redis"
 
       switchboard:
-        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:21c05d02e1c899b399dc441e6d15ec20b6e3af5140afe70a1db068186e53d7c9
+        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:cd92802d97ce1f9f8aebfc013663c9ce1cda5c2ac6f618aaab1e9b6614164b08
         entrypoint: *settings-entrypoint
         command: ["bash", "-c", "cd switchboard && rm -f /tmp/switchboard.pid && exec uv run --no-sync twistd -noy switchboard.tac --pidfile=/tmp/switchboard.pid"]
         environment:
