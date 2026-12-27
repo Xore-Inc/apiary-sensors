@@ -1,0 +1,95 @@
+# camera: a network camera (ONVIF, RTSP) showing a loading dock (APIARY-4480). Our own code,
+# written from RFC 2326, RFC 2435 and the ONVIF specifications; the picture is drawn by the
+# program. The platform needs its ports and log folder before the stack is deployed.
+apiVersion: apiary.addon/v1
+name: camera
+kind: sensor
+status: enabled
+description: >-
+  Network camera decoy: ONVIF device and media services and one RTSP stream over TCP of a
+  drawn picture. One event per operation and one for what each play sent; changes are refused,
+  nothing is stored or contacted.
+issues: [4480]
+image:
+  ref: ghcr.io/xore-inc/honeypot-camera@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  source: addons/camera/images/camera
+stack:
+  name: sensor-camera
+  service: camera
+  subnet: 10.200.80.0/24
+  header: |
+    APIARY-4480: the camera decoy (RTSP and ONVIF), pinned to the homeserver.
+
+    - No public side yet. home-swarm-host-guard.sh drops NEW flows to 19554 and 19899 unless
+      they come from the VPS hub on wg0. The relay prepends a PROXY header, so events carry
+      the visitor's address.
+    - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
+  environment:
+    LISTEN_RTSP: :8554
+    LISTEN_HTTP: :8899
+    PUBLIC_RTSP_PORT: '554'
+    PUBLIC_HTTP_PORT: '8899'
+    LOG_PATH: /var/log/honeypot/camera.json
+    PROXY_PROTOCOL: '1'
+    GOMEMLIMIT: 96MiB
+    TZ: Europe/Berlin
+  read_only: true
+  cap_drop: [ALL]
+  healthcheck:
+    test: [CMD, /camera, -healthcheck]
+    interval: 30s
+    timeout: 3s
+    retries: 3
+    start_period: 5s
+  resources:
+    cpus: "1.0"
+    memory: 128M
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
+  pause_reason: standalone camera decoy, no dependents (scripts/honeypot-pause.sh)
+ports:
+  # No public side yet: `public: 554` / `public: 8899` and `attribution: proxy-protocol` are
+  # added when the routes are approved, so that no deploy on the edge can open them before.
+  - proto: tcp
+    host: 19554
+    container: 8554
+  - proto: tcp
+    host: 19899
+    container: 8899
+logs:
+  dir: camera
+  file: camera.json
+ingest:
+  read_from: raw
+  index: honeypot-v2
+enrichment:
+  roster: none
+dashboard:
+  kind: Network camera
+  what: "Camera: the ONVIF operations asked for, the RTSP requests, and how much media each play sent"
+  protocols: [rtsp, onvif]
+  ingress: [portbridge]
+  columns:
+    - {header: event, field: event, mono: true}
+    - {header: method, field: method, mono: true}
+    - {header: operation, field: operation, mono: true}
+    - {header: status, field: status, badge: info}
+    - {header: user, field: username}
+    - {header: media bytes sent, field: media_bytes}
+    - {header: receiver reports, field: receiver_reports}
+  artefacts: []
+  tops:
+    - {label: ONVIF operations, field: operation}
+    - {label: client programs, field: user_agent}
+    - {label: user names, field: username}
+    - {label: paths asked for, field: path}
+  measures:
+    - {label: stream addresses handed out, match: {eq: {field: event, values: [stream_uri]}}}
+    - {label: streams described, match: {eq: {field: event, values: [describe]}}}
+    - {label: plays started, match: {eq: {field: event, values: [play]}}}
+    - {label: plays that sent media, match: {eq: {field: event, values: [media]}}}
+    - {label: still pictures sent, match: {eq: {field: event, values: [snapshot]}}}
+    - {label: changes refused, match: {eq: {field: event, values: [write_attempt]}}}
