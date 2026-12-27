@@ -97,6 +97,7 @@ func (s *server) serve(c net.Conn) {
 	defer s.leave(host)
 	if t := socket(c); t != nil {
 		t.SetWriteBuffer(sendBuffer)
+		t.SetReadBuffer(receiveBuffer)
 	}
 	// Before the source's count is given back: the connection counts while its answers are kept.
 	defer func() {

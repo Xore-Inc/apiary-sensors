@@ -483,6 +483,59 @@ func TestEmptyValuesAreNotPiledUp(t *testing.T) {
 	}
 }
 
+// kept hands every accepted connection to the test as well.
+type kept struct {
+	net.Listener
+	got chan net.Conn
+}
+
+func (k kept) Accept() (net.Conn, error) {
+	c, err := k.Listener.Accept()
+	if err == nil {
+		k.got <- c
+	}
+	return c, err
+}
+
+func TestTheKernelKeepsLittleForOneConnection(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	log := newLogger(filepath.Join(t.TempDir(), "p.json"), 0)
+	got := make(chan net.Conn, 1)
+	go newServer(defaultLimits(), log, newPrinter(7)).accept(kept{ln, got})
+	c, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	// Once it has answered, the connection is set up and still open.
+	io.WriteString(c, "GET / HTTP/1.1\r\nHost: printer\r\n\r\n")
+	if _, err := c.Read(make([]byte, 1)); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := (<-got).(*net.TCPConn).SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw.Control(func(fd uintptr) {
+		for name, option := range map[string]int{"unread": syscall.SO_RCVBUF, "unsent": syscall.SO_SNDBUF} {
+			// The kernel reports twice what was asked for.
+			if n, err := syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, option); err != nil || n > 2*64<<10 {
+				t.Errorf("%s: %d bytes, %v", name, n, err)
+			}
+		}
+		// The size alone says little: an untouched socket starts small and the kernel lets it
+		// grow to megabytes. SO_BUF_LOCK says which of the two sizes it may no longer change.
+		const soBufLock, sendLocked, receiveLocked = 72, 1, 2
+		if held, err := syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, soBufLock); err != nil || held&(sendLocked|receiveLocked) != sendLocked|receiveLocked {
+			t.Errorf("buffers not fixed: %d, %v", held, err)
+		}
+	})
+}
+
 func TestAConnectionThatTakesNoAnswersIsReset(t *testing.T) {
 	r := start(t, func(l *limits) { l.answers, l.perSource = 500*time.Millisecond, 1 })
 	c, br := r.dial(t, "192.0.2.66")
