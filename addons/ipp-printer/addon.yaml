@@ -1,16 +1,15 @@
 # ipp-printer: network printing on TCP 631 (APIARY-4469). Our own code, written from RFC 8010 and
-# RFC 8011. Disabled until CI has published its image and the platform has its port and log folder;
-# `tools/apiary addon enable ipp-printer` is the step that makes it live.
+# RFC 8011. The platform needs its port and log folder before the stack is deployed.
 apiVersion: apiary.addon/v1
 name: ipp-printer
 kind: sensor
-status: disabled
+status: enabled
 description: >-
   IPP printer decoy: the printer of the PJL service on 9100, on TCP 631. One event per operation;
   a printed document is counted and hashed, never stored, and nothing is run or forwarded.
 issues: [4469]
 image:
-  ref: ghcr.io/xore-inc/honeypot-ipp-printer@sha256:4c5fb9637f8a49047e0b798c48aec12b2806c0986157f14f942afca9f15d3d43
+  ref: ghcr.io/xore-inc/honeypot-ipp-printer@sha256:97d74827e775776c5e698fb279130a439c586bbcd88698f32386dfb2890d48e9
   source: addons/ipp-printer/images/ipp-printer
 stack:
   name: sensor-ipp-printer
@@ -40,13 +39,18 @@ stack:
   resources:
     cpus: "1.0"
     memory: 128M
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
   pause_reason: standalone printer decoy, no dependents (scripts/honeypot-pause.sh)
 ports:
+  # No public side yet: `public: 631` and `attribution: proxy-protocol` are added when the
+  # route is approved, so that no deploy on the edge can open it before.
   - proto: tcp
-    public: 631
     host: 19631
     container: 631
-    attribution: proxy-protocol
 logs:
   dir: ipp-printer
   file: ipp-printer.json
