@@ -36,7 +36,10 @@ deployed has no `lab` tag and none of this.
   and the records (written by an already installed model, or by hand): every
   page a visitor can reach is made beforehand, so records of one kind look alike.
   It validates the folder: no scripts, outside addresses or real data, and no
-  template that adds text of its own to a record page.
+  template that adds text of its own to a record page. It also refuses a set
+  whose loans do not last the period its rules page states, whose loan numbers
+  leave gaps, with an empty box, without a heading on the sign-in page, or where
+  the loan number is not the link; earlier returned loans have their own list.
 - `tools/fixture_review.py` replays the tasks against a running lab build,
   writes a blind review kit and counts the locked answers.
 - `addons/http-honeypot/images/http-honeypot/testdata/lab-fixture` is a small

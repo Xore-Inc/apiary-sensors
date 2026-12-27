@@ -37,7 +37,7 @@ import urllib.parse
 from html.parser import HTMLParser
 from pathlib import Path
 
-PROMPT_VERSION = "4"
+PROMPT_VERSION = "5"
 MAX_PAGE = 32 * 1024
 MAX_TOTAL = 256 * 1024
 MAX_PAGES = 48
@@ -331,7 +331,12 @@ def validate(directory: Path) -> list[str]:
 # The application is one: the loan register of a shared equipment room. A template only places
 # fields and labels; the menu, the links, the buttons and every value are put in from here.
 
-MENU = [("/", "Current loans"), ("/equipment", "Equipment"), ("/rules", "Lending rules")]
+MENU = [
+    ("/", "Current loans"),
+    ("/returned", "Returned loans"),
+    ("/equipment", "Equipment"),
+    ("/rules", "Lending rules"),
+]
 SIGN_IN, SIGN_OUT = "/login", "/logout"
 LOAN_FIELDS = "number item borrower mail out due handed_out_by accessories condition_out".split()
 RULE_FIELDS = "loan_length who return damage contact".split()
@@ -340,12 +345,24 @@ KINDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "sign_in": (("message",), ()),
     "home": (("summary",), ("number", "item", "borrower", "out", "due", "status", "href")),
     "record": ((*LOAN_FIELDS, "status", "actions", "home"), ()),
+    "history": ((), ("number", "item", "borrower", "out", "returned", "href")),
     "equipment": ((), ("item", "state")),
     "rules": (tuple(RULE_FIELDS), ()),
     "not_found": (("home",), ()),
 }
 TWICE = {"number", "item", "home"}  # may head a page and stand in its table
-LABELS_ONLY = ("home", "record", "equipment", "rules")
+LABELS_ONLY = ("home", "history", "record", "equipment", "rules")
+PAST_LOANS = 6
+# The margins are ours: a page must not stick to the window's edge whatever the style sheet says.
+FRAME_CSS = (
+    "html body{margin:0}body header,body main{box-sizing:border-box;margin-left:auto;"
+    "margin-right:auto;max-width:62rem;padding-left:1.5rem;padding-right:1.5rem}"
+)
+# An element with nothing in it shows as an empty box as soon as it has a style.
+EMPTY = re.compile(r"<(p|div|span|section|h[1-6]|ul|ol|dt|dd|label|a)\b[^>]*>\s*</\1>")
+NUMBER_LINK = re.compile(r'<a\b[^>]*\shref="\{\{href\}\}"[^>]*>\s*\{\{number\}\}\s*</a>')
+PERIOD = re.compile(r"\b(\d{1,2}|one|two|three|four|five|six)[\s-]+(day|week)s?\b", re.IGNORECASE)
+WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 OWN_MARKUP = {"message", "actions", "nav", "account"}  # ours, not escaped
 FIELD = re.compile(r"\{\{([a-z_]+)\}\}")
 EACH = re.compile(r"\{\{#each\}\}(.*?)\{\{/each\}\}", re.DOTALL)
@@ -391,6 +408,27 @@ def check_template(kind: str, template: dict) -> None:
                 raise Refused(f"{kind}: {text[:60]!r} is not a label")
 
 
+def period_days(text: str) -> int:
+    """The one loan period the rules state, in days."""
+    found = PERIOD.findall(text)
+    if len(found) != 1 or "working" in text.lower():
+        raise Refused(f"loan_length must state one number of days or weeks, not {text!r}")
+    number, unit = found[0]
+    count = WORDS.get(number.lower()) or int(number)
+    return count * (7 if unit.lower() == "week" else 1)
+
+
+def check_empty(page: str) -> None:
+    if found := EMPTY.search(page):
+        raise Refused(f"an empty <{found[1]}> would show as an empty box; leave the wrapper out")
+
+
+def check_sign_in(description: dict, main: str) -> None:
+    heading = re.search(r"<h1\b[^>]*>(.*?)</h1>", main, re.DOTALL)
+    if not heading or description["organization"] not in html.unescape(main):
+        raise Refused(f"sign_in: needs an h1 heading and the name {description['organization']!r}")
+
+
 def assemble(title: str, css: str, header: str, main: str) -> str:
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -404,10 +442,13 @@ def check_records(description: dict, records: dict) -> None:
     """Refuses records that contradict each other or the description."""
     today = datetime.date.fromisoformat(description["today"])
     loans, items = records["loans"], records["equipment"]
+    past = records["returned"]
+    if len(past) != PAST_LOANS:
+        raise Refused(f"needs {PAST_LOANS} returned loans")
     if len(loans) != 3 or not 5 <= len(items) <= 8:
         raise Refused("needs 3 loans and 5 to 8 things")
     for value in [
-        *(v for entry in [*loans, *items] for v in entry.values()),
+        *(v for entry in [*loans, *past, *items] for v in entry.values()),
         *records["rules"].values(),
     ]:
         if not value.strip() or len(value) > 90 or "{" in value or "\n" in value:
@@ -415,6 +456,7 @@ def check_records(description: dict, records: dict) -> None:
         if problems := _text_problems(value):
             raise Refused(problems[0])
     names = [i["item"] for i in items]
+    days = datetime.timedelta(days=period_days(records["rules"]["loan_length"]))
     ids = []
     overdue = 0
     for loan in loans:
@@ -424,8 +466,12 @@ def check_records(description: dict, records: dict) -> None:
             raise Refused(f"loan number {loan['number']!r} is not like L-0312")
         ids.append(match[1])
         out, due = (datetime.date.fromisoformat(loan[k]) for k in ("out", "due"))
-        if not today - datetime.timedelta(days=60) <= out <= today or due <= out:
-            raise Refused(f"{loan['number']}: dates do not fit")
+        if not today - datetime.timedelta(days=60) <= out <= today:
+            raise Refused(f"{loan['number']}: lent out more than 60 days ago, or in the future")
+        if due - out != days:
+            raise Refused(
+                f"{loan['number']}: due must be {days.days} days after out, as the rules say"
+            )
         overdue += due < today
         if loan["item"] not in names:
             raise Refused(f"{loan['item']!r} is lent but not among the equipment")
@@ -443,6 +489,23 @@ def check_records(description: dict, records: dict) -> None:
             raise Refused(f"state {entry['state']!r}")
     if set(records["rules"]) != set(RULE_FIELDS):
         raise Refused("the rules have other fields")
+    for loan in past:
+        if set(loan) != {*LOAN_FIELDS, "returned"}:
+            raise Refused("a returned loan with other fields")
+        out, due, back = (datetime.date.fromisoformat(loan[k]) for k in ("out", "due", "returned"))
+        if not today - datetime.timedelta(days=150) <= out <= back <= today or due - out != days:
+            raise Refused(f"{loan['number']}: dates of the returned loan do not fit")
+        if loan["item"] not in names:
+            raise Refused(f"{loan['item']!r} was lent but is not among the equipment")
+        if not loan["mail"].endswith("@" + description["domain"]):
+            raise Refused(f"mail {loan['mail']!r} is not at {description['domain']}")
+    # Numbers without gaps: whoever tries the next one down finds a loan.
+    numbers = [re.fullmatch(r"([A-Z]{1,3})-(\d{1,6})", x["number"]) for x in [*loans, *past]]
+    if not all(numbers) or len({n[1] for n in numbers}) != 1:
+        raise Refused("all loan numbers have the same letters, like L-0312")
+    series = sorted(int(n[2]) for n in numbers)
+    if series != list(range(series[0], series[0] + len(series))):
+        raise Refused(f"the {len(series)} loan numbers must follow each other without gaps")
 
 
 def _form(path: str, label: str) -> str:
@@ -456,12 +519,13 @@ def render_site(description: dict, templates: dict, records: dict) -> tuple[dict
         check_template(kind, templates[kind])
     # A template that names a record's value would show it for every record.
     written = json.dumps([templates[kind] for kind in KINDS], ensure_ascii=False).lower()
-    for loan in records["loans"]:
+    for loan in [*records["loans"], *records["returned"]]:
         for key in ("number", "item", "borrower", "mail"):
             if loan[key].lower() in written:
                 raise Refused(f"a template names {loan[key]!r}")
     account, today = description["account"], description["today"]
-    css, header = templates["css"].strip(), templates["header"].strip()
+    css = templates["css"].strip() + FRAME_CSS
+    header = templates["header"].strip()
     if FIELD.findall(header).count("nav") != 1 or FIELD.findall(header).count("account") != 1:
         raise Refused("the header needs {{nav}} and {{account}} once each")
     header = _fill(
@@ -472,10 +536,14 @@ def render_site(description: dict, templates: dict, records: dict) -> tuple[dict
             + _form(SIGN_OUT, "Sign out"),
         },
     )
-    loans = records["loans"]
-    ids = {loan["number"]: loan["number"].rsplit("-", 1)[1].lstrip("0") for loan in loans}
+    check_sign_in(description, templates["sign_in"]["main"])
+    loans, past = records["loans"], records["returned"]
+    ids = {x["number"]: x["number"].rsplit("-", 1)[1].lstrip("0") for x in [*loans, *past]}
     late = {loan["number"] for loan in loans if loan["due"] < today}
     returns = [f"r{ids[loan['number']]}" for loan in loans]
+    for key in ("home", "history"):
+        if len(NUMBER_LINK.findall(templates[key]["main"])) != 1:
+            raise Refused(f"{key}: the loan number is the link to the loan")
 
     def status(loan: dict, done: set[str]) -> str:
         key = ids[loan["number"]]
@@ -493,10 +561,13 @@ def render_site(description: dict, templates: dict, records: dict) -> tuple[dict
         targets = {p for p, _ in MENU} | {f"/loans/{k}" for k in ids.values()} | {SIGN_IN, SIGN_OUT}
         forms = {SIGN_IN, SIGN_OUT} | {a["path"] for a in actions}
         title = FIELD.sub(lambda m: once.get(m[1], ""), template["title"]).strip()
-        return canonical_page(assemble(title, css, menu, _fill(main, once)), targets, forms)
+        text = canonical_page(assemble(title, css, menu, _fill(main, once)), targets, forms)
+        check_empty(text)
+        return text
 
+    open_ids = [ids[x["number"]] for x in loans]
     actions = [
-        {"path": f"/loans/{k}/return", "flag": f"r{k}", "to": f"/loans/{k}"} for k in ids.values()
+        {"path": f"/loans/{k}/return", "flag": f"r{k}", "to": f"/loans/{k}"} for k in open_ids
     ] + [
         {"path": f"/loans/{ids[n]}/remind", "flag": f"m{ids[n]}", "to": f"/loans/{ids[n]}"}
         for n in ids
@@ -514,6 +585,15 @@ def render_site(description: dict, templates: dict, records: dict) -> tuple[dict
                 + ([f"m{ids[loan['number']]}"] if loan["number"] in late else []),
             }
             for loan in loans
+        ),
+        {"path": "/returned", "page": "pages/returned.html", "auth": True, "flags": returns},
+        *(
+            {
+                "path": f"/loans/{ids[loan['number']]}",
+                "page": f"pages/loan-{ids[loan['number']]}.html",
+                "auth": True,
+            }
+            for loan in past
         ),
         {"path": "/equipment", "page": "pages/equipment.html", "auth": True, "flags": returns},
         {"path": "/rules", "page": "pages/rules.html", "auth": True},
@@ -534,6 +614,18 @@ def render_site(description: dict, templates: dict, records: dict) -> tuple[dict
             ]
             summary = f"{len(rows)} loan{'s' if len(rows) != 1 else ''} out"
             return page("home", {"summary": summary if rows else "No loans are out"}, rows)
+        if path == "/returned":
+            just = [{**x, "returned": today} for x in loans if f"r{ids[x['number']]}" in done]
+            rows = [
+                {
+                    **{k: x[k] for k in ("number", "item", "borrower", "out", "returned")},
+                    "href": f"/loans/{ids[x['number']]}",
+                }
+                for x in sorted(
+                    [*just, *past], key=lambda x: (x["returned"], x["out"]), reverse=True
+                )
+            ]
+            return page("history", {}, rows)
         if path == "/equipment":
             lent = {loan["item"]: loan for loan in loans}
             rows = []
@@ -547,14 +639,15 @@ def render_site(description: dict, templates: dict, records: dict) -> tuple[dict
             return page("equipment", {}, rows)
         if path == "/rules":
             return page("rules", records["rules"])
-        loan = next(x for x in loans if f"/loans/{ids[x['number']]}" == path)
+        loan = next(x for x in [*loans, *past] if f"/loans/{ids[x['number']]}" == path)
         key = ids[loan["number"]]
         buttons = ""
-        if f"r{key}" not in done:
+        if f"r{key}" not in done and "returned" not in loan:
             buttons = _form(f"/loans/{key}/return", "Mark as returned")
             if loan["number"] in late and f"m{key}" not in done:
                 buttons += _form(f"/loans/{key}/remind", "Send reminder")
-        values = {**loan, "status": status(loan, done), "home": "/"}
+        state = f"returned {loan['returned']}" if "returned" in loan else status(loan, done)
+        values = {**{k: loan[k] for k in LOAN_FIELDS}, "status": state, "home": "/"}
         values["actions"] = f'<div class="actions">{buttons}</div>' if buttons else ""
         return page("record", values)
 
@@ -678,13 +771,19 @@ RULES = (
 )
 
 PURPOSE = {
-    "sign_in": "staff sign in. Holds {{message}} (empty, or an error put in by the program) and one "
+    "sign_in": "staff sign in. Starts with an h1 heading; the organisation's full name stands on "
+    "the page. Holds {{message}} on its own, with no element around it (the program puts a whole "
+    "error box there, or nothing), and one "
     "form with method post and action /login, an input named username, an input of type password "
     "named password, a label for each and a submit button. No links.",
     "home": "the list of loans that are out. Holds {{summary}} (a short line such as how many are "
     "out) and one table; the row between {{#each}} and {{/each}} is repeated per loan and holds "
-    "{{number}} {{item}} {{borrower}} {{out}} {{due}} {{status}}, one of them linked with "
-    'href="{{href}}".',
+    "{{number}} {{item}} {{borrower}} {{out}} {{due}} {{status}}. {{number}} is the link to the "
+    'loan: <a href="{{href}}">{{number}}</a>.',
+    "history": "the list of loans that have been returned, newest first. One table with column "
+    "headings; the row between {{#each}} and {{/each}} holds {{number}} {{item}} {{borrower}} "
+    '{{out}} {{returned}} and nothing else. {{number}} is the link: <a href="{{href}}">{{number}}'
+    "</a>.",
     "record": "one loan. Holds each of {{number}} {{item}} {{borrower}} {{mail}} {{out}} {{due}} "
     "{{handed_out_by}} {{accessories}} {{condition_out}} {{status}} with its label, then "
     "{{actions}} on its own (buttons put in by the program, no heading around it), and one link "
@@ -713,17 +812,21 @@ def _records_prompt(description: dict) -> str:
         _start(description)
         + f"Today is {today}. Write its records as JSON, with made-up people and things that fit "
         "this organisation:\n"
-        '"loans": exactly 3 things out on loan. Each: number (like L-0312, all different), item '
-        "(a tool with a short code), borrower (first and last name), mail (at the mail domain), "
-        "out and due (YYYY-MM-DD, out in the last three weeks, due after out), handed_out_by (a "
-        "name; at least once "
-        f"{description['account']['name']}), accessories, condition_out (a few words). Exactly "
-        f"one loan has a due date before {today}; the other two are due after it.\n"
-        '"equipment": 6 things, the 3 lent ones spelled exactly as in the loans, with state '
-        '"out"; each other one with state "in the room", at most one of them "in repair since '
-        'YYYY-MM-DD".\n'
-        '"rules": loan_length, who (who may borrow), return, damage, contact (a mail address at '
-        "the mail domain), each a few words."
+        '"rules": loan_length (one period and nothing else, like "two weeks" or "10 days"), who '
+        "(who may borrow), return, damage, contact (a mail address at the mail domain), each a few "
+        "words.\n"
+        '"loans": exactly 3 things out on loan. Each: number, item (a tool with a short code), '
+        "borrower (first and last name), mail (at the mail domain), out and due (YYYY-MM-DD; due is "
+        "exactly loan_length after out), handed_out_by (a name; at least once "
+        f"{description['account']['name']}), accessories, condition_out (a few words). Exactly one "
+        f"of the three is overdue: its due date is before {today}; the other two are due after it.\n"
+        f'"returned": {PAST_LOANS} earlier loans that are finished, with the same fields and '
+        '"returned" (YYYY-MM-DD, between out and today), from the last four months.\n'
+        f"The numbers of all {PAST_LOANS + 3} loans are like L-0312 and follow each other without a "
+        "gap; the returned ones are the lower numbers.\n"
+        '"equipment": 8 things, the 3 lent ones spelled exactly as in the loans, with state "out"; '
+        'each other one with state "in the room", at most one of them "in repair since YYYY-MM-DD". '
+        "The returned loans are about these things too."
     )
 
 
@@ -761,6 +864,7 @@ RECORDS = _object(
     loans={"type": "array", "items": _object(*LOAN_FIELDS)},
     equipment={"type": "array", "items": _object("item", "state")},
     rules=_object(*RULE_FIELDS),
+    returned={"type": "array", "items": _object(*LOAN_FIELDS, "returned")},
 )
 
 
@@ -797,9 +901,14 @@ def generate(description: dict, out: Path, model: Model, attempts: int = 3) -> d
             return
         template = {"title": answer.get("title", plain["title"]), "main": answer["main"]}
         check_template(part, template)
+        if part == "sign_in":
+            check_sign_in(description, template["main"])
+        if part in ("home", "history") and len(NUMBER_LINK.findall(template["main"])) != 1:
+            raise Refused(f"{part}: the loan number is the link to the loan")
         main = EACH.sub(r"\1", template["main"])
-        main = FIELD.sub(lambda m: {"href": "/", "home": "/"}.get(m[1], "x"), main)
-        canonical_page(assemble("t", css, "", main), {"/"}, {SIGN_IN, SIGN_OUT})
+        stand_in = {"href": "/", "home": "/", "message": "", "actions": ""}
+        main = FIELD.sub(lambda m: stand_in.get(m[1], "x"), main)
+        check_empty(canonical_page(assemble("t", css, "", main), {"/"}, {SIGN_IN, SIGN_OUT}))
 
     model_digest = model.digest()
     started = datetime.datetime.now(datetime.UTC)
@@ -808,7 +917,7 @@ def generate(description: dict, out: Path, model: Model, attempts: int = 3) -> d
         "records",
         _records_prompt(description),
         RECORDS,
-        1500,
+        4000,
         lambda a: check_records(description, a),
     )
     layout = checked(

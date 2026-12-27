@@ -44,9 +44,16 @@ def _loan(number, item, borrower, out, due):
 
 RECORDS = {
     "loans": [
-        _loan("L-0312", "Drill", "Ana Berg", "2026-05-10", "2026-05-30"),
-        _loan("L-0309", "Sander", "Bo Nyman", "2026-05-02", "2026-05-16"),
-        _loan("L-0305", "Ladder", "Cy Falk", "2026-05-04", "2026-06-01"),
+        _loan("L-0312", "Drill", "Ana Berg", "2026-05-10", "2026-05-24"),
+        _loan("L-0311", "Sander", "Bo Nyman", "2026-05-02", "2026-05-16"),
+        _loan("L-0310", "Ladder", "Cy Falk", "2026-05-12", "2026-05-26"),
+    ],
+    "returned": [
+        dict(
+            _loan(f"L-03{n:02}", "Jigsaw", "Di Holm", "2026-04-01", "2026-04-15"),
+            returned=f"2026-04-{n + 5:02}",
+        )
+        for n in range(4, 10)
     ],
     "equipment": [{"item": i, "state": "out"} for i in ("Drill", "Sander", "Ladder")]
     + [{"item": i, "state": "in the room"} for i in ("Jigsaw", "Pump")],
@@ -63,7 +70,7 @@ TEMPLATES = {
     "header": "<header><strong>Loans</strong>{{nav}}{{account}}</header>",
     "sign_in": {
         "title": "Sign in",
-        "main": '{{message}}<form method="post" action="/login"><label for="u">Name</label>'
+        "main": '<h1>Harbour Workshop</h1>{{message}}<form method="post" action="/login"><label for="u">Name</label>'
         '<input id="u" name="username"><input type="password" name="password">'
         '<button type="submit">Sign in</button></form>',
     },
@@ -72,6 +79,12 @@ TEMPLATES = {
         "main": '<p>{{summary}}</p><table>{{#each}}<tr><td><a href="{{href}}">{{number}}</a></td>'
         "<td>{{item}}</td><td>{{borrower}}</td><td>{{out}}</td><td>{{due}}</td><td>{{status}}</td>"
         "</tr>{{/each}}</table>",
+    },
+    "history": {
+        "title": "Returned loans",
+        "main": '<table>{{#each}}<tr><td><a href="{{href}}">{{number}}</a></td>'
+        "<td>{{item}}</td><td>{{borrower}}</td><td>{{out}}</td><td>{{returned}}</td></tr>"
+        "{{/each}}</table>",
     },
     "record": {
         "title": "{{number}} {{item}}",
@@ -218,7 +231,7 @@ def test_a_refused_answer_is_asked_again_with_the_reason(tmp_path):
 
 def test_every_record_is_rendered_alike_and_shows_only_its_own_values():
     _, routes, pages = fx.render_site(DESCRIPTION, TEMPLATES, RECORDS)
-    records = {n: pages[f"pages/loan-{n}.html"] for n in ("312", "309", "305")}
+    records = {n: pages[f"pages/loan-{n}.html"] for n in ("312", "311", "310")}
     shapes = {re.sub(r">[^<]*<", "><", re.sub(r"/loans/\d+", "", p)) for p in records.values()}
     assert len(shapes) == 2  # the overdue one has one button more
     for loan in RECORDS["loans"]:
@@ -234,22 +247,22 @@ def test_the_buttons_change_every_page_that_shows_the_loan():
     _, routes, pages = fx.render_site(DESCRIPTION, TEMPLATES, RECORDS)
     assert [a["path"] for a in routes["actions"]] == [
         "/loans/312/return",
-        "/loans/309/return",
-        "/loans/305/return",
-        "/loans/309/remind",
+        "/loans/311/return",
+        "/loans/310/return",
+        "/loans/311/remind",
     ]
     assert "3 loans out" in pages["pages/home.html"]
-    assert "2 loans out" in pages["pages/home_r309.html"]
+    assert "2 loans out" in pages["pages/home_r311.html"]
     assert "Ana Berg" not in pages["pages/home_r312.html"]
-    assert "No loans are out" in pages["pages/home_r312_r309_r305.html"]
+    assert "No loans are out" in pages["pages/home_r312_r311_r310.html"]
     assert "out (L-0312)" in pages["pages/equipment.html"]
     assert "out (L-0312)" not in pages["pages/equipment_r312.html"]
-    assert "overdue<" in pages["pages/loan-309.html"]
-    reminded = pages["pages/loan-309_m309.html"]
-    assert "reminder sent 2026-05-20" in reminded and "/loans/309/remind" not in reminded
-    returned = pages["pages/loan-309_r309.html"]
-    assert "returned 2026-05-20" in returned and 'action="/loans/309/' not in returned
-    assert returned == pages["pages/loan-309_r309_m309.html"]
+    assert "overdue<" in pages["pages/loan-311.html"]
+    reminded = pages["pages/loan-311_m311.html"]
+    assert "reminder sent 2026-05-20" in reminded and "/loans/311/remind" not in reminded
+    returned = pages["pages/loan-311_r311.html"]
+    assert "returned 2026-05-20" in returned and 'action="/loans/311/' not in returned
+    assert returned == pages["pages/loan-311_r311_m311.html"]
 
 
 @pytest.mark.parametrize(
@@ -290,6 +303,50 @@ def test_records_that_contradict_are_refused(change):
     change(records)
     with pytest.raises(fx.Refused):
         fx.render_site(DESCRIPTION, TEMPLATES, records)
+
+
+@pytest.mark.parametrize(
+    "kind,main",
+    [
+        ("sign_in", lambda t: t.replace("{{message}}", '<p class="error">{{message}}</p>')),
+        ("sign_in", lambda t: t.replace("<h1>Harbour Workshop</h1>", "<h1>Sign in</h1>")),
+        ("record", lambda t: t.replace("{{actions}}", '<div class="box">{{actions}}</div>')),
+        ("home", lambda t: t.replace('<a href="{{href}}">{{number}}</a>', "{{number}}")),
+    ],
+)
+def test_a_fault_a_reviewer_saw_is_refused(kind, main):
+    changed = dict(TEMPLATES[kind], main=main(TEMPLATES[kind]["main"]))
+    assert changed != TEMPLATES[kind]
+    with pytest.raises(fx.Refused):
+        fx.render_site(DESCRIPTION, dict(TEMPLATES, **{kind: changed}), RECORDS)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda r: r["rules"].update(loan_length="at most 10 days"),
+        lambda r: r["rules"].update(loan_length="two weeks, three days"),
+        lambda r: r["loans"][0].update(due="2026-05-25"),
+        lambda r: r["returned"][0].update(returned="2026-03-01"),
+        lambda r: r["returned"][0].update(number="L-0100"),
+        lambda r: r["returned"].pop(),
+    ],
+)
+def test_records_that_break_the_rules_page_are_refused(change):
+    records = json.loads(json.dumps(RECORDS))
+    change(records)
+    with pytest.raises(fx.Refused):
+        fx.render_site(DESCRIPTION, TEMPLATES, records)
+
+
+def test_a_returned_loan_moves_to_the_history():
+    _, routes, pages = fx.render_site(DESCRIPTION, TEMPLATES, RECORDS)
+    assert "Ana Berg" not in pages["pages/returned.html"]
+    assert "Ana Berg" in pages["pages/returned_r312.html"]
+    assert "returned 2026-04-09" in pages["pages/loan-304.html"]
+    assert 'action="/loans/304/' not in pages["pages/loan-304.html"]
+    assert not any(a["path"].startswith("/loans/304/") for a in routes["actions"])
+    assert fx.FRAME_CSS in pages["pages/home.html"]
 
 
 def test_a_value_is_written_as_text():
