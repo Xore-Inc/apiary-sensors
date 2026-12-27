@@ -356,7 +356,7 @@ loop:
 				out = append(out, part...)
 				seq++
 			}
-			if !x.s.spend(len(out)) {
+			if !x.s.spend(x.base.SrcIP, len(out)) {
 				why = "daily media budget used up"
 				break loop
 			}
@@ -370,7 +370,11 @@ loop:
 	}
 	// A connection whose session ran out of media is closed by the client's
 	// silence, or by the idle time limit.
-	e.Event, e.Status, e.Reason, e.MediaSession = "media", 0, why, x.session
+	name := "media"
+	if frames == 0 {
+		name = "media_none" // a play that sent nothing is not counted as delivery
+	}
+	e.Event, e.Status, e.Reason, e.MediaSession = name, 0, why, x.session
 	e.Frames, e.Bytes, e.Millis = frames, sent, time.Since(start).Milliseconds()
 	x.rmu.Lock()
 	e.ReceiverReports = x.reports

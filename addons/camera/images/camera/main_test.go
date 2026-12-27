@@ -360,3 +360,38 @@ func TestAConnectionEndsHoweverBusyItIs(t *testing.T) {
 	}
 	t.Fatal("still connected")
 }
+
+// One address that takes all it can leaves the day's media to the others.
+func TestOneSourceCannotUseUpTheDay(t *testing.T) {
+	l := defaultLimits()
+	l.sourceBytes = 100_000
+	ct := start(t, l, false)
+	s := ct.s
+	for range 1000 {
+		s.spend("192.0.2.1", 10_000)
+	}
+	if s.spend("192.0.2.1", 10_000) {
+		t.Fatal("one source has no share")
+	}
+	if !s.spend("198.51.100.2", 10_000) {
+		t.Fatal("another source was shut out")
+	}
+}
+
+func TestSnapshotsHaveARate(t *testing.T) {
+	ct := start(t, defaultLimits(), false)
+	got := 0
+	for range 20 {
+		res, err := http.Get("http://" + ct.web + "/onvif/snapshot")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode == 200 {
+			got++
+		}
+	}
+	if got != 5 {
+		t.Fatal(got)
+	}
+}

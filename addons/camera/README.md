@@ -22,7 +22,8 @@ no physical camera. Nothing is stored, fetched, forwarded or contacted.
 ## Limits
 
 8 connections for one address and 64 in all, on each of the two services. 2 plays at once for
-one address and 8 in all, each at most 2 minutes. 2 GiB of media a day in all. A reader that
+one address and 8 in all, each at most 2 minutes. 2 GiB of media a day in all and 128 MiB of it for one address;
+5 still pictures at once then 1 in 5 seconds for one address. A reader that
 does not take a packet within 5 seconds is closed, and an RTSP connection ends after 10
 minutes. Log: 100 lines at once then 2 a second for
 one address, 1000 then 20 a second in all; the rest is counted by kind.
@@ -30,7 +31,7 @@ one address, 1000 then 20 a second in all; the rest is counted by kind.
 ## What it logs
 
 ONVIF: `onvif_request`, `stream_uri`, `snapshot_uri`, `snapshot`, `write_attempt`,
-`onvif_unsupported`, `onvif_malformed`, `http_request`. RTSP: one line per method, and `media`
-for what a play sent: frames, bytes, time, why it ended and how many receiver reports came
+`onvif_unsupported`, `onvif_malformed`, `http_request`. RTSP: one line per method, `media`
+for what a play sent (`media_none` for one that sent nothing): frames, bytes, time, why it ended and how many receiver reports came
 back. Sent is not seen. A session is one connection. An ONVIF request and a play are joined
 only by the address this camera handed out (`ticket_session`), never by the source address.

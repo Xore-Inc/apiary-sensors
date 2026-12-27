@@ -90,6 +90,6 @@ dashboard:
     - {label: stream addresses handed out, match: {eq: {field: event, values: [stream_uri]}}}
     - {label: streams described, match: {eq: {field: event, values: [describe]}}}
     - {label: plays started, match: {eq: {field: event, values: [play]}}}
-    - {label: plays that sent media, match: {eq: {field: event, values: [media]}}}
+    - {label: plays that sent pictures, match: {eq: {field: event, values: [media]}}}
     - {label: still pictures sent, match: {eq: {field: event, values: [snapshot]}}}
     - {label: changes refused, match: {eq: {field: event, values: [write_attempt]}}}

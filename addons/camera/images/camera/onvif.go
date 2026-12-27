@@ -177,7 +177,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet && r.URL.Path == "/onvif/snapshot" {
 		f, err := s.camera.frame(time.Now())
-		if err != nil || !s.spend(len(f.jpeg)) {
+		if err != nil || !s.snaps.allow(sourceKey(host), time.Now()) || !s.spend(host, len(f.jpeg)) {
 			emit("snapshot", 503)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return

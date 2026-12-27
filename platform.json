@@ -1895,7 +1895,7 @@
           }
         },
         {
-          "label": "plays that sent media",
+          "label": "plays that sent pictures",
           "match": {
             "eq": {
               "field": "event",

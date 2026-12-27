@@ -31,11 +31,12 @@ type limits struct {
 	lifetime               time.Duration // of one RTSP connection, whatever it sends
 	write                  time.Duration // for the other side to take a packet
 	dailyBytes             int64         // media sent in one day, all sources
+	sourceBytes            int64         // of those, to one source
 }
 
 func defaultLimits() limits {
 	return limits{connections: 64, perSource: 8, streams: 8, streamsEach: 2, requests: 200,
-		idle: time.Minute, play: 2 * time.Minute, lifetime: 10 * time.Minute, write: 5 * time.Second, dailyBytes: 2 << 30}
+		idle: time.Minute, play: 2 * time.Minute, lifetime: 10 * time.Minute, write: 5 * time.Second, dailyBytes: 2 << 30, sourceBytes: 128 << 20}
 }
 
 type server struct {
@@ -50,23 +51,35 @@ type server struct {
 	mu      sync.Mutex
 	day     int
 	spent   int64
+	used    map[string]int64 // of it, by source
+	snaps   *limiter
 	tickets map[string]string // handed out in a stream address -> ONVIF session
 }
 
 func newServer(l limits, log *logger) *server {
 	return &server{limits: l, log: log, camera: newCamera(), streams: newGate(l.streams, l.streamsEach),
-		rtspPort: 554, httpPort: 8899, fallback: "192.168.1.64", tickets: map[string]string{}}
+		rtspPort: 554, httpPort: 8899, fallback: "10.20.4.37", tickets: map[string]string{},
+		used: map[string]int64{}, snaps: newLimiter(5, 0.2, 30, 5)}
 }
 
-// spend takes n bytes of the day's media, or says that there are none left.
-func (s *server) spend(n int) bool {
+// maxSpenders bounds the table of sources; the day's total bounds the rest.
+const maxSpenders = 4096
+
+// spend takes n bytes of the day's media for one address, or says that there
+// are none left for it. One source cannot use up the day for the others.
+func (s *server) spend(address string, n int) bool {
+	key := sourceKey(address)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if day := time.Now().UTC().YearDay(); day != s.day {
 		s.day, s.spent = day, 0
+		clear(s.used)
 	}
-	if s.spent+int64(n) > s.limits.dailyBytes {
+	if s.spent+int64(n) > s.limits.dailyBytes || s.used[key]+int64(n) > s.limits.sourceBytes {
 		return false
+	}
+	if _, ok := s.used[key]; ok || len(s.used) < maxSpenders {
+		s.used[key] += int64(n)
 	}
 	s.spent += int64(n)
 	return true
