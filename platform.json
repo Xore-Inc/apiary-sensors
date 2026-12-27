@@ -1017,7 +1017,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-canarytokens",
-      "digest": "sha256:21c05d02e1c899b399dc441e6d15ec20b6e3af5140afe70a1db068186e53d7c9",
+      "digest": "sha256:cd92802d97ce1f9f8aebfc013663c9ce1cda5c2ac6f618aaab1e9b6614164b08",
       "stacks": [
         "canarytokens"
       ]
