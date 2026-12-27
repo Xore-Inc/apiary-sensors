@@ -9,7 +9,7 @@
 # - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
 services:
   coap:
-    image: ghcr.io/xore-inc/honeypot-coap@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    image: ghcr.io/xore-inc/honeypot-coap@sha256:153312c38adc545c1b6a80db93e96f9d417b6c0c80a5c83aa654a7b70317d6cc
     ports:
     - target: 5683
       published: 19683

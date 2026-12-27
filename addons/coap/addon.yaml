@@ -10,7 +10,7 @@ description: >-
   stored or contacted.
 issues: [4479]
 image:
-  ref: ghcr.io/xore-inc/honeypot-coap@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  ref: ghcr.io/xore-inc/honeypot-coap@sha256:153312c38adc545c1b6a80db93e96f9d417b6c0c80a5c83aa654a7b70317d6cc
   source: addons/coap/images/coap
 stack:
   name: sensor-coap
