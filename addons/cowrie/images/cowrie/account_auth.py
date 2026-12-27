@@ -13,9 +13,17 @@ An installation can add accounts by rules of its own: `login_policy.py` in the
 same directory with a function `admit(user, password, src_ip, accounts)`. It is
 called for every login; when it returns true for a name that has no account
 yet, the account is added to the file with that password and stays. It cannot
-change or remove an account. Cowrie itself can write to the directory, so the
-file only counts when it belongs to root and nobody else may write it.
-Without the file nothing is ever added.
+change or remove an account.
+
+Or the file has a function `decide(user, password, src_ip, accounts)` that
+answers every login the file of accounts does not already allow. It returns a
+dict: `accept` (true or false), `names` (pairs of account name and shadow hash
+that exist in this session, see account_files.join) and `record` (fields for
+the login event, their names begin with `signin_`). Nothing is added to the
+file of accounts then.
+
+Cowrie itself can write to the directory, so the file only counts when it
+belongs to root and nobody else may write it. Without it nothing is ever added.
 
 account_files.py makes every account exist in the decoy's own /etc and /home.
 
@@ -76,6 +84,7 @@ CANDIDATES: dict[str, tuple[int, tuple[str, ...]]] = {
 # An added account needs a password that fits on a line of the file.
 MAX_LENGTH = 64
 MAX_ACCOUNTS = 100
+RECORD = "signin_"
 
 
 def generate() -> dict[str, str]:
@@ -118,6 +127,10 @@ class AccountList:
     def __init__(self) -> None:
         self.state_path = Path(CowrieConfig.get("honeypot", "state_path"))
         self.accounts = self.load(self.state_path / "accounts.txt")
+        # What decide() said about this login: fields for its event, and the
+        # accounts that exist in the session.
+        self.record: dict[str, str | int] = {}
+        self.names: list[tuple[str, str]] = []
 
     @classmethod
     def load(cls, path: Path) -> dict[str, str]:
@@ -164,11 +177,34 @@ class AccountList:
         cls._policy = (version, module)
         return module
 
+    def decides(self, user: str, password: str, src_ip: str) -> bool | None:
+        """The answer of the rules' decide(), with its fields for the event.
+        None without such rules. A fault in them never stops a login."""
+        try:
+            policy = self.policy(self.state_path / "login_policy.py")
+            if not hasattr(policy, "decide"):
+                return None
+            return self.read(policy.decide(user, password, src_ip, dict(self.accounts)), user)
+        except Exception as error:
+            self._log.error("login_policy.py failed: {error}", error=repr(error))
+            return False
+
+    def read(self, answer: dict, user: str) -> bool:
+        self.record = {
+            key: value
+            for key, value in answer.get("record", {}).items()
+            if key.startswith(RECORD) and isinstance(value, str | int)
+        }
+        if not answer["accept"] or not account_files.NAME.fullmatch(user):
+            return False
+        self.names = [(str(name), str(shadow)) for name, shadow in answer.get("names", [])]
+        return True
+
     def admits(self, user: str, password: str, src_ip: str) -> bool:
         """Ask the installation's rules. A fault in them never stops a login."""
         try:
             policy = self.policy(self.state_path / "login_policy.py")
-            return policy is not None and bool(
+            return hasattr(policy, "admit") and bool(
                 policy.admit(user, password, src_ip, dict(self.accounts))
             )
         except Exception as error:
@@ -207,5 +243,9 @@ class AccountList:
     def checklogin(self, thelogin: bytes, thepasswd: bytes, src_ip: str = "") -> bool:
         user = thelogin.decode("utf-8", errors="replace")
         password = thepasswd.decode("utf-8", errors="replace")
+        if self.accounts.get(user) != password:
+            decided = self.decides(user, password, src_ip)
+            if decided is not None:
+                return decided
         admitted = self.admits(user, password, src_ip)
         return self.accounts.get(user) == password or (admitted and self.add(user, password))
