@@ -34,6 +34,11 @@
       "node": "sensor=true"
     },
     {
+      "name": "sensor-coap",
+      "path": "addons/coap/stack.yml",
+      "node": "sensor=true"
+    },
+    {
       "name": "sensor-conpot",
       "path": "addons/conpot/stack.yml",
       "node": "sensor=true"
@@ -259,6 +264,12 @@
       "public_port": 4443,
       "public_proto": "tcp",
       "proxy_protocol": true
+    },
+    {
+      "stack": "sensor-coap",
+      "node": "sensor=true",
+      "port": 19683,
+      "proto": "udp"
     },
     {
       "stack": "sensor-conpot",
@@ -824,6 +835,11 @@
       "cidr": "10.200.39.0/24"
     },
     {
+      "stack": "sensor-coap",
+      "network": "decoy",
+      "cidr": "10.200.79.0/24"
+    },
+    {
       "stack": "sensor-conpot",
       "network": "decoy",
       "cidr": "10.200.43.0/24"
@@ -1021,6 +1037,13 @@
       ]
     },
     {
+      "name": "ghcr.io/xore-inc/honeypot-coap",
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "stacks": [
+        "sensor-coap"
+      ]
+    },
+    {
       "name": "ghcr.io/xore-inc/honeypot-conpot",
       "digest": "sha256:5b9b23524d8a4b63c64a3416e67c246130ecf34bd97c586acd403d0e97e54c99",
       "stacks": [
@@ -1192,6 +1215,7 @@
     "paths": [
       "/logs/api-honeypot/*.json",
       "/logs/canarytokens/*.json",
+      "/logs/coap/*.json",
       "/logs/dicompot/*.json",
       "/logs/dnp3/*.json",
       "/logs/endlessh/*.json",
@@ -1362,6 +1386,13 @@
       "roster": "enrich_line",
       "dir": "citrix-honeypot",
       "file": "citrix-honeypot.json"
+    },
+    {
+      "sensor": "coap",
+      "read_from": "raw",
+      "roster": "none",
+      "dir": "coap",
+      "file": "coap.json"
     },
     {
       "sensor": "conpot",
@@ -1947,6 +1978,123 @@
             "contains": {
               "field": "path",
               "value": "/vpns/"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "coap",
+      "status": "enabled",
+      "active": true,
+      "kind": "CoAP sensor",
+      "what": "CoAP: the resources asked for and the readings taken",
+      "protocols": [
+        "coap"
+      ],
+      "ports": [],
+      "ingress": [
+        "portbridge"
+      ],
+      "attribution": [],
+      "ingest": {
+        "index": "honeypot-v2-%{+yyyy.MM.dd}",
+        "default_pipeline": "geoip-honeypot"
+      },
+      "columns": [
+        {
+          "header": "event",
+          "field": "event",
+          "mono": true
+        },
+        {
+          "header": "method",
+          "field": "method",
+          "mono": true
+        },
+        {
+          "header": "path",
+          "field": "path",
+          "mono": true
+        },
+        {
+          "header": "response",
+          "field": "response",
+          "badge": "info"
+        },
+        {
+          "header": "request bytes",
+          "field": "req_bytes"
+        },
+        {
+          "header": "reply bytes",
+          "field": "resp_bytes"
+        }
+      ],
+      "artefacts": [],
+      "tops": [
+        {
+          "label": "paths asked for",
+          "field": "path"
+        },
+        {
+          "label": "methods",
+          "field": "method"
+        }
+      ],
+      "measures": [
+        {
+          "label": "resource discoveries",
+          "match": {
+            "eq": {
+              "field": "event",
+              "values": [
+                "discovery"
+              ]
+            }
+          }
+        },
+        {
+          "label": "successful reads",
+          "match": {
+            "eq": {
+              "field": "event",
+              "values": [
+                "read"
+              ]
+            }
+          }
+        },
+        {
+          "label": "missing resources",
+          "match": {
+            "eq": {
+              "field": "event",
+              "values": [
+                "not_found"
+              ]
+            }
+          }
+        },
+        {
+          "label": "repeated datagrams",
+          "match": {
+            "eq": {
+              "field": "event",
+              "values": [
+                "duplicate"
+              ]
+            }
+          }
+        },
+        {
+          "label": "write attempts",
+          "match": {
+            "eq": {
+              "field": "event",
+              "values": [
+                "write_attempt"
+              ]
             }
           }
         }
