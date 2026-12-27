@@ -124,6 +124,11 @@
       "node": "sensor=true"
     },
     {
+      "name": "sensor-ipp-printer",
+      "path": "addons/ipp-printer/stack.yml",
+      "node": "sensor=true"
+    },
+    {
       "name": "sensor-mailoney",
       "path": "addons/mailoney/stack.yml",
       "node": "sensor=true"
@@ -634,6 +639,15 @@
       "proxy_protocol": true
     },
     {
+      "stack": "sensor-ipp-printer",
+      "node": "sensor=true",
+      "port": 19631,
+      "proto": "tcp",
+      "public_port": 631,
+      "public_proto": "tcp",
+      "proxy_protocol": true
+    },
+    {
       "stack": "sensor-mailoney",
       "node": "sensor=true",
       "port": 25,
@@ -908,6 +922,11 @@
       "cidr": "10.200.10.0/24"
     },
     {
+      "stack": "sensor-ipp-printer",
+      "network": "decoy",
+      "cidr": "10.200.47.0/24"
+    },
+    {
       "stack": "sensor-mailoney",
       "network": "decoy",
       "cidr": "10.200.25.0/24"
@@ -1102,6 +1121,13 @@
       ]
     },
     {
+      "name": "ghcr.io/xore-inc/honeypot-ipp-printer",
+      "digest": "sha256:97d74827e775776c5e698fb279130a439c586bbcd88698f32386dfb2890d48e9",
+      "stacks": [
+        "sensor-ipp-printer"
+      ]
+    },
+    {
       "name": "ghcr.io/xore-inc/honeypot-mailoney",
       "digest": "sha256:a9797ff4903b8131616f2b6386ab8c15714901b25a011e8f8fcb1279b36e0350",
       "stacks": [
@@ -1171,7 +1197,8 @@
       "/logs/canarytokens/*.json",
       "/logs/dicompot/*.json",
       "/logs/dnp3/*.json",
-      "/logs/endlessh/*.json"
+      "/logs/endlessh/*.json",
+      "/logs/ipp-printer/*.json"
     ],
     "personas": [
       {
@@ -1458,6 +1485,13 @@
       "roster": "enrich_line",
       "dir": "http-honeypot",
       "file": "http.json"
+    },
+    {
+      "sensor": "ipp-printer",
+      "read_from": "raw",
+      "roster": "none",
+      "dir": "ipp-printer",
+      "file": "ipp-printer.json"
     },
     {
       "sensor": "mailoney",
@@ -3366,8 +3400,8 @@
     },
     {
       "id": "ipp-printer",
-      "status": "disabled",
-      "active": false,
+      "status": "enabled",
+      "active": true,
       "kind": "IPP printer",
       "what": "IPP: the printer operations asked for, and the size and checksum of what was sent to print",
       "protocols": [

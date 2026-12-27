@@ -334,6 +334,8 @@ def stack_doc(a: dict) -> dict:
         svc["security_opt"] = ["no-new-privileges:true"]
     svc["networks"] = ["decoy", *s.get("extra_networks", {})]
     svc["healthcheck"] = dict(s["healthcheck"])
+    if s.get("logging"):
+        svc["logging"] = copy.deepcopy(s["logging"])
     monitor = s.get("update_monitor", "100s")
     svc["deploy"] = {
         "mode": "replicated",

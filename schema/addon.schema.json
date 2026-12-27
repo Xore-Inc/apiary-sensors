@@ -333,6 +333,24 @@
           "type": "boolean",
           "default": false
         },
+        "logging": {
+          "description": "A cap in size on the service's own container output; without it the host's default applies.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["driver", "options"],
+          "properties": {
+            "driver": {"enum": ["local", "json-file"]},
+            "options": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["max-size", "max-file"],
+              "properties": {
+                "max-size": {"type": "string", "pattern": "^[1-9][0-9]*[km]$"},
+                "max-file": {"type": "string", "pattern": "^[1-9]$"}
+              }
+            }
+          }
+        },
         "update_monitor": {
           "description": "How long an update watches the new task before it counts as good; longer than the healthcheck needs to fail.",
           "type": "string",
