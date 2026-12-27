@@ -23,6 +23,8 @@
 #   - starlette_1_patch.py (#4575): frontend/app.py on FastAPI/Starlette 1.x
 #     (root_path= for the removed openapi_prefix=, request-first
 #     TemplateResponse).
+#   - log_lines_patch.py: the service's output names what happened, not the
+#     data (a leftover debug print and two messages).
 
 ARG ARCH=amd64
 # the build pins its target platform on purpose (ARCH above)
@@ -87,6 +89,8 @@ COPY dns_token_zone_patch.py /srv/dns_token_zone_patch.py
 RUN cd /srv && python3 dns_token_zone_patch.py && rm dns_token_zone_patch.py
 COPY starlette_1_patch.py /srv/starlette_1_patch.py
 RUN cd /srv && python3 starlette_1_patch.py && rm starlette_1_patch.py
+COPY log_lines_patch.py /srv/log_lines_patch.py
+RUN cd /srv && python3 log_lines_patch.py && rm log_lines_patch.py
 WORKDIR /srv
 # #4575: upstream's uv.lock (the pinned ref and master alike) still carries
 # Starlette 0.50.0 (critical AIKIDO-2026-10923 plus three high CVEs), FastAPI

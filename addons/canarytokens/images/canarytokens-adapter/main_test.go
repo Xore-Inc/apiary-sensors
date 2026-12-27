@@ -17,11 +17,13 @@ func TestBuildEvent_ParsesCanarytokensTimeFormat(t *testing.T) {
 		Token:        "abc123",
 		Time:         "2026-08-15 12:34:56 (UTC)",
 		Memo:         "planted in cowrie fake home dir",
-		ManageURL:    "https://canarytokens.internal.apiary/manage?token=abc123",
 		PublicDomain: "canarytokens.internal.apiary",
 	}
 	ev := buildEvent(p, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC))
 
+	if _, ok := ev["manage_url"]; ok {
+		t.Errorf("the event record holds a field it does not need")
+	}
 	if ev["sensor"] != "canarytokens" {
 		t.Errorf("sensor = %v, want canarytokens", ev["sensor"])
 	}

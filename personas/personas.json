@@ -54,6 +54,14 @@
       "vendor": "Siemens", "model": "S7-200", "firmware": "02.01",
       "services": ["conpot"]
     },
+    "rheinwerk-water-intake-gw": {
+      "organization": "Rheinwerk Municipal Water",
+      "site_id": "rheinwerk-intake",
+      "asset_id": "gw-intake-01",
+      "hostname": "gw-intake-01",
+      "role": "Data server of the intake station",
+      "services": ["opcua"]
+    },
     "rheinwerk-water-s7-1200": {
       "organization": "Rheinwerk Municipal Water",
       "site_id": "rheinwerk-treatment",

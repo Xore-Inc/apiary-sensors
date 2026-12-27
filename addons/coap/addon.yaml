@@ -1,0 +1,85 @@
+# coap: a small room sensor speaking CoAP on UDP 5683 (APIARY-4479). Our own code, written
+# from RFC 7252. The platform needs its port and log folder before the stack is deployed.
+apiVersion: apiary.addon/v1
+name: coap
+kind: sensor
+status: enabled
+description: >-
+  CoAP decoy (UDP 5683): a temperature and humidity sensor with a resource list and two
+  readings. One event per exchange; no reply is larger than its request, nothing is changed,
+  stored or contacted.
+issues: [4479]
+image:
+  ref: ghcr.io/xore-inc/honeypot-coap@sha256:153312c38adc545c1b6a80db93e96f9d417b6c0c80a5c83aa654a7b70317d6cc
+  source: addons/coap/images/coap
+stack:
+  name: sensor-coap
+  service: coap
+  subnet: 10.200.79.0/24
+  header: |
+    APIARY-4479: the CoAP room sensor on UDP 5683, pinned to the homeserver.
+
+    - No public side yet. home-swarm-host-guard.sh drops NEW flows to udp 19683 unless they
+      come from the VPS hub on wg0.
+    - Behind the relay every datagram comes from 10.8.0.1 (RELAY_PEER): events get the
+      visitor's address at ingest, and the sensor tells clients apart by their port.
+    - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
+  environment:
+    LISTEN_ADDR: :5683
+    LOG_PATH: /var/log/honeypot/coap.json
+    RELAY_PEER: 10.8.0.1
+    GOMEMLIMIT: 48MiB
+    TZ: Europe/Berlin
+  read_only: true
+  cap_drop: [ALL]
+  healthcheck:
+    test: [CMD, /coap, -healthcheck]
+    interval: 30s
+    timeout: 3s
+    retries: 3
+    start_period: 5s
+  resources:
+    cpus: "0.5"
+    memory: 64M
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: '3'
+  pause_reason: standalone room-sensor decoy, no dependents (scripts/honeypot-pause.sh)
+ports:
+  # No public side yet: `public: 5683` and `attribution: tunnel-join` are added when the
+  # route is approved, so that no deploy on the edge can open it before.
+  - proto: udp
+    host: 19683
+    container: 5683
+logs:
+  dir: coap
+  file: coap.json
+ingest:
+  read_from: raw
+  index: honeypot-v2
+enrichment:
+  roster: none
+dashboard:
+  kind: CoAP sensor
+  what: "CoAP: the resources asked for and the readings taken"
+  protocols: [coap]
+  ingress: [portbridge]
+  columns:
+    - {header: event, field: event, mono: true}
+    - {header: method, field: method, mono: true}
+    - {header: path, field: path, mono: true}
+    - {header: response, field: response, badge: info}
+    - {header: request bytes, field: req_bytes}
+    - {header: reply bytes, field: resp_bytes}
+  artefacts: []
+  tops:
+    - {label: paths asked for, field: path}
+    - {label: methods, field: method}
+  measures:
+    - {label: resource discoveries, match: {eq: {field: event, values: [discovery]}}}
+    - {label: successful reads, match: {eq: {field: event, values: [read]}}}
+    - {label: missing resources, match: {eq: {field: event, values: [not_found]}}}
+    - {label: repeated datagrams, match: {eq: {field: event, values: [duplicate]}}}
+    - {label: write attempts, match: {eq: {field: event, values: [write_attempt]}}}

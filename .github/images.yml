@@ -9,10 +9,14 @@ images:
     context: addons/cisco-asa-honeypot/images/cisco-asa-honeypot
   - image: citrix-honeypot
     context: addons/citrix-honeypot/images/citrix-honeypot
+  - image: coap
+    context: addons/coap/images/coap
   - image: dnp3-honeypot
     context: addons/dnp3/images/dnp3-honeypot
   - image: ipp-printer
     context: addons/ipp-printer/images/ipp-printer
+  - image: opcua
+    context: addons/opcua/images/opcua
   - image: rdp-honeypot
     context: addons/rdp-honeypot/images/rdp-honeypot
   - image: sonicwall-sma-honeypot
