@@ -219,7 +219,6 @@ func (rt *router) maybeBackstopAlert(token string, hit hitInfo) {
 		"token":         token,
 		"time":          time.Now().UTC().Format("2006-01-02 15:04:05 (MST)"),
 		"memo":          fields["memo"],
-		"manage_url":    "",
 		"public_domain": fields["generated_hostname"],
 	}
 	body, err := json.Marshal(payload)

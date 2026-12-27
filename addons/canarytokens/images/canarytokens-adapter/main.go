@@ -10,7 +10,7 @@
 // Google Chat/MS Teams's own URL shape (canarytokens/webhook_formatting.py's
 // get_webhook_type) gets the "generic" payload format: a flat JSON object
 // (TokenAlertDetailGeneric in canarytokens/models/common.py) with channel,
-// token_type, src_ip, src_data, token, time, memo, manage_url,
+// token_type, src_ip, src_data, token, time, memo,
 // additional_data, public_domain. Every token this stack creates sets its
 // webhook_url to this adapter, so every alert arrives in that shape.
 //
@@ -106,7 +106,6 @@ type alertPayload struct {
 	Token          string         `json:"token"`
 	Time           string         `json:"time"`
 	Memo           string         `json:"memo"`
-	ManageURL      string         `json:"manage_url"`
 	AdditionalData map[string]any `json:"additional_data"`
 	PublicDomain   string         `json:"public_domain"`
 }
@@ -179,7 +178,6 @@ func buildEvent(p alertPayload, now time.Time) map[string]any {
 		"src_data":        p.SrcData,
 		"token":           p.Token,
 		"memo":            p.Memo,
-		"manage_url":      p.ManageURL,
 		"additional_data": p.AdditionalData,
 		"public_domain":   p.PublicDomain,
 	}
