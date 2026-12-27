@@ -7,8 +7,13 @@ import (
 	"unsafe"
 )
 
-// sendBuffer bounds what the kernel keeps unsent for one connection.
-const sendBuffer = 64 << 10
+// sendBuffer and receiveBuffer bound what the kernel keeps for one connection, unsent and
+// unread. Both are charged to this container: senders faster than we read would otherwise fill
+// its memory with up to megabytes per connection.
+const (
+	sendBuffer    = 64 << 10
+	receiveBuffer = 64 << 10
+)
 
 // socket is the TCP connection behind the PROXY wrapper, nil for anything else.
 func socket(c net.Conn) *net.TCPConn {
