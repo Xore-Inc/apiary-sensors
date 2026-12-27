@@ -51,6 +51,15 @@ fb_user="$(id -u)"
 [[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]] || fb_user=0
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+# No names means every add-on with golden files. This has to be known before Filebeat's
+# configuration is filled: a disabled add-on is in it only when named.
+if [ "${#names[@]}" -eq 0 ]; then
+  for d in "$src_root"/addons/*/golden; do [ -d "$d/logs" ] && names+=("$(basename "$(dirname "$d")")"); done
+fi
+[ "${#names[@]}" -gt 0 ] || {
+  echo "FAIL: no addons/*/golden/logs found" >&2; exit 1
+}
+
 apiary="$tmp/apiary"
 python3 "$src_root/tools/contracts.py" fetch "$apiary"
 FB_IMAGE="$(grep -oE '(ghcr\.io/xore-inc/base-filebeat|docker\.elastic\.co/beats/filebeat):[^ "]*' \
@@ -139,11 +148,6 @@ for pair in threat_pipeline_body:apiary-threat-enrich reputation_pipeline_body:a
     echo "# pipeline $name not installable on a bare cluster (called with ignore_failure)"
   fi
 done
-
-if [ "${#names[@]}" -eq 0 ]; then
-  for d in "$src_root"/addons/*/golden; do [ -d "$d/logs" ] && names+=("$(basename "$(dirname "$d")")"); done
-fi
-[ "${#names[@]}" -gt 0 ] || fail "no addons/*/golden/logs found"
 
 # One Filebeat + _simulate pass for one add-on with one config; leaves
 # $work/filebeat.ndjson and $work/expected.ndjson.
