@@ -144,12 +144,17 @@ func (s *server) serveRTSP(c net.Conn) {
 		}
 	}()
 	br := bufio.NewReaderSize(c, 4096)
-	for n := 0; n < s.limits.requests; {
+	end := time.Now().Add(s.limits.lifetime)
+	for n := 0; n < s.limits.requests && time.Now().Before(end); {
 		wait := s.limits.idle
 		if x.stop != nil {
 			wait = s.limits.play + s.limits.idle
 		}
-		c.SetReadDeadline(time.Now().Add(wait))
+		until := time.Now().Add(wait)
+		if end.Before(until) {
+			until = end
+		}
+		c.SetReadDeadline(until)
 		first, err := br.Peek(1)
 		if err == nil && first[0] == '$' {
 			// What the client sends inside the connection: its RTCP reports.

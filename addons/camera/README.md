@@ -23,7 +23,8 @@ no physical camera. Nothing is stored, fetched, forwarded or contacted.
 
 8 connections for one address and 64 in all, on each of the two services. 2 plays at once for
 one address and 8 in all, each at most 2 minutes. 2 GiB of media a day in all. A reader that
-does not take a packet within 5 seconds is closed. Log: 100 lines at once then 2 a second for
+does not take a packet within 5 seconds is closed, and an RTSP connection ends after 10
+minutes. Log: 100 lines at once then 2 a second for
 one address, 1000 then 20 a second in all; the rest is counted by kind.
 
 ## What it logs

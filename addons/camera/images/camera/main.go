@@ -28,13 +28,14 @@ type limits struct {
 	streams, streamsEach   int           // plays at once
 	requests               int           // RTSP requests on one connection
 	idle, play             time.Duration // waiting for a request; longest play
+	lifetime               time.Duration // of one RTSP connection, whatever it sends
 	write                  time.Duration // for the other side to take a packet
 	dailyBytes             int64         // media sent in one day, all sources
 }
 
 func defaultLimits() limits {
 	return limits{connections: 64, perSource: 8, streams: 8, streamsEach: 2, requests: 200,
-		idle: time.Minute, play: 2 * time.Minute, write: 5 * time.Second, dailyBytes: 2 << 30}
+		idle: time.Minute, play: 2 * time.Minute, lifetime: 10 * time.Minute, write: 5 * time.Second, dailyBytes: 2 << 30}
 }
 
 type server struct {

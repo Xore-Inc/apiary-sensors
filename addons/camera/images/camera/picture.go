@@ -112,7 +112,7 @@ func shade(px, py float64) float64 {
 		}
 	}
 	// Two lamps over the aisle, and less light the farther away.
-	lamps := 1 / (1 + (z-4)*(z-4)/5) + 1/(1+(z-11)*(z-11)/4)
+	lamps := 1/(1+(z-4)*(z-4)/5) + 1/(1+(z-11)*(z-11)/4)
 	return v * (0.62 + 0.42*lamps) * (1 - 0.012*z)
 }
 

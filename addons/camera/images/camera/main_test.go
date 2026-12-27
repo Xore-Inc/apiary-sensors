@@ -345,3 +345,18 @@ func TestOneSourceCannotHoldEveryConnection(t *testing.T) {
 	}
 	ct.log.wait(t, "rejected")
 }
+
+// A client that only sends RTCP does not keep its connection for ever.
+func TestAConnectionEndsHoweverBusyItIs(t *testing.T) {
+	l := defaultLimits()
+	l.lifetime = 300 * time.Millisecond
+	ct := start(t, l, false)
+	c := dial(t, ct.rtsp, "")
+	for range 100 {
+		if _, err := c.c.Write([]byte{'$', 1, 0, 4, 0, 0, 0, 0}); err != nil {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("still connected")
+}
