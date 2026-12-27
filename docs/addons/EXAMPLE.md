@@ -73,6 +73,24 @@ Sample lines use documentation addresses and `*.example` names only; a test enfo
 CI runs the tests of the add-ons a pull request changes, and all of them every night or when a
 shared file changes.
 
+### Comparing by meaning
+
+The golden files are compared byte for byte, which cannot tell a new field from a lost one once
+the files are recorded again. An add-on with `golden-meaning.json` next to its `golden/` folder
+(today `cowrie`) is also compared with the released result: the logs of the base commit go through
+this checkout's path, and the documents are compared with that commit's `expected.ndjson`. CI
+takes the commit the change started from; without `GOLDEN_BASE` it is the checkout's own commit.
+
+It fails for a missing or added event, a missing field, a changed type, a changed required value,
+another point in time, or events grouped into sessions differently. A new field and another value
+of any other field are only reported; generated session ids may change. `golden-meaning.json`
+names the event type field, the session fields, the time fields and the required fields.
+
+A change that is meant is declared in `golden-intended-changes`: the line `released <sha256>` the
+failed run prints, then the `FAIL` lines it accepts. It is without effect once the released file
+has changed. A new parser version is covered as far as the sample lines show what it writes: add
+lines it produces when it is upgraded.
+
 ## 4. Publish the image
 
 Add a row to `.github/images.yml`. After the merge, CI builds, scans, attests and publishes the
