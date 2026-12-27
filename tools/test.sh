@@ -5,8 +5,8 @@
 #   tools/test.sh --since COMMIT   the add-ons changed since COMMIT; all of them when a shared
 #                                  file changed
 #
-# Go modules: gofmt, vet, test. Python: every test_*.py below the add-on, and the check_*.py in
-# its tests/ folder. Then the golden tests, unless GOLDEN=0. Needs go, uv and Docker.
+# Go modules: gofmt, vet, test. Python: every test_*.py below the add-on (with the libraries of a
+# requirements.txt beside it), and the check_*.py in its tests/ folder. Then the golden tests, unless GOLDEN=0. Needs go, uv and Docker.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export PYTHONDONTWRITEBYTECODE=1
@@ -33,7 +33,8 @@ run() {
   echo "== $*"
   "$@"
 }
-py() { run uv run -q --no-project --with pyyaml --with pytest --with jsonschema==4.26.0 python "$@"; }
+extra=() # what the test being run needs on top
+py() { run uv run -q --no-project --with pyyaml --with pytest --with jsonschema==4.26.0 "${extra[@]}" python "$@"; }
 
 golden=()
 for name in "${names[@]}"; do
@@ -59,7 +60,10 @@ for name in "${names[@]}"; do
   done < <(git ls-files "$dir/**/go.mod")
   # One process per file: the tests load patch modules that share names.
   while IFS= read -r t; do
+    # Tests that need libraries of their image name them in a requirements.txt beside them.
+    [ ! -f "${t%/*}/requirements.txt" ] || extra=(--with-requirements "${t%/*}/requirements.txt")
     py -m pytest -q -p no:cacheprovider "$t"
+    extra=()
   done < <(git ls-files "$dir/**/test_*.py")
   while IFS= read -r t; do
     py "$t"

@@ -22,6 +22,11 @@ separate programs and do not change the licence of this repository.
 IPPHoney (bontchev/ipphoney) gave the idea of a decoy for network printing. None of its
 code is used or was read: addons/ipp-printer is written from RFC 8010 and RFC 8011.
 
+asyncua (FreeOpcUa/opcua-asyncio, LGPL-3.0-or-later) is the OPC UA protocol library of
+addons/opcua. It is installed unchanged from PyPI into that image at the version pinned in
+requirements.opcua.lock, its licence text is in the package, and it can be replaced by another
+version there. None of its code is stored in this repository.
+
 Other dependencies (Go modules, Python packages, container base images) are
 used under their own licences as published by their authors.
 
