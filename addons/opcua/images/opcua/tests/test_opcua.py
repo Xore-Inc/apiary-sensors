@@ -115,6 +115,7 @@ def test_browse_and_typed_read_with_the_items_counted_by_quality():
                 for e in three
             ] == [(3, 2, 0, 1)]
             assert three[0]["status"] == "Good" and three[0]["item_status"] == "BadNodeIdUnknown"
+            assert three[0]["item_classes"] == ["good", "bad", "good"]
             assert three[0]["node_ids"][1].endswith("s=Intake.Missing")
             session = {e["session"] for e in seen}
             assert len(session) == 1 and all(
@@ -298,6 +299,15 @@ def test_the_log_keeps_the_first_requests_of_a_source_and_counts_the_rest():
     assert summary["suppressed_changes"] == ['Write node_ids=["i=1"] values=["x"]']
 
 
+def test_past_the_guarantee_a_quiet_source_is_still_written():
+    out = io.BytesIO()
+    log = Logger(None, {}, budget=Budget(Rates(), clock=lambda: 1000.0), out=out)
+    for _ in range(30):
+        log.emit({"src_ip": "192.0.2.1", "operation": "Read", "node_ids": ["i=1"]})
+    lines = [json.loads(line) for line in out.getvalue().splitlines()]
+    assert len(lines) == 30 and all(e["node_ids"] == ["i=1"] for e in lines)
+
+
 def test_a_full_table_counts_further_sources_by_network_and_a_day_has_a_budget():
     budget = Budget(
         Rates(sources=2, source_burst=1, total_burst=10, daily_bytes=300), clock=lambda: 1000.0
@@ -416,5 +426,46 @@ def test_nothing_is_read_without_a_session():
             client.disconnect_socket()
             (read,) = [e for e in events() if e.get("operation") == "Read"]
             assert read["status"] == "BadUserAccessDenied" and "results" not in read
+
+    asyncio.run(run())
+
+
+def test_a_larger_matrix_than_the_server_takes_is_refused():
+    async def run():
+        async with sensor() as (url, _, events, _, _):
+            async with Client(url) as client:
+                index = await client.get_namespace_index(NS)
+                item = ua.WriteValue()
+                item.NodeId = ua.NodeId("Intake.Pump1Running", index)
+                item.AttributeId = ua.AttributeIds.Value
+                item.Value = ua.DataValue(ua.Variant([[1] * 60, [2] * 60], ua.VariantType.Int32))
+                params = ua.WriteParameters()
+                params.NodesToWrite = [item]
+                with pytest.raises(ua.UaStatusCodeError):
+                    await client.uaclient.write(params)
+            (write,) = [e for e in events() if e.get("operation") == "Write"]
+            assert write["reason"] == "request not decoded" and write["status"] != "Good"
+
+    asyncio.run(run())
+
+
+def test_a_channel_with_security_is_refused():
+    async def run():
+        async with sensor() as (_, port, events, _, _):
+            hello_body = struct.pack("<IIIIIi", 0, 65536, 65536, 0, 0, -1)
+            hello = b"HELF" + struct.pack("<I", 8 + len(hello_body)) + hello_body
+            uri = b"http://opcfoundation.org/UA/SecurityPolicy#Basic256Sha256"
+            body = (
+                struct.pack("<Ii", 0, len(uri))
+                + uri
+                + struct.pack("<iiII", -1, -1, 1, 1)
+                + bytes(64)
+            )
+            answer = await talk(port, hello, b"OPNF" + struct.pack("<I", 8 + len(body)) + body)
+            assert b"ERRF" in answer
+            code = struct.unpack("<I", answer[answer.index(b"ERRF") + 8 :][:4])[0]
+            assert code == ua.StatusCodes.BadSecurityPolicyRejected, ua.StatusCode(code).name
+            refused = events()[-1]
+            assert (refused["event"], refused["operation"]) == ("rejected", "OpenSecureChannel")
 
     asyncio.run(run())

@@ -200,6 +200,7 @@ class Budget:
         account, tracked = self._account(event.get("src_ip", ""))
         account.seen = now
         over = self.used_up(now)
+        # The guarantee comes on top of the rates: past it, a request is treated like any other.
         if tracked and event.get("operation") in IMPORTANT:
             if account.hour is None or now - account.hour >= 3600:
                 account.hour, account.important = now, 0
@@ -210,7 +211,7 @@ class Budget:
                         "shortened": True
                     }
                 return event
-        elif (
+        if (
             not over
             and account.rate.take(now, rates.source_burst, rates.source_per_second)
             and self.total.take(now, rates.total_burst, rates.total_per_second)

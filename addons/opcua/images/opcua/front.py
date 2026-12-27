@@ -182,6 +182,8 @@ class Front:
                     going = await processor.process(header_from_binary(buffer), buffer)
                 except (ua.UaError, ua.UaStatusCodeError, ServiceError) as error:
                     code = getattr(error, "code", ua.StatusCodes.BadDecodingError)
+                    if str(error).startswith("No matching policy"):  # the library names no status
+                        code = ua.StatusCodes.BadSecurityPolicyRejected
                     self._error(writer, code)
                     report(
                         {

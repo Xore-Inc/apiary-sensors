@@ -141,15 +141,10 @@ def outcome(name: str, response: object) -> dict:
             else getattr(r, "StatusCode_", getattr(r, "StatusCode", None))
             for r in results
         ]
-        counts = {
-            "results": len(codes),
-            "results_good": 0,
-            "results_uncertain": 0,
-            "results_bad": 0,
-        }
-        for code in codes:
-            counts["results_" + quality(code)] += 1
-        answer |= counts
+        classes = [quality(code) for code in codes]
+        answer |= {"results": len(codes)}
+        answer |= {f"results_{c}": classes.count(c) for c in ("good", "uncertain", "bad")}
+        answer["item_classes"] = classes  # in the order the items were asked for
         bad = [c.name for c in codes if c is not None and not c.is_good()]
         if bad:
             answer["item_status"] = clean(bad[0])
