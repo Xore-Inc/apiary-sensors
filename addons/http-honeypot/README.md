@@ -26,13 +26,17 @@ digest; bump both together.
 For comparing sets of web pages (APIARY-4470) the image source can be built with
 `go build -tags lab`. Such a build serves one folder of static pages accepted
 beforehand, with `LAB_FIXTURE_DIR` and `LAB_FIXTURE_SHA256`, and keeps a small
-table of made-up sessions; classifying and logging stay the sensor's own. It
-does not start if the folder is not the accepted one. The image that is built
-and deployed has no `lab` tag and none of this.
+table of made-up sessions and of the buttons each source address pressed (a
+page that depends on a button is one of the accepted files; nothing a visitor
+sends is served); classifying and logging stay the sensor's own. It does not
+start if the folder is not the accepted one. The image that is built and
+deployed has no `lab` tag and none of this.
 
-- `tools/http_fixture.py` generates a folder from a description with a model
-  that is already installed, and validates it: no scripts, outside addresses or
-  real data.
+- `tools/http_fixture.py` renders a folder from one template per kind of page
+  and the records (written by an already installed model, or by hand): every
+  page a visitor can reach is made beforehand, so records of one kind look alike.
+  It validates the folder: no scripts, outside addresses or real data, and no
+  template that adds text of its own to a record page.
 - `tools/fixture_review.py` replays the tasks against a running lab build,
   writes a blind review kit and counts the locked answers.
 - `addons/http-honeypot/images/http-honeypot/testdata/lab-fixture` is a small

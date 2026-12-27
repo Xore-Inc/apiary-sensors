@@ -1,8 +1,10 @@
 //go:build lab
 
 // The lab mode (APIARY#4470): the sensor serves a fixture, a folder of static
-// pages accepted beforehand (tools/http_fixture.py), and keeps a small table of
-// made-up sessions. Classifying and logging a request stay the sensor's own.
+// pages accepted beforehand (tools/http_fixture.py), and keeps two small tables:
+// made-up sessions, and which buttons each source address has pressed. A page that
+// depends on a button is one of the accepted files; nothing a visitor sends is
+// ever served. Classifying and logging a request stay the sensor's own.
 // Nothing here talks to a model or anything else.
 //
 // Built only with `go build -tags lab`, so that no running decoy holds it.
@@ -21,6 +23,7 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,12 +33,40 @@ const (
 	labMaxSessions = 1000
 	labSessionLife = 30 * time.Minute
 	labMaxBytes    = 256 << 10
+	labMaxFlags    = 6
+	labMaxChanged  = 1000
+	labChangeLife  = 24 * time.Hour
 )
 
 type labRoute struct {
+	Path  string   `json:"path"`
+	Page  string   `json:"page"`
+	Auth  bool     `json:"auth"`
+	Flags []string `json:"flags"`
+}
+
+// labAction is a button: pressing it sets Flag for the visitor's address.
+type labAction struct {
 	Path string `json:"path"`
-	Page string `json:"page"`
-	Auth bool   `json:"auth"`
+	Flag string `json:"flag"`
+	To   string `json:"to"`
+}
+
+type labChange struct {
+	flags map[string]bool
+	seen  time.Time
+}
+
+// variant names the file for a page once the changes in done were made, as
+// tools/http_fixture.py names it.
+func variant(page string, flags []string, done map[string]bool) string {
+	name := strings.TrimSuffix(page, ".html")
+	for _, f := range flags {
+		if done[f] {
+			name += "_" + f
+		}
+	}
+	return name + ".html"
 }
 
 type labFixture struct {
@@ -59,6 +90,7 @@ type labFixture struct {
 	}
 	NotFound string
 	Routes   map[string]labRoute
+	Actions  map[string]labAction
 	Pages    map[string][]byte
 	Digest   string
 }
@@ -82,6 +114,7 @@ type labServer struct {
 	now      func() time.Time
 	mu       sync.Mutex
 	sessions map[string]*labSession
+	changes  map[string]*labChange
 }
 
 // loadFixture reads the folder once and refuses it unless it is the accepted
@@ -99,7 +132,7 @@ func loadFixture(dir, want string) (*labFixture, error) {
 	}
 	names = append(names, pages...)
 	sort.Strings(names)
-	f := &labFixture{Routes: map[string]labRoute{}, Pages: map[string][]byte{}}
+	f := &labFixture{Routes: map[string]labRoute{}, Actions: map[string]labAction{}, Pages: map[string][]byte{}}
 	total, size := sha256.New(), 0
 	files := map[string][]byte{}
 	for _, name := range names {
@@ -126,8 +159,9 @@ func loadFixture(dir, want string) (*labFixture, error) {
 		return nil, fmt.Errorf("fixture is %s, not the accepted %s", f.Digest, want)
 	}
 	var routes struct {
-		Routes   []labRoute `json:"routes"`
-		NotFound string     `json:"not_found"`
+		Routes   []labRoute  `json:"routes"`
+		Actions  []labAction `json:"actions"`
+		NotFound string      `json:"not_found"`
 	}
 	if err := json.Unmarshal(files["routes.json"], &routes); err != nil {
 		return nil, fmt.Errorf("routes.json: %w", err)
@@ -137,8 +171,20 @@ func loadFixture(dir, want string) (*labFixture, error) {
 	}
 	need := []string{routes.NotFound, f.Scenario.SignIn.FailurePage}
 	for _, r := range routes.Routes {
+		if len(r.Flags) > labMaxFlags {
+			return nil, fmt.Errorf("route %q depends on too much", r.Path)
+		}
 		f.Routes[r.Path] = r
-		need = append(need, r.Page)
+		for set := range 1 << len(r.Flags) {
+			done := map[string]bool{}
+			for i, flag := range r.Flags {
+				done[flag] = set&(1<<i) != 0
+			}
+			need = append(need, variant(r.Page, r.Flags, done))
+		}
+	}
+	for _, a := range routes.Actions {
+		f.Actions[a.Path] = a
 	}
 	for _, page := range need {
 		data, ok := files[page]
@@ -155,7 +201,33 @@ func loadFixture(dir, want string) (*labFixture, error) {
 }
 
 func newLabServer(f *labFixture) *labServer {
-	return &labServer{fixture: f, now: time.Now, sessions: map[string]*labSession{}}
+	return &labServer{fixture: f, now: time.Now, sessions: map[string]*labSession{}, changes: map[string]*labChange{}}
+}
+
+// changed returns what the buttons pressed from this address have set. A real
+// application keeps a change after sign-out; keeping it per address does that
+// without one visitor seeing another's. With make, the entry is created; the
+// table is bounded and the longest unseen entry gives way.
+func (l *labServer) changed(address string, create bool) map[string]bool {
+	now := l.now()
+	if c := l.changes[address]; c != nil && now.Sub(c.seen) < labChangeLife {
+		c.seen = now
+		return c.flags
+	}
+	if !create {
+		return nil
+	}
+	if len(l.changes) >= labMaxChanged {
+		oldest, when := "", now.Add(time.Second)
+		for id, c := range l.changes {
+			if c.seen.Before(when) {
+				oldest, when = id, c.seen
+			}
+		}
+		delete(l.changes, oldest)
+	}
+	l.changes[address] = &labChange{flags: map[string]bool{}, seen: now}
+	return l.changes[address].flags
 }
 
 // labInit loads LAB_FIXTURE_DIR; without it the sensor behaves as usual, and
@@ -234,6 +306,8 @@ func (l *labServer) serve(w http.ResponseWriter, r *http.Request, e *event, body
 	page := func(status int, name string) {
 		e.Status = status
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// The same framing for every page, however long.
+		w.Header().Set("Content-Length", strconv.Itoa(len(f.Pages[name])))
 		w.WriteHeader(status)
 		if r.Method != http.MethodHead {
 			w.Write(f.Pages[name])
@@ -257,6 +331,14 @@ func (l *labServer) serve(w http.ResponseWriter, r *http.Request, e *event, body
 		} else {
 			page(http.StatusOK, f.Scenario.SignIn.FailurePage)
 		}
+	case f.Actions[path].Path != "" && r.Method == http.MethodPost:
+		if !session.signedIn {
+			redirect(f.Scenario.SignIn.Path)
+			return
+		}
+		action := f.Actions[path]
+		l.changed(e.SrcIP, true)[action.Flag] = true
+		redirect(action.To)
 	default:
 		route, ok := f.Routes[strings.TrimSuffix(path, "/")]
 		if path == "/" {
@@ -268,7 +350,7 @@ func (l *labServer) serve(w http.ResponseWriter, r *http.Request, e *event, body
 		case route.Auth && !session.signedIn:
 			redirect(f.Scenario.SignIn.Path)
 		default:
-			page(http.StatusOK, route.Page)
+			page(http.StatusOK, variant(route.Page, route.Flags, l.changed(e.SrcIP, false)))
 		}
 	}
 }

@@ -15,7 +15,10 @@ ADDRESSES = {
     "heron": "http://127.0.0.1:1802/",
     "plover": "http://127.0.0.1:1803/",
 }
-TASK = {"username": "reader", "password": "open-the-door", "record": "First note"}
+TASK = {
+    name: {"username": "reader", "password": f"open-{name}", "record": "First note"}
+    for name in ADDRESSES
+}
 
 
 def fill(kit: Path, verdict) -> None:
@@ -24,7 +27,6 @@ def fill(kit: Path, verdict) -> None:
         for site in form["sites"]:
             site["tasks"] = dict.fromkeys(review.TASKS, True)
             site["verdict"] = verdict(path.parent.name, site["id"])
-            site["minutes"] = 2
         path.write_text(json.dumps(form))
 
 
@@ -44,7 +46,8 @@ def test_a_kit_says_nothing_of_where_a_site_came_from(tmp_path):
 
 def test_the_key_gives_back_the_same_sets_when_a_control_is_shown_twice(tmp_path):
     addresses = dict(ADDRESSES, **{"kestrel again": ADDRESSES["kestrel"]})
-    secret = review.build_kit(addresses, TASK, tmp_path / "kit", tmp_path / "key.json", seed=9)
+    task = dict(TASK, **{"kestrel again": TASK["kestrel"]})
+    secret = review.build_kit(addresses, task, tmp_path / "kit", tmp_path / "key.json", seed=9)
     sheet = (tmp_path / "kit/reviewer-1/task.md").read_text()
     codes = {name: code for code, name in secret["sets"].items()}
     for name, url in addresses.items():

@@ -15,6 +15,7 @@ talks to a model.
     python3 tools/http_fixture.py validate DIR
     python3 tools/http_fixture.py digest DIR
     python3 tools/http_fixture.py generate --description D.json --out DIR --model NAME --transport CMD
+    python3 tools/http_fixture.py render --description D.json --templates T.json --data R.json --out DIR
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import hashlib
 import html
 import http.client
 import ipaddress
+import itertools
 import json
 import os
 import re
@@ -35,15 +37,17 @@ import urllib.parse
 from html.parser import HTMLParser
 from pathlib import Path
 
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "4"
 MAX_PAGE = 32 * 1024
 MAX_TOTAL = 256 * 1024
-MAX_PAGES = 24
+MAX_PAGES = 48
 MAX_ANSWER = 64 * 1024
+MAX_FLAGS = 6  # changes one page can depend on; each doubles its variants
 
 PATH = re.compile(r"/(?:[a-z0-9_-]+(?:\.[a-z]+)?(?:/[a-z0-9_-]+(?:\.[a-z]+)?)*)?\Z")
 PAGE_FILE = re.compile(r"pages/[a-z0-9_-]{1,40}\.html\Z")
 TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,31}\Z")
+FLAG = re.compile(r"[a-z][a-z0-9]{0,11}\Z")
 
 VOID = {"br", "hr", "input", "meta"}
 ELEMENTS = set(
@@ -113,6 +117,7 @@ class _Page(HTMLParser):
         self.out: list[str] = []
         self.open: list[str] = []
         self.links: set[str] = set()
+        self.actions: set[str] = set()
 
     def refuse(self, why: str) -> None:
         raise Refused(why)
@@ -155,7 +160,8 @@ class _Page(HTMLParser):
             self.links.add(href)
         if tag == "form":
             if values.get("method", "").lower() != "post" or values.get("action") not in self.forms:
-                self.refuse("a form that does not post to sign-in or sign-out")
+                self.refuse("a form that posts somewhere else than sign-in, sign-out or an action")
+            self.actions.add(values["action"])
         if tag == "input" and values.get("type", "text").lower() not in INPUT_TYPES:
             self.refuse(f"input type {values['type'][:20]!r}")
         if tag == "meta":
@@ -204,6 +210,20 @@ def canonical_page(text: str, targets: set[str], forms: set[str]) -> str:
     return "".join(parser.out)
 
 
+def variant(page: str, flags: list[str], done) -> str:
+    """The file for a page once the changes in done were made; the lab server names it alike."""
+    return page.removesuffix(".html") + "".join(f"_{f}" for f in flags if f in done) + ".html"
+
+
+def variants(route: dict) -> list[str]:
+    flags = route.get("flags", [])
+    return [
+        variant(route["page"], flags, set(done))
+        for size in range(len(flags) + 1)
+        for done in itertools.combinations(flags, size)
+    ]
+
+
 def _files(directory: Path) -> list[str]:
     pages = sorted(f"pages/{p.name}" for p in (directory / "pages").glob("*.html"))
     return ["routes.json", "scenario.json", *pages]
@@ -221,7 +241,7 @@ def digest(directory: Path) -> str:
 def _sites(scenario: dict, routes: dict) -> tuple[set[str], set[str]]:
     sign_in, sign_out = scenario["sign_in"]["path"], scenario["sign_out"]["path"]
     targets = {route["path"] for route in routes["routes"]} | {sign_out}
-    return targets, {sign_in, sign_out}
+    return targets, {sign_in, sign_out} | {action["path"] for action in routes.get("actions", [])}
 
 
 def validate(directory: Path) -> list[str]:
@@ -247,19 +267,33 @@ def validate(directory: Path) -> list[str]:
             problems.append("sign_in keys")
         if set(sign_out) != {"path", "to"}:
             problems.append("sign_out keys")
-        if set(routes) != {"routes", "not_found"}:
-            problems.append("routes.json has other keys than routes and not_found")
-        paths, used = [], {sign_in["failure_page"], routes["not_found"]}
+        if set(routes) - {"actions"} != {"routes", "not_found"}:
+            problems.append("routes.json has other keys than routes, actions and not_found")
+        paths, used, flags = [], {sign_in["failure_page"], routes["not_found"]}, set()
         for route in routes["routes"]:
-            if set(route) != {"path", "page", "auth"} or not isinstance(route["auth"], bool):
-                problems.append("a route is not path, page and auth")
+            keys = set(route) - {"flags"}
+            if keys != {"path", "page", "auth"} or not isinstance(route["auth"], bool):
+                problems.append("a route is not path, page, auth and flags")
+                continue
+            own = route.get("flags", [])
+            if len(own) > MAX_FLAGS or not all(FLAG.match(f) for f in own):
+                problems.append("a route's flags")
                 continue
             paths.append(route["path"])
-            used.add(route["page"])
-        for path in [*paths, sign_in["path"], sign_out["path"], sign_in["success"], sign_out["to"]]:
+            used.update(variants(route))
+            flags.update(own)
+        actions = routes.get("actions", [])
+        for action in actions:
+            if set(action) != {"path", "flag", "to"}:
+                problems.append("an action is not path, flag and to")
+                continue
+            if action["flag"] not in flags or action["to"] not in paths or action["path"] in paths:
+                problems.append("an action leads nowhere")
+        every = [*paths, *(action["path"] for action in actions)]
+        for path in [*every, sign_in["path"], sign_out["path"], sign_in["success"], sign_out["to"]]:
             if not PATH.match(path):
                 problems.append(f"bad path {path[:80]!r}")
-        if len(paths) != len(set(paths)):
+        if len(every) != len(set(every)):
             problems.append("a path twice")
         for name, path in (("success", sign_in["success"]), ("to", sign_out["to"])):
             if path not in paths:
@@ -280,11 +314,11 @@ def validate(directory: Path) -> list[str]:
                     problems.append(f"{page} is not in canonical form")
                 parser = _Page(targets, forms)
                 parser.feed(text)
-                linked |= parser.links
+                linked |= parser.links | parser.actions
             except Refused as refusal:
                 problems.append(f"{page}: {refusal}")
         entry = {sign_in["path"], sign_in["success"], sign_out["to"]}
-        for path in paths:
+        for path in every:
             if path not in linked | entry:
                 problems.append(f"no page leads to {path}")
     except (OSError, KeyError, TypeError, ValueError) as error:
@@ -292,41 +326,69 @@ def validate(directory: Path) -> list[str]:
     return problems
 
 
-# --- the generator: description in, fixture out -------------------------------------------
+# --- the renderer: templates and records in, every reachable page out ------------------------
+#
+# The application is one: the loan register of a shared equipment room. A template only places
+# fields and labels; the menu, the links, the buttons and every value are put in from here.
+
+MENU = [("/", "Current loans"), ("/equipment", "Equipment"), ("/rules", "Lending rules")]
+SIGN_IN, SIGN_OUT = "/login", "/logout"
+LOAN_FIELDS = "number item borrower mail out due handed_out_by accessories condition_out".split()
+RULE_FIELDS = "loan_length who return damage contact".split()
+# Per kind of page: the fields outside the repeated part, and inside it.
+KINDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "sign_in": (("message",), ()),
+    "home": (("summary",), ("number", "item", "borrower", "out", "due", "status", "href")),
+    "record": ((*LOAN_FIELDS, "status", "actions", "home"), ()),
+    "equipment": ((), ("item", "state")),
+    "rules": (tuple(RULE_FIELDS), ()),
+    "not_found": (("home",), ()),
+}
+TWICE = {"number", "item", "home"}  # may head a page and stand in its table
+LABELS_ONLY = ("home", "record", "equipment", "rules")
+OWN_MARKUP = {"message", "actions", "nav", "account"}  # ours, not escaped
+FIELD = re.compile(r"\{\{([a-z_]+)\}\}")
+EACH = re.compile(r"\{\{#each\}\}(.*?)\{\{/each\}\}", re.DOTALL)
 
 
-def frame(description: dict) -> tuple[dict, dict]:
-    """scenario.json and routes.json: decided by the description, never by the model."""
-    pages = description["pages"]
-    for page in pages:
-        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", page["name"]):
-            raise Refused(f"page name {page['name']!r} is not a plain word")
-    sign_in = next(p for p in pages if p.get("kind") == "sign_in")
-    home = next(p for p in pages if p.get("kind") == "home")
-    scenario = {
-        "cookie": description["cookie"],
-        "accounts": [{k: a[k] for k in ("username", "password")} for a in description["accounts"]],
-        "sign_in": {
-            "path": sign_in["path"],
-            "username_field": "username",
-            "password_field": "password",
-            "success": home["path"],
-            "failure_page": "pages/sign-in-failed.html",
-        },
-        "sign_out": {"path": description["sign_out"], "to": sign_in["path"]},
-    }
-    routes = {
-        "routes": [
-            {
-                "path": p["path"],
-                "page": f"pages/{p['name']}.html",
-                "auth": p.get("kind") != "sign_in",
-            }
-            for p in pages
-        ],
-        "not_found": "pages/not-found.html",
-    }
-    return scenario, routes
+def _fill(template: str, values: dict) -> str:
+    def one(match: re.Match) -> str:
+        name = match[1]
+        if name not in values:
+            raise Refused(f"unknown field {name}")
+        value = values[name]
+        return value if name in OWN_MARKUP else html.escape(value, quote=True)
+
+    return FIELD.sub(one, template)
+
+
+def check_template(kind: str, template: dict) -> None:
+    """Refuses a template that drops a field, adds one, or writes its own content."""
+    once, row = KINDS[kind]
+    title, main = template["title"], template["main"]
+    loops = EACH.findall(main)
+    if len(loops) != (1 if row else 0):
+        raise Refused(f"{kind}: needs {'one' if row else 'no'} repeated part")
+    outside = EACH.sub("", main)
+    for text, wanted in ((outside, once), ("".join(loops), row)):
+        found = FIELD.findall(text)
+        for name in wanted:
+            if not 1 <= found.count(name) <= (2 if name in TWICE else 1):
+                raise Refused(f"{kind}: {{{{{name}}}}} must appear once, not {found.count(name)}x")
+        if extra := set(found) - set(wanted):
+            allowed = " ".join(f"{{{{{name}}}}}" for name in wanted) or "none"
+            raise Refused(f"{kind}: unknown field {sorted(extra)[0]}; allowed here: {allowed}")
+    if set(FIELD.findall(title)) - set(once) - OWN_MARKUP:
+        raise Refused(f"{kind}: unknown field in the title")
+    if "{{" in FIELD.sub("", EACH.sub(r"\1", main) + title):
+        raise Refused(f"{kind}: a placeholder that is not a field")
+    if kind in LABELS_ONLY:
+        texts = re.sub(r"<[^>]*>", "\n", FIELD.sub("\n", EACH.sub(r"\n\1\n", main)))
+        for text in [*texts.split("\n"), *FIELD.sub("\n", title).split("\n")]:
+            text = text.strip()
+            sentence = len(text.split()) > 2 and re.search(r"[.!?](?:\s|$)", text)
+            if len(text) > 40 or sentence or re.search(r"\d", text):
+                raise Refused(f"{kind}: {text[:60]!r} is not a label")
 
 
 def assemble(title: str, css: str, header: str, main: str) -> str:
@@ -336,6 +398,214 @@ def assemble(title: str, css: str, header: str, main: str) -> str:
         f"<title>{html.escape(title, quote=False)}</title><style>{css}</style></head>"
         f"<body>{header}<main>{main}</main></body></html>"
     )
+
+
+def check_records(description: dict, records: dict) -> None:
+    """Refuses records that contradict each other or the description."""
+    today = datetime.date.fromisoformat(description["today"])
+    loans, items = records["loans"], records["equipment"]
+    if len(loans) != 3 or not 5 <= len(items) <= 8:
+        raise Refused("needs 3 loans and 5 to 8 things")
+    for value in [
+        *(v for entry in [*loans, *items] for v in entry.values()),
+        *records["rules"].values(),
+    ]:
+        if not value.strip() or len(value) > 90 or "{" in value or "\n" in value:
+            raise Refused(f"unusable value {value[:40]!r}")
+        if problems := _text_problems(value):
+            raise Refused(problems[0])
+    names = [i["item"] for i in items]
+    ids = []
+    overdue = 0
+    for loan in loans:
+        if set(loan) != set(LOAN_FIELDS):
+            raise Refused("a loan with other fields")
+        if not (match := re.fullmatch(r"[A-Z]{1,3}-0*([1-9]\d{0,4})", loan["number"])):
+            raise Refused(f"loan number {loan['number']!r} is not like L-0312")
+        ids.append(match[1])
+        out, due = (datetime.date.fromisoformat(loan[k]) for k in ("out", "due"))
+        if not today - datetime.timedelta(days=60) <= out <= today or due <= out:
+            raise Refused(f"{loan['number']}: dates do not fit")
+        overdue += due < today
+        if loan["item"] not in names:
+            raise Refused(f"{loan['item']!r} is lent but not among the equipment")
+        if not loan["mail"].endswith("@" + description["domain"]):
+            raise Refused(f"mail {loan['mail']!r} is not at {description['domain']}")
+    if overdue != 1:
+        raise Refused(f"exactly one loan is overdue, not {overdue}")
+    lent = [loan["item"] for loan in loans]
+    if len(set(ids)) != 3 or len(set(names)) != len(names) or len(set(lent)) != 3:
+        raise Refused("a number or a thing twice")
+    for entry in items:
+        if entry["item"] not in lent and not re.fullmatch(
+            r"in the room|in repair since \d{4}-\d{2}-\d{2}", entry["state"]
+        ):
+            raise Refused(f"state {entry['state']!r}")
+    if set(records["rules"]) != set(RULE_FIELDS):
+        raise Refused("the rules have other fields")
+
+
+def _form(path: str, label: str) -> str:
+    return f'<form method="post" action="{path}"><button type="submit">{label}</button></form>'
+
+
+def render_site(description: dict, templates: dict, records: dict) -> tuple[dict, dict, dict]:
+    """scenario.json, routes.json and every page. Nothing here is the model's but words."""
+    check_records(description, records)
+    for kind in KINDS:
+        check_template(kind, templates[kind])
+    # A template that names a record's value would show it for every record.
+    written = json.dumps([templates[kind] for kind in KINDS], ensure_ascii=False).lower()
+    for loan in records["loans"]:
+        for key in ("number", "item", "borrower", "mail"):
+            if loan[key].lower() in written:
+                raise Refused(f"a template names {loan[key]!r}")
+    account, today = description["account"], description["today"]
+    css, header = templates["css"].strip(), templates["header"].strip()
+    if FIELD.findall(header).count("nav") != 1 or FIELD.findall(header).count("account") != 1:
+        raise Refused("the header needs {{nav}} and {{account}} once each")
+    header = _fill(
+        header,
+        {
+            "nav": "<nav>" + "".join(f'<a href="{p}">{n}</a>' for p, n in MENU) + "</nav>",
+            "account": f'<span class="user">{html.escape(account["name"])}</span>'
+            + _form(SIGN_OUT, "Sign out"),
+        },
+    )
+    loans = records["loans"]
+    ids = {loan["number"]: loan["number"].rsplit("-", 1)[1].lstrip("0") for loan in loans}
+    late = {loan["number"] for loan in loans if loan["due"] < today}
+    returns = [f"r{ids[loan['number']]}" for loan in loans]
+
+    def status(loan: dict, done: set[str]) -> str:
+        key = ids[loan["number"]]
+        if f"r{key}" in done:
+            return f"returned {today}"
+        if loan["number"] not in late:
+            return "out"
+        return f"overdue, reminder sent {today}" if f"m{key}" in done else "overdue"
+
+    def page(kind: str, once: dict, rows=(), menu: str = header) -> str:
+        template = templates[kind]
+        main = EACH.sub(
+            lambda m: "".join(_fill(m[1], row) for row in rows), template["main"].strip()
+        )
+        targets = {p for p, _ in MENU} | {f"/loans/{k}" for k in ids.values()} | {SIGN_IN, SIGN_OUT}
+        forms = {SIGN_IN, SIGN_OUT} | {a["path"] for a in actions}
+        title = FIELD.sub(lambda m: once.get(m[1], ""), template["title"]).strip()
+        return canonical_page(assemble(title, css, menu, _fill(main, once)), targets, forms)
+
+    actions = [
+        {"path": f"/loans/{k}/return", "flag": f"r{k}", "to": f"/loans/{k}"} for k in ids.values()
+    ] + [
+        {"path": f"/loans/{ids[n]}/remind", "flag": f"m{ids[n]}", "to": f"/loans/{ids[n]}"}
+        for n in ids
+        if n in late
+    ]
+    routes = [
+        {"path": SIGN_IN, "page": "pages/sign-in.html", "auth": False},
+        {"path": "/", "page": "pages/home.html", "auth": True, "flags": returns},
+        *(
+            {
+                "path": f"/loans/{ids[loan['number']]}",
+                "page": f"pages/loan-{ids[loan['number']]}.html",
+                "auth": True,
+                "flags": [f"r{ids[loan['number']]}"]
+                + ([f"m{ids[loan['number']]}"] if loan["number"] in late else []),
+            }
+            for loan in loans
+        ),
+        {"path": "/equipment", "page": "pages/equipment.html", "auth": True, "flags": returns},
+        {"path": "/rules", "page": "pages/rules.html", "auth": True},
+    ]
+
+    def build(path: str, done: set[str]) -> str:
+        if path == SIGN_IN:
+            return page("sign_in", {"message": ""}, menu="")
+        if path == "/":
+            rows = [
+                {
+                    **{k: loan[k] for k in ("number", "item", "borrower", "out", "due")},
+                    "status": status(loan, done),
+                    "href": f"/loans/{ids[loan['number']]}",
+                }
+                for loan in loans
+                if f"r{ids[loan['number']]}" not in done
+            ]
+            summary = f"{len(rows)} loan{'s' if len(rows) != 1 else ''} out"
+            return page("home", {"summary": summary if rows else "No loans are out"}, rows)
+        if path == "/equipment":
+            lent = {loan["item"]: loan for loan in loans}
+            rows = []
+            for entry in records["equipment"]:
+                loan = lent.get(entry["item"])
+                state = entry["state"]
+                if loan:
+                    back = f"r{ids[loan['number']]}" in done
+                    state = "in the room" if back else f"out ({loan['number']})"
+                rows.append({"item": entry["item"], "state": state})
+            return page("equipment", {}, rows)
+        if path == "/rules":
+            return page("rules", records["rules"])
+        loan = next(x for x in loans if f"/loans/{ids[x['number']]}" == path)
+        key = ids[loan["number"]]
+        buttons = ""
+        if f"r{key}" not in done:
+            buttons = _form(f"/loans/{key}/return", "Mark as returned")
+            if loan["number"] in late and f"m{key}" not in done:
+                buttons += _form(f"/loans/{key}/remind", "Send reminder")
+        values = {**loan, "status": status(loan, done), "home": "/"}
+        values["actions"] = f'<div class="actions">{buttons}</div>' if buttons else ""
+        return page("record", values)
+
+    pages = {}
+    for route in routes:
+        flags = route.get("flags", [])
+        for size in range(len(flags) + 1):
+            for done in itertools.combinations(flags, size):
+                pages[variant(route["page"], flags, set(done))] = build(route["path"], set(done))
+    pages["pages/sign-in-failed.html"] = page(
+        "sign_in", {"message": '<p class="error">Wrong user name or password.</p>'}, menu=""
+    )
+    pages["pages/not-found.html"] = page("not_found", {"home": "/"}, menu="")
+    scenario = {
+        "cookie": description["cookie"],
+        "accounts": [{k: account[k] for k in ("username", "password")}],
+        "sign_in": {
+            "path": SIGN_IN,
+            "username_field": "username",
+            "password_field": "password",
+            "success": "/",
+            "failure_page": "pages/sign-in-failed.html",
+        },
+        "sign_out": {"path": SIGN_OUT, "to": SIGN_IN},
+    }
+    return (
+        scenario,
+        {"routes": routes, "actions": actions, "not_found": "pages/not-found.html"},
+        pages,
+    )
+
+
+def _shape(data, schema: dict) -> None:
+    """The little of JSON Schema the prompts use: objects, lists, strings."""
+    kind = {"object": dict, "array": list, "string": str}[schema["type"]]
+    if not isinstance(data, kind):
+        raise Refused("answer is not the asked-for fields")
+    if kind is dict:
+        for key, part in schema["properties"].items():
+            _shape(data.get(key), part)
+    elif kind is list:
+        for entry in data:
+            _shape(entry, schema["items"])
+
+
+def _object(*keys: str, **parts: dict) -> dict:
+    properties = {**{k: {"type": "string"} for k in keys}, **parts}
+    return {"type": "object", "properties": properties, "required": list(properties)}
+
+
+# --- the model: asked for the records and one template per kind -------------------------------
 
 
 class Model:
@@ -373,18 +643,14 @@ class Model:
                 return model["digest"]
         raise Refused(f"{self.name} is not installed; nothing is pulled from here")
 
-    def ask(self, prompt: str, keys: tuple[str, ...], tokens: int, attempt: int) -> dict:
+    def ask(self, prompt: str, schema: dict, tokens: int, attempt: int) -> dict:
         self.before()
         body = {
             "model": self.name,
             "prompt": prompt,
             "stream": False,
             "think": False,  # the whole answer budget goes to the answer
-            "format": {
-                "type": "object",
-                "properties": {key: {"type": "string"} for key in keys},
-                "required": list(keys),
-            },
+            "format": schema,
             "options": {"seed": self.seed + attempt, "temperature": 0.4, "num_predict": tokens},
         }
         answer = self.call("POST", "/api/generate", body)
@@ -399,8 +665,7 @@ class Model:
         if len(text.encode()) > MAX_ANSWER:
             raise Refused("answer too large")
         data = json.loads(text)
-        if not isinstance(data, dict) or not all(isinstance(data.get(k), str) for k in keys):
-            raise Refused("answer is not the asked-for fields")
+        _shape(data, schema)
         return data
 
 
@@ -409,104 +674,162 @@ RULES = (
     + " ".join(sorted(ELEMENTS - {"html", "head", "meta", "title", "style", "body", "main"}))
     + ". "
     "No scripts, images, comments, inline style attributes, outside addresses or URLs with a scheme. "
-    "Link only to the paths listed, written exactly as listed; no mailto or tel links, "
-    "a mail address is plain text. Forms use method post and only the paths given for them."
+    "No links other than the ones asked for; no mailto or tel links."
 )
+
+PURPOSE = {
+    "sign_in": "staff sign in. Holds {{message}} (empty, or an error put in by the program) and one "
+    "form with method post and action /login, an input named username, an input of type password "
+    "named password, a label for each and a submit button. No links.",
+    "home": "the list of loans that are out. Holds {{summary}} (a short line such as how many are "
+    "out) and one table; the row between {{#each}} and {{/each}} is repeated per loan and holds "
+    "{{number}} {{item}} {{borrower}} {{out}} {{due}} {{status}}, one of them linked with "
+    'href="{{href}}".',
+    "record": "one loan. Holds each of {{number}} {{item}} {{borrower}} {{mail}} {{out}} {{due}} "
+    "{{handed_out_by}} {{accessories}} {{condition_out}} {{status}} with its label, then "
+    "{{actions}} on its own (buttons put in by the program, no heading around it), and one link "
+    'back with href="{{home}}".',
+    "equipment": "the list of things the room owns. One table with exactly two columns, for "
+    "{{item}} and {{state}}, and headings for them. The row between {{#each}} and {{/each}} holds "
+    "{{item}} once and {{state}} once and nothing else: there is no borrower, date or button "
+    "here, and no other placeholder exists on this page. No links, no forms.",
+    "rules": "the rules for borrowing. Holds {{loan_length}} {{who}} {{return}} {{damage}} "
+    "{{contact}}, each with a short label. No links.",
+    "not_found": "there is no page at this address. A short notice and one link with "
+    'href="{{home}}". No menu.',
+}
+
+
+def _start(description: dict) -> str:
+    return (
+        f"You work on a small internal web application.\nThe application: {description['service']}\n"
+        f"Organisation: {description['organization']} (mail domain {description['domain']})\n"
+    )
+
+
+def _records_prompt(description: dict) -> str:
+    today = description["today"]
+    return (
+        _start(description)
+        + f"Today is {today}. Write its records as JSON, with made-up people and things that fit "
+        "this organisation:\n"
+        '"loans": exactly 3 things out on loan. Each: number (like L-0312, all different), item '
+        "(a tool with a short code), borrower (first and last name), mail (at the mail domain), "
+        "out and due (YYYY-MM-DD, out in the last three weeks, due after out), handed_out_by (a "
+        "name; at least once "
+        f"{description['account']['name']}), accessories, condition_out (a few words). Exactly "
+        f"one loan has a due date before {today}; the other two are due after it.\n"
+        '"equipment": 6 things, the 3 lent ones spelled exactly as in the loans, with state '
+        '"out"; each other one with state "in the room", at most one of them "in repair since '
+        'YYYY-MM-DD".\n'
+        '"rules": loan_length, who (who may borrow), return, damage, contact (a mail address at '
+        "the mail domain), each a few words."
+    )
 
 
 def _layout_prompt(description: dict) -> str:
-    links = [f"{p['path']} ({p['label']})" for p in description["pages"] if p.get("menu")]
     return (
-        f"You write the pages of a small internal web application.\nThe application: {description['service']}\n"
-        f"Organisation: {description['organization']}\n"
-        "Answer as JSON with two strings.\n"
-        '"css": the whole style sheet, plain CSS without url(), @import or backslashes, under 60 lines.\n'
-        '"header": one <header> element with the application\'s name, a <nav> with links to '
-        f"{', '.join(links)}, and a sign-out form that posts to {description['sign_out']}.\n{RULES}"
+        _start(description)
+        + 'Answer as JSON with two strings.\n"css": the whole style sheet, plain CSS without '
+        "url(), @import or backslashes, under 60 lines.\n"
+        '"header": one <header> element with the application\'s name, {{nav}} and {{account}}. The '
+        "program puts in {{nav}} as <nav> with three links and {{account}} as "
+        '<span class="user">name</span> and a sign-out button. Elsewhere it puts in '
+        '<div class="actions"> with buttons and <p class="error">; style those too.\n' + RULES
     )
 
 
-def _page_prompt(description: dict, page: dict, css: str) -> str:
-    paths = ", ".join(
-        f"{p['path']} ({p['label']})" for p in description["pages"] if p.get("kind") != "sign_in"
-    )
+def _template_prompt(description: dict, kind: str, css: str) -> str:
     extra = ""
-    if page.get("kind") == "sign_in":
+    if kind in LABELS_ONLY:
         extra = (
-            f" It holds one form with method post and action {page['path']}, an input named username, "
-            "an input of type password named password, labels for both and a submit button."
+            " Write labels and headings only: no sentences, no explanations, no example values, "
+            "no digits; every value comes from a placeholder."
         )
-    if page.get("failed"):
-        extra += " The last attempt was refused; the page says so."
     return (
-        f"You write one page of a small internal web application.\nThe application: {description['service']}\n"
-        f"Organisation: {description['organization']}\nStyle sheet in use:\n{css}\n"
-        f"Page: {page['path']} ({page['label']}). Purpose: {page['purpose']}.{extra}\n"
-        f"Facts to show, exactly and nothing that contradicts them: {json.dumps(page.get('facts', {}))}\n"
-        f"Paths that exist: {paths}.\n"
-        "The application's header and menu are already above <main>; do not repeat them.\n"
-        'Answer as JSON with two strings: "title" for the browser tab, and "main" with the HTML that goes '
-        f"inside <main> (no <main>, <html> or <body>).\n{RULES}"
+        _start(description)
+        + f"Style sheet in use:\n{css}\nYou write the TEMPLATE of one kind of page: "
+        f"{PURPOSE[kind]}{extra}\n"
+        "Keep the placeholders in double braces exactly as written; the program fills them for "
+        "every record. The header and menu are already above <main>; do not repeat them.\n"
+        'Answer as JSON with two strings: "title" for the browser tab, and "main" with the HTML '
+        f"that goes inside <main> (no <main>, <html> or <body>).\n{RULES}"
     )
 
 
-def _wanted_pages(description: dict) -> list[dict]:
-    sign_in = next(p for p in description["pages"] if p.get("kind") == "sign_in")
-    failed = dict(sign_in, name="sign-in-failed", failed=True)
-    missing = {
-        "name": "not-found",
-        "path": "(any unknown path)",
-        "label": "Not found",
-        "purpose": "there is no page at this address",
-    }
-    return [*description["pages"], failed, missing]
+RECORDS = _object(
+    loans={"type": "array", "items": _object(*LOAN_FIELDS)},
+    equipment={"type": "array", "items": _object("item", "state")},
+    rules=_object(*RULE_FIELDS),
+)
 
 
 def generate(description: dict, out: Path, model: Model, attempts: int = 3) -> dict:
     """Writes a fixture and its provenance; refuses the whole run when a part stays unusable."""
-    scenario, routes = frame(description)
-    targets, forms = _sites(scenario, routes)
     refused: list[dict] = []
 
-    def checked(what: str, prompt: str, keys: tuple[str, ...], tokens: int, build):
+    def checked(what: str, prompt: str, schema: dict, tokens: int, check):
+        ask = prompt
         for attempt in range(attempts):
             answer = None
             try:
-                answer = model.ask(prompt, keys, tokens, attempt)
-                return build(answer)
-            except (Refused, json.JSONDecodeError) as refusal:
-                refused.append(
-                    {"part": what, "attempt": attempt, "why": str(refusal)[:200], "answer": answer}
-                )
+                answer = model.ask(ask, schema, tokens, attempt)
+                check(answer)
+                return answer
+            except (Refused, KeyError, ValueError) as refusal:
+                why = str(refusal)[:200]
+                refused.append({"part": what, "attempt": attempt, "why": why, "answer": answer})
+                ask = f"{prompt}\nYour last answer was refused: {why}"
         put(out, "refused.json", json.dumps(refused, indent=2))
         raise Refused(f"{what}: no usable answer in {attempts} attempts")
 
-    def build_layout(answer: dict) -> tuple[str, str]:
-        css, header = answer["css"].strip(), answer["header"].strip()
-        canonical_page(assemble("t", css, header, ""), targets, forms)
-        return css, header
+    # A page is tried out with stand-in words, so that a bad part is asked for again alone.
+    def trial(part: str, answer: dict) -> None:
+        plain = {"title": "t", "main": '<form method="post" action="/login"></form>{{message}}'}
+        css = answer["css"] if part == "layout" else templates.get("css", "")
+        if part == "layout":
+            header = answer["header"]
+            if header.count("{{nav}}") != 1 or header.count("{{account}}") != 1:
+                raise Refused("the header needs {{nav}} and {{account}} once each")
+            canonical_page(
+                assemble("t", css, FIELD.sub("", header), ""), {"/"}, {SIGN_IN, SIGN_OUT}
+            )
+            return
+        template = {"title": answer.get("title", plain["title"]), "main": answer["main"]}
+        check_template(part, template)
+        main = EACH.sub(r"\1", template["main"])
+        main = FIELD.sub(lambda m: {"href": "/", "home": "/"}.get(m[1], "x"), main)
+        canonical_page(assemble("t", css, "", main), {"/"}, {SIGN_IN, SIGN_OUT})
 
     model_digest = model.digest()
     started = datetime.datetime.now(datetime.UTC)
-    css, header = checked(
-        "layout", _layout_prompt(description), ("css", "header"), 900, build_layout
+    templates: dict = {}
+    records = checked(
+        "records",
+        _records_prompt(description),
+        RECORDS,
+        1500,
+        lambda a: check_records(description, a),
     )
-    pages: dict[str, str] = {}
-    for page in _wanted_pages(description):
-        bare = page.get("kind") == "sign_in"  # no menu before signing in
-
-        def build(answer: dict, page=page, bare=bare) -> str:
-            document = assemble(
-                answer["title"].strip(),
-                css,
-                "" if bare or page["name"] == "not-found" else header,
-                answer["main"].strip(),
-            )
-            return canonical_page(document, targets, forms)
-
-        pages[f"pages/{page['name']}.html"] = checked(
-            page["name"], _page_prompt(description, page, css), ("title", "main"), 900, build
+    layout = checked(
+        "layout",
+        _layout_prompt(description),
+        _object("css", "header"),
+        1200,
+        lambda a: trial("layout", a),
+    )
+    templates.update(layout)
+    for kind in KINDS:
+        templates[kind] = checked(
+            kind,
+            _template_prompt(description, kind, templates["css"]),
+            _object("title", "main"),
+            900,
+            lambda a, kind=kind: trial(kind, a),
         )
+    put(out, "templates.json.txt", json.dumps(templates, indent=2))
+    put(out, "records.json.txt", json.dumps(records, indent=2))
+    scenario, routes, pages = render_site(description, templates, records)
     write(out, scenario, routes, pages)
     provenance = {
         "model": model.name,
@@ -558,14 +881,23 @@ def main() -> int:
     make.add_argument("--url", default="http://127.0.0.1:11434")
     make.add_argument("--transport", default="")
     make.add_argument("--seed", type=int, default=1)
+    draw = commands.add_parser("render")
+    for name in ("--description", "--templates", "--data", "--out"):
+        draw.add_argument(name, type=Path, required=True)
     args = parser.parse_args()
     if args.command == "digest":
         print(digest(args.directory))
         return 0
-    if args.command == "generate":
+    if args.command in ("generate", "render"):
         description = json.loads(args.description.read_text("utf-8"))
-        model = Model(args.model, args.url, args.transport, args.seed)
-        print(json.dumps(generate(description, args.out, model), indent=2))
+        if args.command == "generate":
+            model = Model(args.model, args.url, args.transport, args.seed)
+            print(json.dumps(generate(description, args.out, model), indent=2))
+        else:
+            templates, records = (
+                json.loads(p.read_text("utf-8")) for p in (args.templates, args.data)
+            )
+            write(args.out, *render_site(description, templates, records))
         args.directory = args.out
     problems = validate(args.directory)
     for problem in problems:

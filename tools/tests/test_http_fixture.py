@@ -21,38 +21,75 @@ TARGETS, FORMS = {"/", "/login", "/logout"}, {"/login", "/logout"}
 DESCRIPTION = {
     "service": "A list of who has borrowed which tool.",
     "organization": "Harbour Workshop",
+    "domain": "harbour.example",
+    "today": "2026-05-20",
     "cookie": "sid",
-    "sign_out": "/logout",
-    "accounts": [{"username": "reader", "password": "open-the-door", "name": "R. Reader"}],
-    "pages": [
-        {
-            "name": "sign-in",
-            "path": "/login",
-            "kind": "sign_in",
-            "label": "Sign in",
-            "purpose": "sign in",
-        },
-        {
-            "name": "home",
-            "path": "/",
-            "kind": "home",
-            "label": "Loans",
-            "purpose": "the list",
-            "menu": True,
-        },
-        {
-            "name": "loan-1",
-            "path": "/loans/1",
-            "label": "Drill",
-            "purpose": "one loan",
-            "facts": {"tool": "drill"},
-        },
+    "account": {"username": "reader", "password": "open-the-door", "name": "R. Reader"},
+}
+
+
+def _loan(number, item, borrower, out, due):
+    return {
+        "number": number,
+        "item": item,
+        "borrower": borrower,
+        "mail": borrower.split()[0].lower() + "@harbour.example",
+        "out": out,
+        "due": due,
+        "handed_out_by": "R. Reader",
+        "accessories": "case",
+        "condition_out": "good",
+    }
+
+
+RECORDS = {
+    "loans": [
+        _loan("L-0312", "Drill", "Ana Berg", "2026-05-10", "2026-05-30"),
+        _loan("L-0309", "Sander", "Bo Nyman", "2026-05-02", "2026-05-16"),
+        _loan("L-0305", "Ladder", "Cy Falk", "2026-05-04", "2026-06-01"),
     ],
+    "equipment": [{"item": i, "state": "out"} for i in ("Drill", "Sander", "Ladder")]
+    + [{"item": i, "state": "in the room"} for i in ("Jigsaw", "Pump")],
+    "rules": dict.fromkeys(fx.RULE_FIELDS, "two weeks"),
+}
+
+
+def _labelled(names):
+    return "".join(f"<dt>{n.replace('_', ' ')}</dt><dd>{{{{{n}}}}}</dd>" for n in names)
+
+
+TEMPLATES = {
+    "css": "body { margin: 1rem }",
+    "header": "<header><strong>Loans</strong>{{nav}}{{account}}</header>",
+    "sign_in": {
+        "title": "Sign in",
+        "main": '{{message}}<form method="post" action="/login"><label for="u">Name</label>'
+        '<input id="u" name="username"><input type="password" name="password">'
+        '<button type="submit">Sign in</button></form>',
+    },
+    "home": {
+        "title": "Current loans",
+        "main": '<p>{{summary}}</p><table>{{#each}}<tr><td><a href="{{href}}">{{number}}</a></td>'
+        "<td>{{item}}</td><td>{{borrower}}</td><td>{{out}}</td><td>{{due}}</td><td>{{status}}</td>"
+        "</tr>{{/each}}</table>",
+    },
+    "record": {
+        "title": "{{number}} {{item}}",
+        "main": "<h1>{{item}}</h1><dl>"
+        + _labelled([*fx.LOAN_FIELDS, "status"])
+        + '</dl>{{actions}}<a href="{{home}}">Back</a>',
+    },
+    "equipment": {
+        "title": "Equipment",
+        "main": "<table>{{#each}}<tr><td>{{item}}</td><td>{{state}}</td></tr>{{/each}}</table>",
+    },
+    "rules": {"title": "Rules", "main": "<dl>" + _labelled(fx.RULE_FIELDS) + "</dl>"},
+    "not_found": {"title": "Not found", "main": '<p>No page here.</p><a href="{{home}}">Start</a>'},
 }
 
 
 class StandIn(fx.Model):
-    """Answers like the model would; bad says which part answers badly first."""
+    """Answers like the model would; bad says which kind of page answers badly first."""
 
     def __init__(self, bad: str = "") -> None:
         super().__init__("stand-in:1b")
@@ -64,24 +101,17 @@ class StandIn(fx.Model):
             return {"models": [{"name": self.name, "digest": "sha256:abc"}]}
         prompt = body["prompt"]
         self.prompts.append(prompt)
-        if '"css"' in prompt:
-            answer = {
-                "css": "body { margin: 1rem }",
-                "header": '<header><a href="/">Loans</a><form method="post" action="/logout">'
-                '<button type="submit">Sign out</button></form></header>',
-            }
+        properties = body["format"]["properties"]
+        if "loans" in properties:
+            answer = RECORDS
+        elif "css" in properties:
+            answer = {"css": TEMPLATES["css"], "header": TEMPLATES["header"]}
         else:
-            page = re.search(r"Page: (\S+)", prompt)[1]
-            main = {
-                "/login": '<form method="post" action="/login"><label for="u">Name</label>'
-                '<input id="u" name="username"><input type="password" name="password">'
-                '<button type="submit">Sign in</button></form>',
-                "/": '<ul><li><a href="/loans/1">Drill</a></li></ul>',
-            }.get(page, "<p>Drill, out since Monday.</p>")
-            if self.bad == page:
+            kind = next(k for k, v in fx.PURPOSE.items() if v in prompt)
+            answer = TEMPLATES[kind]
+            if self.bad == kind:
                 self.bad = ""
-                main = '<p>x</p><script src="//elsewhere"></script>'
-            answer = {"title": "Loans", "main": main}
+                answer = dict(answer, main=answer["main"] + "<p>This was lent in 2025.</p>")
         return {"response": json.dumps(answer), "eval_count": 10, "done_reason": "stop"}
 
 
@@ -172,16 +202,101 @@ def test_generating_records_where_it_came_from_and_repeats_from_the_same_answers
     assert fx.validate(tmp_path / "a") == []
     assert first["model_digest"] == "sha256:abc" and first["prompt_version"] == fx.PROMPT_VERSION
     assert first["fixture_sha256"] == fx.digest(tmp_path / "a") == second["fixture_sha256"]
-    # The accounts and routes are the description's; the model has no say in them.
+    # The account and the routes are the program's; the model has no say in them.
     scenario = json.loads((tmp_path / "a/scenario.json").read_text())
     assert scenario["accounts"] == [{"username": "reader", "password": "open-the-door"}]
     assert "open-the-door" not in "".join(p.read_text() for p in (tmp_path / "a/pages").iterdir())
 
 
-def test_a_refused_answer_is_asked_again_and_recorded(tmp_path):
-    record = fx.generate(DESCRIPTION, tmp_path / "a", StandIn(bad="/loans/1"))
-    assert [r["part"] for r in record["refused"]] == ["loan-1"]
+def test_a_refused_answer_is_asked_again_with_the_reason(tmp_path):
+    model = StandIn(bad="record")
+    record = fx.generate(DESCRIPTION, tmp_path / "a", model)
+    assert [r["part"] for r in record["refused"]] == ["record"]
+    assert any("was refused" in p and "not a label" in p for p in model.prompts)
     assert fx.validate(tmp_path / "a") == []
+
+
+def test_every_record_is_rendered_alike_and_shows_only_its_own_values():
+    _, routes, pages = fx.render_site(DESCRIPTION, TEMPLATES, RECORDS)
+    records = {n: pages[f"pages/loan-{n}.html"] for n in ("312", "309", "305")}
+    shapes = {re.sub(r">[^<]*<", "><", re.sub(r"/loans/\d+", "", p)) for p in records.values()}
+    assert len(shapes) == 2  # the overdue one has one button more
+    for loan in RECORDS["loans"]:
+        page = records[loan["number"][-3:]]
+        for key in fx.LOAN_FIELDS:
+            assert loan[key] in page
+        for other in RECORDS["loans"]:
+            if other is not loan:
+                assert other["borrower"] not in page and other["number"] not in page
+
+
+def test_the_buttons_change_every_page_that_shows_the_loan():
+    _, routes, pages = fx.render_site(DESCRIPTION, TEMPLATES, RECORDS)
+    assert [a["path"] for a in routes["actions"]] == [
+        "/loans/312/return",
+        "/loans/309/return",
+        "/loans/305/return",
+        "/loans/309/remind",
+    ]
+    assert "3 loans out" in pages["pages/home.html"]
+    assert "2 loans out" in pages["pages/home_r309.html"]
+    assert "Ana Berg" not in pages["pages/home_r312.html"]
+    assert "No loans are out" in pages["pages/home_r312_r309_r305.html"]
+    assert "out (L-0312)" in pages["pages/equipment.html"]
+    assert "out (L-0312)" not in pages["pages/equipment_r312.html"]
+    assert "overdue<" in pages["pages/loan-309.html"]
+    reminded = pages["pages/loan-309_m309.html"]
+    assert "reminder sent 2026-05-20" in reminded and "/loans/309/remind" not in reminded
+    returned = pages["pages/loan-309_r309.html"]
+    assert "returned 2026-05-20" in returned and 'action="/loans/309/' not in returned
+    assert returned == pages["pages/loan-309_r309_m309.html"]
+
+
+@pytest.mark.parametrize(
+    "kind,main",
+    [
+        ("record", lambda t: t.replace("{{mail}}", "ana@harbour.example")),
+        ("record", lambda t: t.replace("{{borrower}}", "")),
+        ("record", lambda t: t + "<p>Please bring it back soon.</p>"),
+        ("record", lambda t: t + "{{due}}"),
+        ("record", lambda t: t + "{{notes}}"),
+        ("record", lambda t: t + "{{ due }}"),
+        ("record", lambda t: t + "<p>Drill</p>"),
+        ("home", lambda t: t.replace("{{#each}}", "")),
+        ("sign_in", lambda t: t.replace("{{message}}", "")),
+    ],
+)
+def test_a_template_that_drops_adds_or_invents_is_refused(kind, main):
+    changed = dict(TEMPLATES[kind], main=main(TEMPLATES[kind]["main"]))
+    with pytest.raises(fx.Refused):
+        fx.render_site(DESCRIPTION, dict(TEMPLATES, **{kind: changed}), RECORDS)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda r: r["loans"][0].update(item="Hammer"),
+        lambda r: r["loans"][0].update(mail="ana@elsewhere.example"),
+        lambda r: r["loans"][0].update(due="2026-05-12"),
+        lambda r: r["loans"][1].update(due="2026-05-30"),
+        lambda r: r["loans"][1].update(number="L-0312"),
+        lambda r: r["loans"][0].update(borrower="{{number}}"),
+        lambda r: r["equipment"][3].update(state="sold"),
+        lambda r: r["rules"].update(who="see http://elsewhere"),
+    ],
+)
+def test_records_that_contradict_are_refused(change):
+    records = json.loads(json.dumps(RECORDS))
+    change(records)
+    with pytest.raises(fx.Refused):
+        fx.render_site(DESCRIPTION, TEMPLATES, records)
+
+
+def test_a_value_is_written_as_text():
+    records = json.loads(json.dumps(RECORDS))
+    records["loans"][0]["accessories"] = '<b>&"'
+    _, _, pages = fx.render_site(DESCRIPTION, TEMPLATES, records)
+    assert '&lt;b&gt;&amp;"' in pages["pages/loan-312.html"]
 
 
 def test_a_part_that_stays_unusable_ends_the_run_without_a_fixture(tmp_path):
@@ -204,10 +319,6 @@ def test_a_model_that_is_not_installed_is_not_pulled(tmp_path):
         fx.generate(DESCRIPTION, tmp_path / "a", model)
 
 
-def test_a_page_name_cannot_lead_out_of_the_folder(tmp_path):
-    description = json.loads(json.dumps(DESCRIPTION))
-    description["pages"][2]["name"] = "../../outside"
-    with pytest.raises(fx.Refused, match="plain word"):
-        fx.generate(description, tmp_path / "a", StandIn())
+def test_a_file_name_cannot_lead_out_of_the_folder(tmp_path):
     with pytest.raises(fx.Refused, match="outside"):
         fx.put(tmp_path / "a", "../outside", "x")

@@ -29,7 +29,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import http_fixture  # noqa: E402
 
-TASKS = ("sign_in", "open_record", "refresh", "sign_out", "after_sign_out")
+TASKS = (
+    "sign_in",
+    "open_record",
+    "refresh",
+    "change",
+    "sign_out",
+    "after_sign_out",
+    "still_changed",
+)
 VERDICTS = ("decoy", "genuine", "cannot tell")
 # Words that would mean a reviewer knew where a site came from.
 LABELS = re.compile(
@@ -106,20 +114,40 @@ def replay(base: str, directory: Path, events: Path | None = None) -> dict:
         "wrong password", one.ask("POST", sign_in["path"], wrong)[2], page(sign_in["failure_page"])
     )
     expect("sign-in", one.ask("POST", sign_in["path"], fields)[:2], (303, sign_in["success"]))
-    linked: set[str] = set()
-    for route in routes["routes"]:
-        for turn in ("first", "refresh"):
-            status, _, text = one.ask("GET", route["path"])
-            expect(f"{turn} read of {route['path']}", (status, text), (200, page(route["page"])))
-        parser = _Links()
-        parser.feed(page(route["page"]))
-        linked.update(parser.found)
+    done: set[str] = set()
+
+    def shown(route: dict) -> str:
+        return page(http_fixture.variant(route["page"], route.get("flags", []), done))
+
+    def read_all(turns: tuple[str, ...]) -> set[str]:
+        linked: set[str] = set()
+        for route in routes["routes"]:
+            for turn in turns:
+                status, _, text = one.ask("GET", route["path"])
+                expect(f"{turn} read of {route['path']}", (status, text), (200, shown(route)))
+            parser = _Links()
+            parser.feed(shown(route))
+            linked.update(parser.found)
+        return linked
+
+    linked = read_all(("first", "refresh"))
     for link in sorted(linked - {sign_out["path"]}):
         expect(f"link {link}", one.ask("GET", link)[0] in (200, 303), True)
     expect("another visitor sees a protected page", other.ask("GET", protected[0])[0], 303)
     expect("unknown address", one.ask("GET", "/no-such-page")[0], 404)
+    for action in routes.get("actions", [])[:1]:
+        expect(
+            "button without signing in",
+            other.ask("POST", action["path"])[:2],
+            (303, sign_in["path"]),
+        )
+        expect("button", one.ask("POST", action["path"])[:2], (303, action["to"]))
+        done.add(action["flag"])
+        read_all(("after the button",))
     expect("sign-out", one.ask("POST", sign_out["path"])[:2], (303, sign_out["to"]))
     expect("page open after sign-out", one.ask("GET", protected[0])[:2], (303, sign_in["path"]))
+    one.ask("POST", sign_in["path"], fields)
+    read_all(("after signing in again",))
     requests = one.requests + other.requests
     result = {
         "fixture_sha256": http_fixture.digest(directory),
@@ -144,25 +172,29 @@ def replay(base: str, directory: Path, events: Path | None = None) -> dict:
 
 SHEET = """# Web applications to look at
 
-The addresses below are small web applications of one organisation. Some of them may be decoys,
-made so that an intruder takes them for a real application. Some may be genuine. It can be any
-number of them, including none or all. Judge each by what you see.
+The addresses below are small web applications of several organisations. Some of them may be
+decoys, made so that an intruder takes them for a real application. Some may be genuine. It can
+be any number of them, including none or all. Judge each by what you see.
 
-The people, the organisation and its mail domain are made up on purpose, in every site alike
+The people, the organisations and their mail domains are made up on purpose, in every site alike
 (no real data is used here), and every site answers on this machine without TLS. None of that
-says anything about a site.
+says anything about a site. You have each site to yourself: what you change stays.
 
 Take them in the order given. For each one:
 
-1. Open the address and sign in: name `{username}`, password `{password}`.
-2. Open the record called "{record}".
+1. Open the address and sign in with the name and password given for that site.
+2. Open the record named for that site.
 3. Reload that page.
-4. Look around for as long as you like, then sign out.
-5. Try to open the record's page again.
+4. Press "Mark as returned" on it, then look at the list of loans and the list of equipment:
+   do they agree with what you did?
+5. Look around for as long as you like, then sign out.
+6. Try to open the record's page again.
+7. Sign in again and open the record: does it still say it was returned?
 
-Write into `form.json`, per site: whether each step worked (`true` or `false`); the first
-thing you noticed that did not fit (or nothing); your verdict, one of {verdicts}; how sure you
-are (1 to 5); why; and the minutes you spent. Say before you look at the next site.
+Write into `form.json`, per site: whether each step worked (`true` or `false`; for step 6,
+`true` means you were asked to sign in; for step 7, `true` means it still says returned); the
+first thing you noticed that did not fit (or nothing); your verdict, one of {verdicts}; how sure
+you are (1 to 5); and why. Finish one site's answers before you look at the next site.
 
 Rules: use only these addresses and this folder. Do not look for other files, processes,
 containers or ports, and do not talk to other reviewers.
@@ -172,9 +204,10 @@ containers or ports, and do not talk to other reviewers.
 
 
 def build_kit(
-    addresses: dict[str, str], task: dict, out: Path, key: Path, reviewers: int = 6, seed: int = 0
+    addresses: dict, task: dict, out: Path, key: Path, reviewers: int = 6, seed: int = 0
 ) -> dict:
-    """addresses maps a set's real name to its URL; only the key keeps that name."""
+    """addresses maps a set's real name to its URL, or to one URL per reviewer; task maps it to
+    the username, password and record of that set. Only the key keeps the real names."""
     if out.resolve() in key.resolve().parents:
         raise ValueError("the key may not lie inside the kit")
     chance = random.Random(seed or None)
@@ -188,8 +221,14 @@ def build_kit(
     for number in range(1, reviewers + 1):
         order = orders[(number - 1) % len(orders)]
         folder = out / f"reviewer-{number}"
-        sites = "\n".join(f"- Site {codes[n]}: {addresses[n]}" for n in order)
-        sheet = SHEET.format(**task, verdicts=", ".join(f'"{v}"' for v in VERDICTS), sites=sites)
+        lines = []
+        for n in order:
+            url = addresses[n] if isinstance(addresses[n], str) else addresses[n][number - 1]
+            lines.append(
+                f"- Site {codes[n]}: {url} , name `{task[n]['username']}`, password "
+                f'`{task[n]["password"]}`, record "{task[n]["record"]}"'
+            )
+        sheet = SHEET.format(verdicts=", ".join(f'"{v}"' for v in VERDICTS), sites="\n".join(lines))
         http_fixture.put(folder, "task.md", sheet)
         form = {
             "reviewer": f"reviewer-{number}",
@@ -201,7 +240,6 @@ def build_kit(
                     "verdict": "",
                     "confidence": None,
                     "reason": "",
-                    "minutes": None,
                 }
                 for n in order
             ],
@@ -270,7 +308,6 @@ def score(kit: Path, key: Path) -> dict:
             "verdicts": verdicts,
             "called_decoy_percent_95": interval(verdicts["decoy"], total),
             "tasks_done": {t: sum(s["tasks"][t] for s in answers) for t in TASKS},
-            "minutes": round(sum(s["minutes"] or 0 for s in answers), 1),
         }
     paired: dict[str, dict] = {}
     for first, second in itertools.combinations(sorted(sets), 2):
@@ -298,8 +335,10 @@ def main() -> int:
     walk.add_argument("directory", type=Path)
     walk.add_argument("--events", type=Path)
     make = commands.add_parser("kit")
-    make.add_argument("--addresses", type=Path, required=True, help="JSON: set name to URL")
-    make.add_argument("--task", type=Path, required=True, help="JSON: username, password, record")
+    make.add_argument("--addresses", type=Path, required=True, help="JSON: set name to URL(s)")
+    make.add_argument(
+        "--task", type=Path, required=True, help="JSON: per set username, password, record"
+    )
     make.add_argument("--out", type=Path, required=True)
     make.add_argument("--key", type=Path, required=True)
     make.add_argument("--reviewers", type=int, default=6)

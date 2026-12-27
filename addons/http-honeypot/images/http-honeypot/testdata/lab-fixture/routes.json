@@ -8,13 +8,26 @@
     {
       "path": "/",
       "page": "pages/home.html",
-      "auth": true
+      "auth": true,
+      "flags": [
+        "a1"
+      ]
     },
     {
       "path": "/notes/1",
       "page": "pages/note-1.html",
-      "auth": true
+      "auth": true,
+      "flags": [
+        "a1"
+      ]
     }
   ],
-  "not_found": "pages/not-found.html"
+  "not_found": "pages/not-found.html",
+  "actions": [
+    {
+      "path": "/notes/1/done",
+      "flag": "a1",
+      "to": "/notes/1"
+    }
+  ]
 }

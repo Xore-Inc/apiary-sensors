@@ -9,20 +9,22 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
 // The same number tools/tests/test_http_fixture.py computes for the folder.
-const labDigest = "f7b09749fe1f4727d6525d7cb9d0e336b99bb2930f36a446e50d8eebe315eedc"
+const labDigest = "6b6474682f9ba60375a62f4af90694aa9b6d449d8055d5e2f07409dc7bb0a74e"
 
 const labDir = "testdata/lab-fixture"
 
 type labVisitor struct {
-	t      *testing.T
-	s      *server
-	cookie *http.Cookie
+	address string // empty: the usual one
+	t       *testing.T
+	s       *server
+	cookie  *http.Cookie
 }
 
 func labSensor(t *testing.T) (*server, string) {
@@ -41,6 +43,9 @@ func (v *labVisitor) do(method, path, body string) (int, string, http.Header) {
 	v.t.Helper()
 	r := httptest.NewRequest(method, "http://app.example"+path, strings.NewReader(body))
 	r.RemoteAddr = "203.0.113.5:40000"
+	if v.address != "" {
+		r.RemoteAddr = v.address
+	}
 	if body != "" {
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
@@ -131,6 +136,54 @@ func TestLabSessionsAreApartAndBounded(t *testing.T) {
 	}
 	if n := len(s.lab.sessions); n > labMaxSessions {
 		t.Fatalf("%d sessions", n)
+	}
+}
+
+func TestLabButtonChangesOnlyThatVisitorsPages(t *testing.T) {
+	s, _ := labSensor(t)
+	signIn := "username=reader&password=open-the-door"
+	v := &labVisitor{t: t, s: s}
+	if status, _, h := v.do("POST", "/notes/1/done", ""); status != http.StatusSeeOther || h.Get("Location") != "/login" {
+		t.Fatalf("a button without signing in: %d %q", status, h.Get("Location"))
+	}
+	v.do("POST", "/login", signIn)
+	_, before, h := v.do("GET", "/notes/1", "")
+	if !strings.Contains(before, "/notes/1/done") || h.Get("Content-Length") != strconv.Itoa(len(before)) {
+		t.Fatalf("before: %s %q", before, h.Get("Content-Length"))
+	}
+	if status, _, _ := v.do("GET", "/notes/1/done", ""); status != http.StatusNotFound {
+		t.Fatalf("reading the button's address: %d", status)
+	}
+	if status, _, h := v.do("POST", "/notes/1/done", ""); status != http.StatusSeeOther || h.Get("Location") != "/notes/1" {
+		t.Fatalf("the button: %d %q", status, h.Get("Location"))
+	}
+	_, after, _ := v.do("GET", "/notes/1", "")
+	_, home, _ := v.do("GET", "/", "")
+	if !strings.Contains(after, "Done.") || !strings.Contains(home, "Nothing is open.") {
+		t.Fatalf("after: %s %s", after, home)
+	}
+	// Kept beyond the session, for this address only.
+	again := &labVisitor{t: t, s: s}
+	again.do("POST", "/login", signIn)
+	if _, body, _ := again.do("GET", "/notes/1", ""); body != after {
+		t.Fatal("the change was lost with the session")
+	}
+	other := &labVisitor{t: t, s: s, address: "198.51.100.9:40000"}
+	other.do("POST", "/login", signIn)
+	if _, body, _ := other.do("GET", "/notes/1", ""); body != before {
+		t.Fatal("another address sees the change")
+	}
+	s.lab.now = func() time.Time { return time.Now().Add(labChangeLife + time.Minute) }
+	late := &labVisitor{t: t, s: s}
+	late.do("POST", "/login", signIn)
+	if _, body, _ := late.do("GET", "/notes/1", ""); body != before {
+		t.Fatal("a change outlived its time")
+	}
+	for i := range labMaxChanged + 50 {
+		s.lab.changed(strconv.Itoa(i), true)
+	}
+	if n := len(s.lab.changes); n > labMaxChanged {
+		t.Fatalf("%d changes", n)
 	}
 }
 
