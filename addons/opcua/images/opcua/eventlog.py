@@ -268,7 +268,7 @@ class Logger:
         if not self.path:
             return
         try:
-            fd = os.open(self.path, os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW, 0o640)
+            fd = os.open(self.path, os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
             self.file = os.fdopen(fd, "ab", buffering=0)
         except OSError as error:
             print(f"log file unavailable, stdout only: {error}", file=sys.stderr)
