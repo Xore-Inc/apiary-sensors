@@ -50,7 +50,8 @@ func rangeKey(address string, narrow bool) string {
 //
 //   - a print (an event with a document or an address to fetch) of a tracked
 //     source is written, up to a number an hour, whatever else is going on;
-//     its further prints are named in the source's summary;
+//     its further prints are named in the source's summary; a network's
+//     summary only counts;
 //   - every other event has a rate per source and one in all, and a budget of
 //     bytes a day;
 //   - what is not written is counted and reported in summaries.
@@ -96,6 +97,7 @@ const (
 	maxDocuments = 10
 	maxChecksums = 40
 	maxName      = 128
+	maxURI       = 300 // of an address as quoted, so that a summary fits a line
 )
 
 // isPrint says that the event holds a received document or an address to
@@ -110,12 +112,22 @@ type tally struct {
 	address    string // the last one seen
 	suppressed int
 	operations map[string]int
-	documents  []string
+	documents  []document
 	checksums  []string
 	printed    []string // the operations of the prints counted
 }
 
-func (t *tally) add(e event) {
+// document is the entry of one counted print: its text in the summary, its
+// checksum, and whether it names an address to fetch.
+type document struct {
+	text, checksum string
+	fetch          bool
+}
+
+// add counts an event; a print is also described when the account is one
+// source's. A network's account holds counts alone, so that memory stays
+// bounded however many addresses there are.
+func (t *tally) add(e event, describe bool) {
 	t.address = e.SrcIP
 	t.suppressed++
 	if t.operations == nil {
@@ -128,11 +140,26 @@ func (t *tally) add(e event) {
 	if !slices.Contains(t.printed, kind(e)) {
 		t.printed = append(t.printed, kind(e))
 	}
-	switch {
-	case len(t.documents) < maxDocuments:
-		t.documents = append(t.documents, describePrint(e))
-	case e.SHA256 != "" && len(t.checksums) < maxChecksums && !slices.Contains(t.checksums, e.SHA256):
-		t.checksums = append(t.checksums, e.SHA256)
+	if !describe {
+		return
+	}
+	d := document{describePrint(e), e.SHA256, e.DocumentURI != ""}
+	if len(t.documents) < maxDocuments {
+		t.documents = append(t.documents, d)
+		return
+	}
+	// An address to fetch is all there is to its print, so it takes the place
+	// of a print without one, which stays named by its checksum.
+	if d.fetch {
+		for i := maxDocuments - 1; i >= 0; i-- {
+			if !t.documents[i].fetch {
+				d, t.documents[i] = t.documents[i], d
+				break
+			}
+		}
+	}
+	if d.checksum != "" && len(t.checksums) < maxChecksums && !slices.Contains(t.checksums, d.checksum) {
+		t.checksums = append(t.checksums, d.checksum)
 	}
 }
 
@@ -151,9 +178,19 @@ func describePrint(e event) string {
 		text += " name=" + strconv.Quote(short(name, maxName))
 	}
 	if e.DocumentURI != "" {
-		text += " uri=" + e.DocumentURI
+		text += " uri=" + quotedURI(e.DocumentURI)
 	}
 	return text
+}
+
+// quotedURI quotes an address, so that it cannot pass for further fields of
+// its entry. One made to grow when quoted is cut.
+func quotedURI(uri string) string {
+	q := strconv.Quote(uri)
+	for n := min(len(uri), maxURI); len(q) > maxURI; n -= 8 {
+		q = strconv.Quote(short(uri, n))
+	}
+	return q
 }
 
 // summary turns the tally into one event and empties it.
@@ -164,9 +201,13 @@ func (t *tally) summary(reason string) event {
 	}
 	sort.Strings(operations)
 	sort.Strings(t.printed)
+	var documents []string
+	for _, d := range t.documents {
+		documents = append(documents, d.text)
+	}
 	e := event{
 		Event: "flood", SrcIP: t.address, Suppressed: t.suppressed, Operations: operations,
-		Documents: t.documents, Checksums: t.checksums, Printed: t.printed, Reason: reason,
+		Documents: documents, Checksums: t.checksums, Printed: t.printed, Reason: reason,
 	}
 	*t = tally{}
 	return e
@@ -274,14 +315,32 @@ func (g *budget) admit(e event) (event, bool) {
 	} else if !over && s.rate.take(now, r.sourceBurst, r.sourcePerSecond) && g.total.take(now, r.totalBurst, r.totalPerSecond) {
 		return e, true
 	}
-	s.counted.add(e)
+	s.counted.add(e, tracked)
 	return e, false
 }
 
-// drain returns one summary for every account that lost events since the last
+// drain writes one summary for every account that lost events since the last
 // one, and forgets those that have been quiet long enough to be full again.
 // Past the day's budget the summaries come once an hour; final asks for all.
-func (g *budget) drain(final bool) []event {
+// The summaries are made and written one at a time, so that there is never a
+// second copy of everything that was counted.
+func (g *budget) drain(final bool, write func(event)) {
+	for _, d := range g.due(final) {
+		if e, ok := g.summarise(d); ok {
+			write(e)
+		}
+	}
+}
+
+// dueAccount is one account a summary is owed for.
+type dueAccount struct {
+	key     string
+	network bool
+	s       *source
+}
+
+// due lists the accounts that have counted something, and forgets idle ones.
+func (g *budget) due(final bool) []dueAccount {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := g.now()
@@ -290,27 +349,35 @@ func (g *budget) drain(final bool) []event {
 	}
 	g.drained = now
 	quiet := time.Duration(g.rates.sourceBurst/g.rates.sourcePerSecond) * time.Second
-	forget := func(s *source) bool {
-		// A source that printed is kept for its hour, or it would start afresh.
-		return now.Sub(s.seen) > quiet && (s.prints == 0 || now.Sub(s.hour) >= time.Hour)
-	}
-	var out []event
-	for key, s := range g.sources {
-		if s.counted.suppressed > 0 {
-			out = append(out, s.counted.summary("events above the limits, counted only"))
-		} else if forget(s) {
-			delete(g.sources, key)
+	var out []dueAccount
+	list := func(accounts map[string]*source, network bool) {
+		for key, s := range accounts {
+			switch {
+			case s.counted.suppressed > 0:
+				out = append(out, dueAccount{key, network, s})
+			// A source that printed is kept for its hour, or it would start afresh.
+			case now.Sub(s.seen) > quiet && (s.prints == 0 || now.Sub(s.hour) >= time.Hour):
+				delete(accounts, key)
+			}
 		}
 	}
-	for key, s := range g.networks {
-		if s.counted.suppressed > 0 {
-			// An address of a network is not "the source" of what it sent.
-			e := s.counted.summary("events of more sources than are tracked, counted by network")
-			e.SrcNet, e.LastSrcIP, e.SrcIP = key, e.SrcIP, ""
-			out = append(out, e)
-		} else if forget(s) {
-			delete(g.networks, key)
-		}
-	}
+	list(g.sources, false)
+	list(g.networks, true)
 	return out
+}
+
+// summarise takes what one account has counted.
+func (g *budget) summarise(d dueAccount) (event, bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if d.s.counted.suppressed == 0 {
+		return event{}, false
+	}
+	if !d.network {
+		return d.s.counted.summary("events above the limits, counted only"), true
+	}
+	// An address of a network is not "the source" of what it sent.
+	e := d.s.counted.summary("events of more sources than are tracked, counted by network")
+	e.SrcNet, e.LastSrcIP, e.SrcIP = d.key, e.SrcIP, ""
+	return e, true
 }

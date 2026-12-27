@@ -142,9 +142,7 @@ func asideOrder(name string) string {
 // flush writes the summaries of what was counted instead of written; final
 // asks for all of it, as at a stop.
 func (l *logger) flush(final bool) {
-	for _, e := range l.budget.drain(final) {
-		l.write(e)
-	}
+	l.budget.drain(final, l.write)
 }
 
 func (l *logger) emit(e event) {
