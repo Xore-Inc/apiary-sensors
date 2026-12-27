@@ -59,6 +59,7 @@ class Channel(unittest.TestCase):
 
     def connect(self, certificate: str = "client") -> ssl.SSLSocket:
         context = ssl.create_default_context(cafile=str(self.folder / "server-ca.pem"))
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         if certificate:
             context.load_cert_chain(self.folder / f"{certificate}.pem")
         plain = socket.create_connection(("127.0.0.1", self.port), timeout=10)
