@@ -35,6 +35,20 @@ SETTINGS = {
     "telnet": "enabled listen_endpoints",
     "output_jsonlog": "enabled logfile",
 }
+# entrypoint.sh fills these places and the stack mounts the state folder. cowrie reads where the
+# settings point: elsewhere it shows its own server's answers or the container's files.
+BASE = "/cowrie/cowrie-git/"
+PLACES = {
+    ("honeypot", "contents_path"): "honeyfs",
+    ("honeypot", "txtcmds_path"): "txtcmds",
+    ("shell", "filesystem"): "share/cowrie/fs.pickle",
+    # cowrie's own defaults, so they may be left out.
+    ("honeypot", "state_path"): "var/lib/cowrie",
+    ("honeypot", "download_path"): "${honeypot:state_path}/downloads",
+    ("honeypot", "ttylog_path"): "${honeypot:state_path}/tty",
+}
+# The health check asks the first port, the relay's visitors arrive at the second.
+TELNET = {"tcp:2223:interface=0.0.0.0", "haproxy:tcp:2225:interface=0.0.0.0"}
 # Commands that describe the machine: cowrie's own answers are a server's.
 DESCRIBE = "df dmesg ifconfig ip last lspci mount netstat ps route ss w who".split()
 LOGS = "var/log/cowrie"  # cowrie's own default, where the stack mounts the log folder
@@ -83,6 +97,13 @@ def settings_problems(path: str) -> tuple[str, list[str]]:
         for option in options.split()
         if not settings.get(section, option, fallback="").strip()
     ]
+    for (section, option), place in PLACES.items():
+        value = settings.get(section, option, fallback="").strip()
+        if value and value.removeprefix(BASE) != place:
+            problems.append(f"cowrie.cfg: [{section}] {option} is not {place}")
+    on = settings.get("telnet", "enabled", fallback="").strip().lower() == "true"
+    if not on or set(settings.get("telnet", "listen_endpoints", fallback="").split()) != TELNET:
+        problems.append(f"cowrie.cfg: [telnet] does not listen on {' '.join(sorted(TELNET))}")
     if settings.get("honeypot", "auth_class", fallback="") != "AccountList":
         problems.append("cowrie.cfg: [honeypot] auth_class is not AccountList")
     # The platform reads this one file; another place would lose every event without a word.
@@ -112,10 +133,17 @@ def tree_problems(folder: str) -> list[str]:
             root = PlainTree(file).load()
         if root[TYPE] != FOLDER or not root[CONTENTS]:
             return ["fs.pickle.dist holds no tree"]
-        problems, nodes = [], [root]
+        problems, nodes, seen = [], [root], set()
         while nodes:
             node = nodes.pop()
-            nodes += node[CONTENTS] if isinstance(node[CONTENTS], list) else []
+            # In itself or in two folders: cowrie would never come to an end, or change both.
+            if id(node) in seen:
+                return [f"fs.pickle.dist: {node[NAME]} is in the tree twice"]
+            seen.add(id(node))
+            contents = node[CONTENTS]
+            if not isinstance(contents, list) and (node[TYPE] == FOLDER or contents is not None):
+                return [f"fs.pickle.dist: the contents of {node[NAME]} are not a list"]
+            nodes += contents or []
             if len(node) > REAL and node[REAL]:
                 problems.append(f"fs.pickle.dist: {node[NAME]} points to a file of the container")
         for place in FOLDERS:
@@ -144,6 +172,12 @@ def problems_of(folder: str, honeyfs: str, tree: str, state: str) -> tuple[str, 
     if problems:
         return "", problems
     name, problems = settings_problems(os.path.join(folder, "cowrie.cfg"))
+    # cowrie takes COWRIE_<SECTION>_<OPTION> before its settings file.
+    problems += [
+        f"the environment sets {key}; settings come from cowrie.cfg"
+        for key in sorted(os.environ)
+        if key.startswith("COWRIE_") and key != "COWRIE_DEVICE_DIR"
+    ]
     problems += tree_problems(folder)
     for place in (honeyfs, tree):
         if os.path.isdir(place) and os.listdir(place):
