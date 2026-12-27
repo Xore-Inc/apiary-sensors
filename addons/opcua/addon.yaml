@@ -10,7 +10,7 @@ description: >-
   browse and read; writes are denied, and no device stands behind it.
 issues: [4471]
 image:
-  ref: ghcr.io/xore-inc/honeypot-opcua@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  ref: ghcr.io/xore-inc/honeypot-opcua@sha256:df50de5634cd12b6e9f589875342fb6993ed60bbb457428f43bfdfe8f9c1edc4
   source: addons/opcua/images/opcua
 stack:
   name: sensor-opcua

@@ -18,7 +18,7 @@
 # Reached from the VPS on public 8888 (portbridge, PROXY header).
 services:
   api-honeypot:
-    image: ghcr.io/xore-inc/honeypot-http-honeypot@sha256:ed65fa1fdeb663ec45929aafbda9c20fac8da185d60b96fa2f4fe486052811d4
+    image: ghcr.io/xore-inc/honeypot-http-honeypot@sha256:cf22ec6f2e4b25831cab6e7302b591f67e6d465aaf3061d18c79160d6ebca471
     ports:
     - target: 8080
       published: 18083
