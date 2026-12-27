@@ -93,6 +93,9 @@ RUN python3 /tmp/idle_patch.py && rm /tmp/idle_patch.py
 # A login no longer copies the whole file tree; see the patch's docstring.
 COPY tree_patch.py /tmp/tree_patch.py
 RUN python3 /tmp/tree_patch.py && rm /tmp/tree_patch.py
+# Accounts that exist in one session only, for the rules of an installation.
+COPY session_accounts_patch.py /tmp/session_accounts_patch.py
+RUN python3 /tmp/session_accounts_patch.py && rm /tmp/session_accounts_patch.py
 
 # #4460: the dependencies come from requirements.cowrie.lock, a hash-pinned
 # lock of upstream's requirements.txt at the commit above
@@ -162,6 +165,10 @@ RUN /cowrie/cowrie-env/bin/python3 /cowrie/cowrie-git/bin/regen-dropin.cache
 # Behaviour of tree_patch.py in the cowrie just built.
 COPY tests/tree_image_check.py /tmp/tree_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/tree_image_check.py && rm /tmp/tree_image_check.py
+# Behaviour of session_accounts_patch.py in the cowrie just built, with made-up rules.
+COPY tests/session_accounts_image_check.py /tmp/session_accounts_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/session_accounts_image_check.py \
+ && rm /tmp/session_accounts_image_check.py
 # Behaviour of program_patch.py in the cowrie just built.
 COPY tests/program_image_check.py /tmp/program_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/program_image_check.py \

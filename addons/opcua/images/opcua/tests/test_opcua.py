@@ -593,6 +593,33 @@ def test_the_memory_of_shares_is_bounded():
     assert len(front.credit) <= 5
 
 
+def test_the_kernel_keeps_little_for_one_connection():
+    async def run():
+        async with sensor() as (_, _, _, front, _):
+            seen = asyncio.get_running_loop().create_future()
+
+            async def serve(reader, writer):
+                seen.set_result(writer.get_extra_info("socket"))
+                await front.serve(reader, writer)
+
+            listener = await asyncio.start_server(serve, "127.0.0.1", 0, limit=4096)
+            reader, writer = await asyncio.open_connection(*listener.sockets[0].getsockname()[:2])
+            hello = struct.pack("<IIIIIi", 0, 65535, 65535, 0, 0, -1)  # no address named
+            writer.write(b"HELF" + struct.pack("<I", 8 + len(hello)) + hello)
+            await reader.readexactly(4)  # answered: the connection is set up and still open
+            sock = await seen
+            for option in (socket.SO_RCVBUF, socket.SO_SNDBUF):
+                # The kernel reports twice what was asked for.
+                assert sock.getsockopt(socket.SOL_SOCKET, option) <= 2 * 64 << 10
+            # The size alone says little: an untouched socket starts small and the kernel lets
+            # it grow to megabytes. SO_BUF_LOCK (72) says which sizes it may no longer change.
+            assert sock.getsockopt(socket.SOL_SOCKET, 72) & 3 == 3
+            writer.close()
+            listener.close()
+
+    asyncio.run(run())
+
+
 def test_a_visitor_who_takes_no_answers_is_dropped_and_nothing_stays_behind():
     async def run():
         limits = Limits()

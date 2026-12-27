@@ -31,8 +31,10 @@ Logins: `auth_class = AccountList` accepts one password per account from
 2000). A missing file is generated once at random; an edit applies to the next login without a
 restart. The file is private to the installation, never commit it. An installation can add accounts
 by rules of its own in `login_policy.py` next to it, a file that must belong to root; see
-`account_auth.py`. Every account also exists in the decoy's own `/etc/passwd` and `/home`
-(`account_files.py`, run at start and for an account added later).
+`account_auth.py`. The rules can also name accounts that exist in one session only
+(`session_accounts_patch.py`) and add fields to the login event. Every account of the file also
+exists in the decoy's own `/etc/passwd` and `/home` (`account_files.py`, run at start and for an
+account added later).
 
 ## Another machine from the same image
 
@@ -54,7 +56,10 @@ tmpfs each: such a machine is built anew at every start. Only the state folder s
 `bin/device-check.py` runs before anything is written and ends the start with exit code 78 when a
 part or a setting is missing, a link or a stranger's file is in the folder, a command that describes
 the machine (`ps`, `dmesg`, `ifconfig`, ...) has no stored answer, something is left in the two
-tmpfs, or the state folder belongs to another machine. The server of this image refuses a state
+tmpfs, or the state folder belongs to another machine. The paths in `cowrie.cfg` have to be the
+places the start fills (`honeyfs`, `txtcmds`, `share/cowrie/fs.pickle`, `var/lib/cowrie`), Telnet
+has to listen on 2223 (health check) and 2225 (relay, PROXY header) as the image does, and no
+`COWRIE_<SECTION>_<OPTION>` in the environment may override a setting. The server of this image refuses a state
 folder of another machine too, so a lost setting does not put the server in its place.
 
 For a small device with BusyBox (`device.py`) set in `[shell]`: `small_device = true`, `login_shell`

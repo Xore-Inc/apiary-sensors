@@ -234,6 +234,11 @@ class Render(Scratch):
             )
         manifest = yaml.safe_load((self.root / "addons/cowrie-2/addon.yaml").read_text())
         self.assertEqual(manifest["logs"]["file"], "cowrie.json")
+        # The image starts it only when it listens where the health check asks and the relay sends.
+        check = (self.root / "addons/cowrie/images/cowrie/bin/device-check.py").read_text()
+        asked = stack["services"]["cowrie"]["healthcheck"]["test"][-2]
+        for endpoint in (f"tcp:{asked}", f"haproxy:tcp:{manifest['ports'][0]['container']}"):
+            self.assertIn(f'"{endpoint}:interface=0.0.0.0"', check)
 
     def test_events_name_a_known_sensor(self):
         edit(
@@ -412,7 +417,7 @@ ALLOWED_DOMAIN = re.compile(
     # CHAOS-class probes every DNS scanner sends; not about anyone.
     r"^(version\.bind|hostname\.bind|id\.server)$|"
     # Event ids the sensors write, not host names.
-    r"^(cowrie|elasticpot)\.[a-z_.]+$|"
+    r"^(cowrie|elasticpot|dionaea)\.[a-z_.]+$|"
     # The scheme of an OPC UA address (opc.tcp://...) and the node ids of addons/opcua, not hosts.
     r"^opc\.tcp$|^Intake\.[A-Za-z0-9]+$",
     re.I,

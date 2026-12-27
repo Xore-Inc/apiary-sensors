@@ -8,8 +8,9 @@
 # - The six per-deployment values the Compose project interpolated from its
 #   .env (the WireGuard key seed, the public hostname, the DNS-token zone, its
 #   NS host and A/AAAA answers) are one external secret,
-#   `canarytokens_settings_vN`, KEY=VALUE lines. The entrypoint below reads
-#   only those six names from it and exports the settings the Compose file
+#   `canarytokens_settings_vN`, KEY=VALUE lines, with the optional kubeconfig
+#   channel name (APIARY#4476). The entrypoint below reads
+#   only those seven names from it and exports the settings the Compose file
 #   derived from them. Nothing of it is in git (APIARY-3790).
 # - The store is the canarytokens-redis stack. The services join its overlay
 #   directly and call it `canarytokens-redis_redis`, so the socat relay
@@ -26,8 +27,8 @@ services:
     entrypoint:
     - /bin/bash
     - -ec
-    - "settings=/run/secrets/canarytokens_settings\nif [[ ! -s \"$$settings\" ]]; then\n  echo \"canarytokens: $$settings is missing or empty; refusing to start (see swarm/stacks/canarytokens/README.md)\" >&2\n  exit 1\nfi\nwhile IFS= read -r line || [[ -n \"$$line\" ]]; do\n  key=$${line%%=*}\n  value=$${line#*=}\n  case \"$$key\" in\n    CANARY_WG_PRIVATE_KEY_SEED|CANARY_PUBLIC_HOSTNAME|CANARY_DNS_TOKEN_ZONE|CANARY_DNS_TOKEN_NS|CANARY_DNS_TOKEN_A|CANARY_DNS_TOKEN_AAAA)\n      export \"$$key=$$value\" ;;\n  esac\ndone < \"$$settings\"\ncase \"$${CANARY_PUBLIC_HOSTNAME:-}\" in\n  \"\"|*[!A-Za-z0-9.-]*) echo \"canarytokens: CANARY_PUBLIC_HOSTNAME is missing or invalid in $$settings\" >&2; exit 1 ;;\nesac\nif [[ -z \"$${CANARY_WG_PRIVATE_KEY_SEED:-}\" ]]; then\n  echo \"canarytokens: CANARY_WG_PRIVATE_KEY_SEED is missing in $$settings\" >&2\n  exit 1\nfi\nexport CANARY_DOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_NXDOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_PUBLIC_DOMAIN=\"\
-      $$CANARY_PUBLIC_HOSTNAME\"\nexport APIARY_CANARY_DNS_ZONE=\"$${CANARY_DNS_TOKEN_ZONE:-}\"\nexport APIARY_CANARY_NS_HOST=\"$${CANARY_DNS_TOKEN_NS:-}\"\nexport APIARY_CANARY_DNS_A=\"$${CANARY_DNS_TOKEN_A:-}\"\nexport APIARY_CANARY_DNS_AAAA=\"$${CANARY_DNS_TOKEN_AAAA:-}\"\nunset CANARY_PUBLIC_HOSTNAME CANARY_DNS_TOKEN_ZONE CANARY_DNS_TOKEN_NS CANARY_DNS_TOKEN_A CANARY_DNS_TOKEN_AAAA\nexec \"$$@\"\n"
+    - "settings=/run/secrets/canarytokens_settings\nif [[ ! -s \"$$settings\" ]]; then\n  echo \"canarytokens: $$settings is missing or empty; refusing to start (see swarm/stacks/canarytokens/README.md)\" >&2\n  exit 1\nfi\nwhile IFS= read -r line || [[ -n \"$$line\" ]]; do\n  key=$${line%%=*}\n  value=$${line#*=}\n  case \"$$key\" in\n    CANARY_WG_PRIVATE_KEY_SEED|CANARY_PUBLIC_HOSTNAME|CANARY_DNS_TOKEN_ZONE|CANARY_DNS_TOKEN_NS|CANARY_DNS_TOKEN_A|CANARY_DNS_TOKEN_AAAA|CANARY_KUBE_HOSTNAME)\n      export \"$$key=$$value\" ;;\n  esac\ndone < \"$$settings\"\ncase \"$${CANARY_PUBLIC_HOSTNAME:-}\" in\n  \"\"|*[!A-Za-z0-9.-]*) echo \"canarytokens: CANARY_PUBLIC_HOSTNAME is missing or invalid in $$settings\" >&2; exit 1 ;;\nesac\nif [[ -z \"$${CANARY_WG_PRIVATE_KEY_SEED:-}\" ]]; then\n  echo \"canarytokens: CANARY_WG_PRIVATE_KEY_SEED is missing in $$settings\" >&2\n  exit 1\nfi\n# Optional (APIARY#4476): the public name(s) of the kubeconfig channel,\n# comma separated. Without it the channel\
+      \ does not listen.\ncase \"$${CANARY_KUBE_HOSTNAME:-}\" in\n  *[!A-Za-z0-9.,-]*) echo \"canarytokens: CANARY_KUBE_HOSTNAME is invalid in $$settings\" >&2; exit 1 ;;\nesac\nexport APIARY_CANARY_KUBE_HOST=\"$${CANARY_KUBE_HOSTNAME:-}\"\nexport CANARY_DOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_NXDOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_PUBLIC_DOMAIN=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport APIARY_CANARY_DNS_ZONE=\"$${CANARY_DNS_TOKEN_ZONE:-}\"\nexport APIARY_CANARY_NS_HOST=\"$${CANARY_DNS_TOKEN_NS:-}\"\nexport APIARY_CANARY_DNS_A=\"$${CANARY_DNS_TOKEN_A:-}\"\nexport APIARY_CANARY_DNS_AAAA=\"$${CANARY_DNS_TOKEN_AAAA:-}\"\nunset CANARY_PUBLIC_HOSTNAME CANARY_DNS_TOKEN_ZONE CANARY_DNS_TOKEN_NS CANARY_DNS_TOKEN_A CANARY_DNS_TOKEN_AAAA CANARY_KUBE_HOSTNAME\nexec \"$$@\"\n"
     - canarytokens
     command:
     - bash
@@ -41,6 +42,7 @@ services:
       CANARY_SWITCHBOARD_HOSTNAME: canarytokens-switchboard
       CANARY_FORCE_HTTPS: 'true'
       CANARY_USING_NGINX: 'true'
+      APIARY_CANARY_KUBE_PORT: '6443'
       HOME: /tmp
     secrets:
     - source: settings
@@ -113,8 +115,8 @@ services:
     entrypoint:
     - /bin/bash
     - -ec
-    - "settings=/run/secrets/canarytokens_settings\nif [[ ! -s \"$$settings\" ]]; then\n  echo \"canarytokens: $$settings is missing or empty; refusing to start (see swarm/stacks/canarytokens/README.md)\" >&2\n  exit 1\nfi\nwhile IFS= read -r line || [[ -n \"$$line\" ]]; do\n  key=$${line%%=*}\n  value=$${line#*=}\n  case \"$$key\" in\n    CANARY_WG_PRIVATE_KEY_SEED|CANARY_PUBLIC_HOSTNAME|CANARY_DNS_TOKEN_ZONE|CANARY_DNS_TOKEN_NS|CANARY_DNS_TOKEN_A|CANARY_DNS_TOKEN_AAAA)\n      export \"$$key=$$value\" ;;\n  esac\ndone < \"$$settings\"\ncase \"$${CANARY_PUBLIC_HOSTNAME:-}\" in\n  \"\"|*[!A-Za-z0-9.-]*) echo \"canarytokens: CANARY_PUBLIC_HOSTNAME is missing or invalid in $$settings\" >&2; exit 1 ;;\nesac\nif [[ -z \"$${CANARY_WG_PRIVATE_KEY_SEED:-}\" ]]; then\n  echo \"canarytokens: CANARY_WG_PRIVATE_KEY_SEED is missing in $$settings\" >&2\n  exit 1\nfi\nexport CANARY_DOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_NXDOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_PUBLIC_DOMAIN=\"\
-      $$CANARY_PUBLIC_HOSTNAME\"\nexport APIARY_CANARY_DNS_ZONE=\"$${CANARY_DNS_TOKEN_ZONE:-}\"\nexport APIARY_CANARY_NS_HOST=\"$${CANARY_DNS_TOKEN_NS:-}\"\nexport APIARY_CANARY_DNS_A=\"$${CANARY_DNS_TOKEN_A:-}\"\nexport APIARY_CANARY_DNS_AAAA=\"$${CANARY_DNS_TOKEN_AAAA:-}\"\nunset CANARY_PUBLIC_HOSTNAME CANARY_DNS_TOKEN_ZONE CANARY_DNS_TOKEN_NS CANARY_DNS_TOKEN_A CANARY_DNS_TOKEN_AAAA\nexec \"$$@\"\n"
+    - "settings=/run/secrets/canarytokens_settings\nif [[ ! -s \"$$settings\" ]]; then\n  echo \"canarytokens: $$settings is missing or empty; refusing to start (see swarm/stacks/canarytokens/README.md)\" >&2\n  exit 1\nfi\nwhile IFS= read -r line || [[ -n \"$$line\" ]]; do\n  key=$${line%%=*}\n  value=$${line#*=}\n  case \"$$key\" in\n    CANARY_WG_PRIVATE_KEY_SEED|CANARY_PUBLIC_HOSTNAME|CANARY_DNS_TOKEN_ZONE|CANARY_DNS_TOKEN_NS|CANARY_DNS_TOKEN_A|CANARY_DNS_TOKEN_AAAA|CANARY_KUBE_HOSTNAME)\n      export \"$$key=$$value\" ;;\n  esac\ndone < \"$$settings\"\ncase \"$${CANARY_PUBLIC_HOSTNAME:-}\" in\n  \"\"|*[!A-Za-z0-9.-]*) echo \"canarytokens: CANARY_PUBLIC_HOSTNAME is missing or invalid in $$settings\" >&2; exit 1 ;;\nesac\nif [[ -z \"$${CANARY_WG_PRIVATE_KEY_SEED:-}\" ]]; then\n  echo \"canarytokens: CANARY_WG_PRIVATE_KEY_SEED is missing in $$settings\" >&2\n  exit 1\nfi\n# Optional (APIARY#4476): the public name(s) of the kubeconfig channel,\n# comma separated. Without it the channel\
+      \ does not listen.\ncase \"$${CANARY_KUBE_HOSTNAME:-}\" in\n  *[!A-Za-z0-9.,-]*) echo \"canarytokens: CANARY_KUBE_HOSTNAME is invalid in $$settings\" >&2; exit 1 ;;\nesac\nexport APIARY_CANARY_KUBE_HOST=\"$${CANARY_KUBE_HOSTNAME:-}\"\nexport CANARY_DOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_NXDOMAINS=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport CANARY_PUBLIC_DOMAIN=\"$$CANARY_PUBLIC_HOSTNAME\"\nexport APIARY_CANARY_DNS_ZONE=\"$${CANARY_DNS_TOKEN_ZONE:-}\"\nexport APIARY_CANARY_NS_HOST=\"$${CANARY_DNS_TOKEN_NS:-}\"\nexport APIARY_CANARY_DNS_A=\"$${CANARY_DNS_TOKEN_A:-}\"\nexport APIARY_CANARY_DNS_AAAA=\"$${CANARY_DNS_TOKEN_AAAA:-}\"\nunset CANARY_PUBLIC_HOSTNAME CANARY_DNS_TOKEN_ZONE CANARY_DNS_TOKEN_NS CANARY_DNS_TOKEN_A CANARY_DNS_TOKEN_AAAA CANARY_KUBE_HOSTNAME\nexec \"$$@\"\n"
     - canarytokens
     command:
     - bash
@@ -138,6 +140,10 @@ services:
     - target: 5354
       published: 19354
       protocol: udp
+      mode: host
+    - target: 6443
+      published: 19643
+      protocol: tcp
       mode: host
     volumes:
     - type: volume
@@ -340,4 +346,4 @@ volumes:
 secrets:
   settings:
     external: true
-    name: canarytokens_settings_v1
+    name: canarytokens_settings_v2
