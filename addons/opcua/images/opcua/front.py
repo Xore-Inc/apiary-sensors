@@ -26,6 +26,9 @@ MAX_REQUEST = 16 << 10
 MAX_SEND_CHUNK = 64 << 10
 # What a connection may have unsent in the kernel and in the program before the next request waits.
 SEND_BUFFER = 64 << 10
+# What the kernel may keep unread for a connection. A source past its share is not read for a
+# while, and what it keeps sending is charged to this container, megabytes a connection otherwise.
+RECEIVE_BUFFER = 64 << 10
 TYPES = (b"HEL", b"OPN", b"MSG", b"CLO")
 
 
@@ -141,7 +144,9 @@ class Front:
 
         key = None
         gone = False  # the other side does not take what it was sent
-        writer.get_extra_info("socket").setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SEND_BUFFER)
+        sock = writer.get_extra_info("socket")
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SEND_BUFFER)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, RECEIVE_BUFFER)
         writer.transport.set_write_buffer_limits(high=SEND_BUFFER)
         try:
             async with asyncio.timeout(self.limits.header_seconds):
