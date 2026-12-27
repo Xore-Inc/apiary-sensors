@@ -23,6 +23,7 @@ it. An address in a request (Print-URI, Send-URI) is logged and never contacted.
 Headers 16 KiB, attributes 64 KiB and 512 entries, one request body 32 MiB (refused from the
 declared length before anything is read), 30 s for a request to start, 60 s to arrive, 3 minutes
 per connection, 40 requests per connection, 8 connections per address and 200 in all.
+A connection that does not take its answers within 10 s is reset, and counts until it has them.
 An IPv6 /64 counts as one address.
 
 The log is bounded, so that a flood does not fill the disk or the search index:

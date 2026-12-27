@@ -28,11 +28,12 @@ type limits struct {
 	perSource         int           // of those, from one address
 	requests          int           // requests on one connection
 	idle, body, total time.Duration // waiting for a request, reading one, whole connection
+	answers           time.Duration // for the other side to take what it was sent
 }
 
 func defaultLimits() limits {
 	return limits{document: 32 << 20, clients: 200, perSource: 8, requests: 40,
-		idle: 30 * time.Second, body: 60 * time.Second, total: 3 * time.Minute}
+		idle: 30 * time.Second, body: 60 * time.Second, total: 3 * time.Minute, answers: 10 * time.Second}
 }
 
 type server struct {
@@ -94,6 +95,17 @@ func (s *server) serve(c net.Conn) {
 		return
 	}
 	defer s.leave(host)
+	if t := socket(c); t != nil {
+		t.SetWriteBuffer(sendBuffer)
+	}
+	// Before the source's count is given back: the connection counts while its answers are kept.
+	defer func() {
+		if !taken(c, s.limits.answers) {
+			e := base
+			e.Event, e.Reason = "aborted", "answers not taken"
+			s.log.emit(e)
+		}
+	}()
 
 	end := time.Now().Add(s.limits.total)
 	within := func(d time.Duration) time.Time {

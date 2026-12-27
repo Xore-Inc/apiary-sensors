@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -478,5 +480,28 @@ func TestEmptyValuesAreNotPiledUp(t *testing.T) {
 	}
 	if _, err := readMessage(bytes.NewReader(body)); err == nil || !strings.Contains(err.Error(), "too many values") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestAConnectionThatTakesNoAnswersIsReset(t *testing.T) {
+	r := start(t, func(l *limits) { l.answers, l.perSource = 500*time.Millisecond, 1 })
+	c, br := r.dial(t, "192.0.2.66")
+	c.(*net.TCPConn).SetReadBuffer(2048)
+	body := request1(0x000b)
+	one := fmt.Sprintf("POST /ipp/print HTTP/1.1\r\nHost: printer\r\nContent-Type: application/ipp\r\nContent-Length: %d\r\n\r\n%s", len(body), body)
+	// Few enough answers for the kernel to take them all, then no more sending and no reading.
+	io.WriteString(c, strings.Repeat(one, 8))
+	c.(*net.TCPConn).CloseWrite()
+	events := r.events(t, 9)
+	if last := events[len(events)-1]; last.Event != "aborted" || last.Reason != "answers not taken" {
+		t.Fatalf("last event %q %q", last.Event, last.Reason)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if _, err := io.Copy(io.Discard, br); !errors.Is(err, syscall.ECONNRESET) {
+		t.Fatalf("want a reset, got %v", err)
+	}
+	// The source's one place is free again.
+	if got := r.post(t, "192.0.2.66", body); got.status != 200 {
+		t.Fatalf("status %d", got.status)
 	}
 }
