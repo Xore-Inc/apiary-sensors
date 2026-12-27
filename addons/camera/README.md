@@ -33,5 +33,6 @@ one address, 1000 then 20 a second in all; the rest is counted by kind.
 ONVIF: `onvif_request`, `stream_uri`, `snapshot_uri`, `snapshot`, `write_attempt`,
 `onvif_unsupported`, `onvif_malformed`, `http_request`. RTSP: one line per method, `media`
 for what a play sent (`media_none` for one that sent nothing): frames, bytes, time, why it ended and how many receiver reports came
-back. Sent is not seen. A session is one connection. An ONVIF request and a play are joined
+back. Sent is not seen. A user name and password in a request's address are logged as `username`
+and `password` (`auth_scheme` `url`), and the path without them. A session is one connection. An ONVIF request and a play are joined
 only by the address this camera handed out (`ticket_session`), never by the source address.
