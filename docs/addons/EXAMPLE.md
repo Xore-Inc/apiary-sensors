@@ -78,7 +78,8 @@ shared file changes.
 The golden files are compared byte for byte, which cannot tell a new field from a lost one once
 the files are recorded again. An add-on with `golden-meaning.json` next to its `golden/` folder
 (today `cowrie`) is also compared with the released result: the logs of the base commit go through
-this checkout's path, and the documents are compared with that commit's `expected.ndjson`.
+this checkout's path, and the documents are compared with that commit's `expected.ndjson`. CI
+takes the commit the change started from; without `GOLDEN_BASE` it is the checkout's own commit.
 
 It fails for a missing or added event, a missing field, a changed type, a changed required value,
 another point in time, or events grouped into sessions differently. A new field and another value

@@ -17,8 +17,9 @@
 #   tools/golden/test_golden.sh --update [NAME...]   rewrite the committed files
 #
 # An add-on with golden-meaning.json (the fields that carry its meaning) is also compared by meaning with the released result:
-# the logs of GOLDEN_BASE (a git ref, default origin/main) go through this checkout's path,
-# and what comes out is compared with that ref's expected.ndjson (golden.py compare).
+# the logs of GOLDEN_BASE (a git ref, default HEAD: what the checkout was recorded with) go
+# through this checkout's path, and what comes out is compared with that ref's expected.ndjson
+# (golden.py compare). CI sets the base commit; set origin/main to compare a branch.
 # Rewriting the committed files does not pass this; a meant change is declared in the add-on's
 # golden-intended-changes.
 #
@@ -194,7 +195,7 @@ run_pass() {
 
 # The released result against what this checkout makes of the same logs.
 compare_meaning() {
-  local name="$1" g="$src_root/addons/$1/golden" ref="${GOLDEN_BASE:-origin/main}"
+  local name="$1" g="$src_root/addons/$1/golden" ref="${GOLDEN_BASE:-HEAD}"
   local rel="addons/$1/golden" released="$tmp/released/$1" candidate="$tmp/work/$1"
   git -C "$src_root" rev-parse -q --verify "$ref^{commit}" >/dev/null || {
     [ -z "${CI:-}" ] || fail "$name: no released result to compare with: $ref is not a commit"

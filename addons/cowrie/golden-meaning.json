@@ -15,6 +15,7 @@
     "user.password",
     "process.command_line",
     "honeypot.url",
-    "honeypot.shasum"
+    "honeypot.shasum",
+    "honeypot.canonical_shasum"
   ]
 }
