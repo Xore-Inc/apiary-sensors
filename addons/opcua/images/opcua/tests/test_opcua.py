@@ -568,15 +568,18 @@ def test_a_source_that_asks_for_much_work_waits_and_others_do_not():
     assert front._spend("192.0.2.2", 0.01) == 0
 
     async def run():
-        limits = Limits()
-        limits.burst, limits.share = 0.0005, 0.01
-        async with sensor(limits) as (url, _, _, front, _):
+        async with sensor() as (url, _, _, front, _):
             async with Client(url, timeout=60) as client:
+                # From here on any work at all is more than the share, however fast the machine.
+                front.limits.burst, front.limits.share = 0.0, 0.001
+                front.credit.clear()
                 start = asyncio.get_running_loop().time()
                 await client.nodes.server.get_children()
                 await client.nodes.server.get_children()
                 assert asyncio.get_running_loop().time() - start > 0.05
-                assert min(c for c, _ in front.credit.values()) < limits.burst
+                assert min(c for c, _ in front.credit.values()) < 0
+                front.limits.burst, front.limits.share = 0.5, 0.1
+                front.credit.clear()
 
     asyncio.run(run())
 
