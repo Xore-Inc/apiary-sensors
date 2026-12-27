@@ -179,12 +179,15 @@ func TestOutcomePerRequest(t *testing.T) {
 	if got.msg.code != stOKIgnored || got.msg.get(tagUnsupport, "x-vendor-option") == nil {
 		t.Fatalf("qualified: %04x", got.msg.code)
 	}
+	r.events(t, 1) // the line is written after the reply: keep the order
 	strict := r.post(t, visitor, m.encode([]group{{tagOperation, append(op, attribute{name: "ipp-attribute-fidelity", values: []value{boolValue(true)}})},
 		{tagJob, []attribute{attr("x-vendor-option", vKeyword, "on")}}}))
 	if strict.msg.code != stNotSupported {
 		t.Fatalf("fidelity: %04x", strict.msg.code)
 	}
+	r.events(t, 2)
 	r.post(t, "203.0.113.9", request1(0x4002))
+	r.events(t, 3)
 	// A third request ends before its body does: no reply, no outcome.
 	c, _ := r.dial(t, "203.0.113.9")
 	io.WriteString(c, "POST /ipp/print HTTP/1.1\r\nContent-Type: application/ipp\r\nContent-Length: 500\r\n\r\n"+string(request1(0x000b)))

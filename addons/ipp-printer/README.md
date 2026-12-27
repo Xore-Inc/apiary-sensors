@@ -23,6 +23,28 @@ it. An address in a request (Print-URI, Send-URI) is logged and never contacted.
 Headers 16 KiB, attributes 64 KiB and 512 entries, one request body 32 MiB (refused from the
 declared length before anything is read), 30 s for a request to start, 60 s to arrive, 3 minutes
 per connection, 40 requests per connection, 8 connections per address and 200 in all.
+An IPv6 /64 counts as one address.
+
+The log is bounded, so that a flood does not fill the disk or the search index:
+
+- A print (an event with a received document or an address to fetch) is written, up to five an
+  hour for each address, whatever else is going on. Further prints of that address are named in
+  its summary: size, checksum, name and address for ten of them (those with an address to fetch
+  first), the checksum for up to forty more.
+- Every other event has a rate, per address 100 at once and then one a second, in all 1000 and
+  then 20 a second, and a budget of 2 GiB a day. Past the budget only first prints are written,
+  without the attribute list, and summaries come once an hour; one line says so.
+- What is not written is counted and written every minute, and at a stop, as `flood` events:
+  `suppressed`, the operations counted and, for a tracked address, the prints above. A summary by
+  network only counts.
+- The program tracks 1024 addresses. Further ones are limited by network, written with their
+  address while that lasts and then counted by network (`src_net`, with the last address seen as
+  `last_src_ip`). With more sources at once than it tracks, some visitors may be left only as
+  numbers per network.
+
+A line is at most 16 KiB. The program keeps the eight newest set-aside log files and removes older
+ones. Job numbers and the printer's UUID are kept beside the log, so a restart goes on where it
+was.
 
 ## What it logs
 

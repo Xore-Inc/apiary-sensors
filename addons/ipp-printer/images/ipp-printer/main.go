@@ -14,9 +14,11 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -46,7 +48,8 @@ func newServer(l limits, log *logger, p *printer) *server {
 	return &server{limits: l, log: log, printer: p, sources: map[string]int{}}
 }
 
-func (s *server) enter(source string) bool {
+func (s *server) enter(address string) bool {
+	source := sourceKey(address)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.sources[source] >= s.limits.perSource {
@@ -56,7 +59,8 @@ func (s *server) enter(source string) bool {
 	return true
 }
 
-func (s *server) leave(source string) {
+func (s *server) leave(address string) {
+	source := sourceKey(address)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.sources[source]--; s.sources[source] <= 0 {
@@ -331,6 +335,22 @@ func main() {
 	log := newLogger(os.Getenv("LOG_PATH"), maxLog)
 	p := newPrinter(binary.BigEndian.Uint32(seed[:]))
 	p.uuid = deviceUUID(log.root) // the log folder is the one place it can write
+	p.keepJobNumbers(log.root)
+	// Summaries go out every minute, and what is still pending at a stop.
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
+	go func() {
+		tick := time.Tick(floodInterval)
+		for {
+			select {
+			case <-tick:
+				log.flush(false)
+			case <-stop:
+				log.flush(true)
+				os.Exit(0)
+			}
+		}
+	}()
 	s := newServer(defaultLimits(), log, p)
 	s.accept(ln)
 }
