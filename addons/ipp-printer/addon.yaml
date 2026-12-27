@@ -46,11 +46,11 @@ stack:
       max-file: '3'
   pause_reason: standalone printer decoy, no dependents (scripts/honeypot-pause.sh)
 ports:
+  # No public side yet: `public: 631` and `attribution: proxy-protocol` are added when the
+  # route is approved, so that no deploy on the edge can open it before.
   - proto: tcp
-    public: 631
     host: 19631
     container: 631
-    attribution: proxy-protocol
 logs:
   dir: ipp-printer
   file: ipp-printer.json

@@ -642,10 +642,7 @@
       "stack": "sensor-ipp-printer",
       "node": "sensor=true",
       "port": 19631,
-      "proto": "tcp",
-      "public_port": 631,
-      "public_proto": "tcp",
-      "proxy_protocol": true
+      "proto": "tcp"
     },
     {
       "stack": "sensor-mailoney",
@@ -3407,18 +3404,11 @@
       "protocols": [
         "ipp"
       ],
-      "ports": [
-        {
-          "proto": "tcp",
-          "port": 631
-        }
-      ],
+      "ports": [],
       "ingress": [
         "portbridge"
       ],
-      "attribution": [
-        "proxy-protocol"
-      ],
+      "attribution": [],
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
