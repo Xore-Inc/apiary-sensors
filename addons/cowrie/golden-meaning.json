@@ -1,0 +1,20 @@
+{
+  "event": "honeypot.eventid",
+  "sessions": ["honeypot.session", "session.id", "network.community_id"],
+  "times": ["honeypot.timestamp"],
+  "required": [
+    "event.sensor",
+    "event.category",
+    "source.ip",
+    "source.port",
+    "destination.ip",
+    "destination.port",
+    "network.protocol",
+    "honeypot.protocol",
+    "user.name",
+    "user.password",
+    "process.command_line",
+    "honeypot.url",
+    "honeypot.shasum"
+  ]
+}

@@ -12,6 +12,9 @@ real ingest-pipeline output into canonical, comparable documents.
       canonical events -> a _simulate request body (one doc per event).
   golden.py documents RESPONSE_FILE > expected.ndjson
       _simulate response -> canonical documents (the _source after the pipeline).
+  golden.py compare MEANING RELEASED.ndjson CANDIDATE.ndjson [INTENDED]
+      what the two sets of documents say about the same input. Bytes may differ; an event,
+      a field, a type, a required value, a time or a session grouping that changed fails.
 
 Canonical form: one JSON object per line, keys sorted, no spaces, in input order.
 log.file.fingerprint stays: it is a hash of the file's first KiB, not per-run.
@@ -19,8 +22,12 @@ log.file.fingerprint stays: it is a hash of the file's first KiB, not per-run.
 
 from __future__ import annotations
 
+import difflib
+import hashlib
 import json
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 import yaml
 
@@ -87,6 +94,130 @@ def documents(path: str) -> None:
         print(canon(d["doc"]["_source"]))
 
 
+# Set by the run, not by the input: never compared.
+PER_RUN = ("log.", "host.name", "tags", "@timestamp")
+
+
+def flatten(doc, prefix: str = "") -> dict:
+    out = {}
+    for key, value in doc.items():
+        if isinstance(value, dict) and value:
+            out.update(flatten(value, f"{prefix}{key}."))
+        else:
+            out[prefix + key] = value
+    return out
+
+
+def instant(value):
+    """The point in time a timestamp names, or the value itself if it names none."""
+    try:
+        parsed = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return value
+    return parsed.astimezone(UTC) if parsed.tzinfo else value
+
+
+def partition(docs: list[dict], field: str) -> list:
+    """For each document the first one that shares its value: the grouping, without the value."""
+    first: dict = {}
+    return [
+        first.setdefault(canon(doc[field]), i) if doc.get(field) is not None else None
+        for i, doc in enumerate(docs)
+    ]
+
+
+def findings(meaning: dict, released: list[dict], candidate: list[dict]):
+    """(failures, notes) between two sets of documents made from the same input."""
+    if not candidate:
+        return ["no documents"], []
+    failures, notes = [], []
+    old = [flatten(d) for d in released]
+    new = [flatten(d) for d in candidate]
+    for i, doc in enumerate(new):
+        if "_golden_error" in doc:
+            failures.append(f"document {i}: pipeline error {doc['_golden_error']}")
+    kind = meaning["event"]
+    name = lambda docs, i: f"event {i} {docs[i].get(kind)}"  # noqa: E731
+    matcher = difflib.SequenceMatcher(
+        a=[str(d.get(kind)) for d in old], b=[str(d.get(kind)) for d in new], autojunk=False
+    )
+    pairs = []
+    for tag, a0, a1, b0, b1 in matcher.get_opcodes():
+        if tag == "equal":
+            pairs += list(zip(range(a0, a1), range(b0, b1), strict=True))
+        else:
+            failures += [f"{name(old, i)}: missing" for i in range(a0, a1)]
+            failures += [f"{name(new, j)}: added event" for j in range(b0, b1)]
+    for i, j in pairs:
+        a, b, label = old[i], new[j], name(old, i)
+        for field in sorted(a.keys() | b.keys()):
+            if field.startswith(PER_RUN):
+                continue
+            if field not in b:
+                failures.append(f"{label}: {field} missing")
+            elif field not in a:
+                notes.append(f"{label}: {field} added")
+            elif field in meaning["sessions"]:
+                continue  # a generated value; the grouping is compared below
+            elif type(a[field]) is not type(b[field]):
+                was, now = type(a[field]).__name__, type(b[field]).__name__
+                failures.append(f"{label}: {field} type {was} -> {now}")
+            elif a[field] != b[field]:
+                if field in meaning["times"]:
+                    if instant(a[field]) != instant(b[field]):
+                        failures.append(f"{label}: {field} time changed")
+                elif field in meaning["required"]:
+                    failures.append(f"{label}: {field} changed")
+                else:
+                    notes.append(f"{label}: {field} changed")
+    for field in meaning["sessions"]:
+        before = partition([old[i] for i, _ in pairs], field)
+        after = partition([new[j] for _, j in pairs], field)
+        failures += [
+            f"{name(old, i)}: {field} groups the events differently"
+            for (i, _), x, y in zip(pairs, before, after, strict=True)
+            if x is not None and y is not None and x != y
+        ]
+    return failures, notes
+
+
+def accepted(path: str | None, released_path: str) -> set[str]:
+    """The failures a change declares it means. The declaration names the released file it
+    was written against, so it is without effect once that file has changed."""
+    if not path or not Path(path).is_file():
+        return set()
+    lines = [x.strip() for x in Path(path).read_text(encoding="utf-8").splitlines()]
+    lines = [x for x in lines if x and not x.startswith("#")]
+    digest = hashlib.sha256(Path(released_path).read_bytes()).hexdigest()
+    return set(lines[1:]) if lines and lines[0] == f"released {digest}" else set()
+
+
+def compare(meaning_path: str, released_path: str, candidate_path: str, intended=None) -> None:
+    def load(path):
+        text = Path(path).read_text(encoding="utf-8")
+        return [json.loads(line) for line in text.split("\n") if line.strip()]
+
+    meaning = json.loads(Path(meaning_path).read_text(encoding="utf-8"))
+    failures, notes = findings(meaning, load(released_path), load(candidate_path))
+    allowed = accepted(intended, released_path)
+    for line in notes:
+        print(f"  note: {line}")
+    for line in failures:
+        print(f"  {'accepted' if line in allowed else 'FAIL'}: {line}")
+    if any(line not in allowed for line in failures):
+        digest = hashlib.sha256(Path(released_path).read_bytes()).hexdigest()
+        print(
+            f"  if meant: list the FAIL lines in the add-on's golden-intended-changes under 'released {digest}'"
+        )
+        sys.exit(1)
+
+
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:]
-    {"filebeat": filebeat, "simulate-body": simulate_body, "documents": documents}[cmd](*args)
+    commands = {
+        "filebeat": filebeat,
+        "simulate-body": simulate_body,
+        "documents": documents,
+        "compare": compare,
+    }
+    commands[cmd](*args)

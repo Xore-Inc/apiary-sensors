@@ -65,6 +65,8 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           ALL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          # What the golden results are compared with by meaning: what the change started from.
+          GOLDEN_BASE: HEAD^1
         run: |
           if [ "$ALL" = true ]; then tools/test.sh; else tools/test.sh --since HEAD^1; fi
 
