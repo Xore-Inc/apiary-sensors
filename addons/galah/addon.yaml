@@ -10,7 +10,7 @@ description: >-
   through the galah-broker stack.
 issues: [1420, 1511, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-galah@sha256:cb452afcd6e5788601e867b2cbaf3bc2653b6de11f45c1147cbb0c049da810f2
+  ref: ghcr.io/xore-inc/honeypot-galah@sha256:8a426f9a3e86c7273af6847be700f88ccb07a79ec66e5914e086f75434e9d5aa
   source: addons/galah/images/galah
 stack:
   name: sensor-galah

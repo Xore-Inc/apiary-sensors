@@ -27,7 +27,7 @@
 # cloud-metadata surface, still on Compose). Never read from a request.
 services:
   sonicwall-sma:
-    image: ghcr.io/xore-inc/honeypot-sonicwall-sma-honeypot@sha256:be311db2ad9ff973f1937ec8b399c5b414dc48bab7bf2cbff55fe58f99aff2fc
+    image: ghcr.io/xore-inc/honeypot-sonicwall-sma-honeypot@sha256:c222df2b891fbd376d008cca3ecd75f381779428dbc3226d0bbe30e786f51382
     ports:
     - target: 8443
       published: 8543

@@ -11,7 +11,7 @@ description: >-
   nothing is stored or contacted.
 issues: [4480]
 image:
-  ref: ghcr.io/xore-inc/honeypot-camera@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  ref: ghcr.io/xore-inc/honeypot-camera@sha256:9ecdb9c3c66a701c4cb05b88cd9f288b7290db475435dc90716b622bd8033bbe
   source: addons/camera/images/camera
 stack:
   name: sensor-camera

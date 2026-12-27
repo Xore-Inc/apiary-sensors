@@ -10,7 +10,7 @@ description: >-
   metadata surface, never to a target from a request.
 issues: [3033, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-sonicwall-sma-honeypot@sha256:be311db2ad9ff973f1937ec8b399c5b414dc48bab7bf2cbff55fe58f99aff2fc
+  ref: ghcr.io/xore-inc/honeypot-sonicwall-sma-honeypot@sha256:c222df2b891fbd376d008cca3ecd75f381779428dbc3226d0bbe30e786f51382
   source: addons/sonicwall-sma-honeypot/images/sonicwall-sma-honeypot
 stack:
   name: sensor-sonicwall-sma
