@@ -8,23 +8,29 @@ real ingest-pipeline output into canonical, comparable documents.
       id, log.file.inode / device_id), adds `_golden_index`, the index the
       Elasticsearch output's `indices` rules in CONFIG route the event to
       (date suffix kept as the literal pattern).
+  golden.py coverage filebeat.ndjson LOGS_DIR
+      fails unless each input reading a sample file delivered every line of it.
   golden.py simulate-body filebeat.ndjson > body.json
       canonical events -> a _simulate request body (one doc per event).
-  golden.py documents RESPONSE_FILE > expected.ndjson
-      _simulate response -> canonical documents (the _source after the pipeline).
+  golden.py documents RESPONSE_FILE filebeat.ndjson SETUP_SCRIPT > expected.ndjson
+      _simulate response -> canonical documents (the _source after the pipeline; the
+      event as shipped where the index has no default pipeline).
   golden.py compare MEANING RELEASED.ndjson CANDIDATE.ndjson [INTENDED]
       what the two sets of documents say about the same input. Bytes may differ; an event,
       a field, a type, a required value, a time or a session grouping that changed fails.
 
-Canonical form: one JSON object per line, keys sorted, no spaces, in input order.
+Canonical form: one JSON object per line, keys sorted, no spaces; ordered by file and
+input, then in input order.
 log.file.fingerprint stays: it is a hash of the file's first KiB, not per-run.
 """
 
 from __future__ import annotations
 
 import difflib
+import fnmatch
 import hashlib
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,6 +63,7 @@ def route(event: dict, rules) -> str | None:
 
 def filebeat(config_path: str, events_path: str) -> None:
     rules = index_rules(config_path)
+    events = []
     for line in open(events_path, encoding="utf-8"):
         if not line.strip():
             continue
@@ -70,7 +77,37 @@ def filebeat(config_path: str, events_path: str) -> None:
             if k in f:
                 f[k] = f"<{k}>"
         ev["_golden_index"] = route(ev, rules)
+        events.append(ev)
+    # Several files and inputs are read at once, in no fixed order between them.
+    # A stable sort keeps each one's own order and makes the whole repeatable.
+    for ev in sorted(events, key=source_of):
         print(canon(ev))
+
+
+def source_of(event: dict) -> tuple[str, str]:
+    """The file an event was read from and the input (by its logset) that read it."""
+    path = ((event.get("log") or {}).get("file") or {}).get("path")
+    return str(path), str(event.get("logset"))
+
+
+def coverage(events_path: str, logs_dir: str) -> None:
+    """Every line of every sample file arrives, once from each input that reads the file."""
+    seen: dict = {}
+    for line in Path(events_path).read_text(encoding="utf-8").split("\n"):
+        if line.strip():
+            source = source_of(json.loads(line))
+            seen[source] = seen.get(source, 0) + 1
+    failed = False
+    for file in sorted(p for p in Path(logs_dir).rglob("*") if p.is_file()):
+        lines = sum(1 for x in file.read_text(encoding="utf-8").split("\n") if x.strip())
+        # Filebeat sees the folder at /logs.
+        path = f"/logs/{file.relative_to(logs_dir).as_posix()}"
+        counts = {logset: n for (p, logset), n in seen.items() if p == path}
+        if not counts or any(n != lines for n in counts.values()):
+            print(f"{path}: {lines} lines, events per input {counts or 'none'}")
+            failed = True
+    if failed:
+        sys.exit(1)
 
 
 def simulate_body(path: str) -> None:
@@ -83,9 +120,34 @@ def simulate_body(path: str) -> None:
     print(json.dumps({"docs": docs}))
 
 
-def documents(path: str) -> None:
+def unpiped_patterns(setup: str) -> list[str]:
+    """The index patterns whose template in APIARY's setup script names no default
+    pipeline: what Filebeat ships there is stored as it is."""
+    found = []
+    text = Path(setup).read_text(encoding="utf-8")
+    for body in re.findall(r"<<'JSON'[^\n]*\n(.*?)\nJSON$", text, re.M | re.S):
+        try:
+            doc = json.loads(body)
+        except ValueError:
+            continue
+        template = doc.get("template") if isinstance(doc, dict) else None
+        if template is None or "index_patterns" not in doc:
+            continue
+        if "index.default_pipeline" not in (template.get("settings") or {}):
+            found += doc["index_patterns"]
+    return found
+
+
+def documents(path: str, events_path: str, setup: str) -> None:
     resp = json.load(open(path, encoding="utf-8"))
-    for d in resp["docs"]:
+    text = Path(events_path).read_text(encoding="utf-8")
+    events = [json.loads(x) for x in text.split("\n") if x.strip()]
+    unpiped = unpiped_patterns(setup)
+    for d, event in zip(resp["docs"], events, strict=True):
+        index = (event.pop("_golden_index") or "unrouted").split("%")[0] + "golden"
+        if any(fnmatch.fnmatchcase(index, pattern) for pattern in unpiped):
+            print(canon(event))
+            continue
         if "error" in d:
             print(
                 canon({"_golden_error": d["error"].get("type"), "reason": d["error"].get("reason")})
@@ -136,10 +198,16 @@ def findings(meaning: dict, released: list[dict], candidate: list[dict]):
     for i, doc in enumerate(new):
         if "_golden_error" in doc:
             failures.append(f"document {i}: pipeline error {doc['_golden_error']}")
-    kind = meaning["event"]
-    name = lambda docs, i: f"event {i} {docs[i].get(kind)}"  # noqa: E731
+    # One field names an event's kind, or several do where an add-on writes more
+    # than one record shape: the ones a document has, together.
+    fields = [meaning["event"]] if isinstance(meaning["event"], str) else meaning["event"]
+
+    def kind(doc) -> str:
+        return " ".join(str(doc[f]) for f in fields if doc.get(f) is not None) or "None"
+
+    name = lambda docs, i: f"event {i} {kind(docs[i])}"  # noqa: E731
     matcher = difflib.SequenceMatcher(
-        a=[str(d.get(kind)) for d in old], b=[str(d.get(kind)) for d in new], autojunk=False
+        a=[kind(d) for d in old], b=[kind(d) for d in new], autojunk=False
     )
     pairs = []
     for tag, a0, a1, b0, b1 in matcher.get_opcodes():
@@ -218,6 +286,7 @@ if __name__ == "__main__":
         "filebeat": filebeat,
         "simulate-body": simulate_body,
         "documents": documents,
+        "coverage": coverage,
         "compare": compare,
     }
     commands[cmd](*args)
