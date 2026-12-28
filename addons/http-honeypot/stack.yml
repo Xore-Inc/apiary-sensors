@@ -22,7 +22,7 @@
 # Traefik via socat-hp-http.
 services:
   http:
-    image: ghcr.io/xore-inc/honeypot-http-honeypot@sha256:cf22ec6f2e4b25831cab6e7302b591f67e6d465aaf3061d18c79160d6ebca471
+    image: ghcr.io/xore-inc/honeypot-http-honeypot@sha256:224870aad526d2c57327b7e9bfbabedf67af4d60baa95fb4b9bc66f67f2f3146
     ports:
     - target: 8080
       published: 19081

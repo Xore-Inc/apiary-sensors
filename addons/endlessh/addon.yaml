@@ -12,7 +12,7 @@ description: >-
   long each client was held (held_ms, the endlessh chart). Own port, not cowrie's.
 issues: [246, 1509, 3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-endlessh-honeypot@sha256:37c79249b580c9f3266eb19a13d9e237f3e126d0efe00f42db8b08ac566b2f6e
+  ref: ghcr.io/xore-inc/honeypot-endlessh-honeypot@sha256:7555cf4a849194285164353e649d55bca0605c054b9785e62728067edfd612dc
   source: addons/endlessh/images/endlessh-honeypot
 stack:
   name: sensor-endlessh
