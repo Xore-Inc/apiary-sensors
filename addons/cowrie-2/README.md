@@ -18,7 +18,7 @@ Its events say `sensor: cowrie`, so every page and query of that sensor shows th
    events go to `logs/cowrie-2/cowrie.json`). The private folder `state/cowrie-2` belongs to root,
    nobody else may write it, and besides root only group 2000 may read it.
 2. The enrichment worker with the source `cowrie-2` runs.
-3. Port 23 leaves the first machine: `public` and `attribution` go from host port 19023 in cowrie's
+3. Port 23 leaves the first machine: `public` and `attribution` go from host port 19123 in cowrie's
    `addon.yaml`. Then `tools/apiary addon enable cowrie-2`. APIARY pins the new `platform.json` and
    takes over the guard row for 19223 and the Filebeat entry.
 4. The stack runs and is `healthy`, the guard row is in force, and only then does the relay's rule for

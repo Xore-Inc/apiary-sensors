@@ -212,7 +212,7 @@ class Render(Scratch):
             self.root,
             "addons/cowrie/addon.yaml",
             lambda t: t.replace("    public: 23\n", "").replace(
-                "    container: 2223\n    attribution: tunnel-join\n", "    container: 2223\n"
+                "    container: 2225\n    attribution: proxy-protocol\n", "    container: 2225\n"
             ),
         )
         self.assertEqual(run(self.root, "render")[0], 0)
@@ -221,7 +221,7 @@ class Render(Scratch):
         sensors = {s["id"]: s for s in doc["sensors"]}
         self.assertNotIn("cowrie-2", sensors)
         self.assertEqual([p["port"] for p in sensors["cowrie"]["ports"]], [22, 23])
-        self.assertEqual(sensors["cowrie"]["attribution"], ["proxy-protocol", "tunnel-join"])
+        self.assertEqual(sensors["cowrie"]["attribution"], ["proxy-protocol"])
         # The file cowrie writes is the file the enrichment worker reads (its source cowrie-2).
         stack = yaml.safe_load((self.root / "addons/cowrie-2/stack.yml").read_text())
         mounts = {v["target"]: v.get("source") for v in stack["services"]["cowrie"]["volumes"]}

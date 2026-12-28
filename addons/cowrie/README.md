@@ -3,9 +3,11 @@
 > `stack.yml` is generated from `addon.yaml`; see [docs/addons/EXAMPLE.md](../../docs/addons/EXAMPLE.md).
 
 The decoy `hp-cowrie` as a swarm stack pinned to the homeserver
-(`node.labels.sensor == true`), publishing host ports 19022/tcp (SSH, container 2222) and 19023/tcp (Telnet, container 2223) in `mode: host`.
-19122/tcp and 19123/tcp are the same two services for connections that start with a PROXY v1 header
-(containers 2224 and 2225); no portbridge rule uses them yet. They hear only the address in `RELAY_PEER`, the relay.
+(`node.labels.sensor == true`), publishing host ports 19122/tcp (SSH, container 2224) and 19123/tcp (Telnet, container 2225) in `mode: host`.
+Every connection there starts with a PROXY v1 header, so cowrie itself knows the visitor's address and
+the public port. They hear only the address in `RELAY_PEER`, the relay.
+19022/tcp and 19023/tcp (containers 2222 and 2223) are the same two services without
+the header: the health check's ports and the relay's way back.
 The image is the GHCR build of `addons/cowrie/images/cowrie`.
 
 Privilege gate (APIARY-3593 audit, 2026-11-08): the image keeps Debian's stock
@@ -93,6 +95,7 @@ address) are `cowrie.session.file_download.failed`, with the cause in `error`.
 
 - the task runs on `supermicro`, `healthy`, with `NoNewPrivs: 1` in
   `/proc/<pid>/status`;
-- an SSH and a Telnet session through the VPS (public 22/23, `portbridge` → `10.8.0.2:19022/19023`) request through the VPS appears in `honeypot-v2` (same `/logs/enriched/` path and field paths) with the prober's public `honeypot.src_ip`, attributed by the ip_enrichment tunnel join (portbridge has no PROXY header on this port; host mode keeps the source port the join reads);
+- an SSH and a Telnet session through the VPS (public 22/23, `portbridge` → `10.8.0.2:19122/19123` with a
+  PROXY header) appears in `honeypot-v2` with the visitor's public `honeypot.src_ip` and `honeypot.dst_port` 22 or 23;
 - from the LAN, `nmap -Pn` on the homeserver LAN address shows the port(s)
   `filtered`, and the guard's LOG/DROP counters increase.

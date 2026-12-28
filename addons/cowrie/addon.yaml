@@ -93,22 +93,22 @@ stack:
 ports:
   - proto: tcp
     public: 22
-    host: 19022
-    container: 2222
-    attribution: tunnel-join
-  - proto: tcp
-    public: 23
-    host: 19023
-    container: 2223
-    attribution: tunnel-join
-  # The same two services behind a PROXY header (cowrie.cfg). No portbridge rule
-  # dials them yet, so they have no public port here, only their guard row.
-  - proto: tcp
     host: 19122
     container: 2224
+    attribution: proxy-protocol
   - proto: tcp
+    public: 23
     host: 19123
     container: 2225
+    attribution: proxy-protocol
+  # The same two services without a PROXY header: the health check's ports inside the
+  # container, and the way back for the relay. No portbridge rule dials them.
+  - proto: tcp
+    host: 19022
+    container: 2222
+  - proto: tcp
+    host: 19023
+    container: 2223
 logs:
   dir: cowrie
   file: cowrie.json
