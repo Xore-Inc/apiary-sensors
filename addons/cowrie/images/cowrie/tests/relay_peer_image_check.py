@@ -9,7 +9,7 @@ from cowrie.core.utils import create_endpoint_services
 from twisted.application import service
 from twisted.internet import protocol, reactor, threads
 
-PLAIN, RELAY = 21222, 21224
+PLAIN, RELAY, UNSET = 21222, 21224, 21226
 HEADER = b"PROXY TCP4 192.0.2.7 192.0.2.1 4000 22\r\n"
 
 
@@ -32,7 +32,7 @@ def check() -> list[str]:
     wrong = []
     for peer, port, source, want in (
         ("", PLAIN, "127.0.0.1", b"127.0.0.1"),
-        ("", RELAY, "127.0.0.1", b"192.0.2.7"),
+        ("", RELAY, "127.0.0.1", b""),
         ("127.0.0.2", RELAY, "127.0.0.2", b"192.0.2.7"),
         ("127.0.0.2", RELAY, "127.0.0.1", b""),
         ("127.0.0.2", RELAY, "127.0.0.22", b""),
@@ -42,6 +42,11 @@ def check() -> list[str]:
         got = ask(port, source)
         if got != want:
             wrong.append(f"RELAY_PEER={peer!r} port {port} from {source}: {got!r}, not {want!r}")
+    try:
+        socket.create_connection(("127.0.0.1", UNSET), 5).close()
+        wrong.append("without RELAY_PEER the relay port was opened")
+    except ConnectionRefusedError:
+        pass
     return wrong
 
 
@@ -55,12 +60,12 @@ def done(result) -> None:
 
 
 top = service.MultiService()
-create_endpoint_services(
-    reactor,
-    top,
-    [f"tcp:{PLAIN}:interface=127.0.0.1", f"haproxy:tcp:{RELAY}:interface=127.0.0.1"],
-    protocol.Factory.forProtocol(Say),
-)
+say = protocol.Factory.forProtocol(Say)
+os.environ.pop("RELAY_PEER", None)
+unset = [f"haproxy:tcp:{UNSET}:interface=127.0.0.1", f"tcp:{PLAIN}:interface=127.0.0.1"]
+create_endpoint_services(reactor, top, unset, say)
+os.environ["RELAY_PEER"] = "127.0.0.2"
+create_endpoint_services(reactor, top, [f"haproxy:tcp:{RELAY}:interface=127.0.0.1"], say)
 top.startService()
 reactor.callLater(0.2, lambda: threads.deferToThread(check).addBoth(done))
 reactor.run()

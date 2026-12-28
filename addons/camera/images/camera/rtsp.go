@@ -208,9 +208,9 @@ func (s *server) serveRTSP(c net.Conn) {
 func (x *connection) handle(r *request) bool {
 	e := x.base
 	e.Method = clean(r.method)
-	e.UserAgent = clean(r.header["user-agent"])
 	credentials(&e, r.header["authorization"])
 	target := address(&e, r.target)
+	e.UserAgent = headerText(&e, r.header["user-agent"])
 	cseq := r.header["cseq"]
 	answer := func(name string, code int, text string, headers []string, body string) bool {
 		e.Event, e.Status, e.MediaSession = name, code, x.session

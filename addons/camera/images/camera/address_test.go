@@ -46,6 +46,18 @@ func TestASignInInTheAddress(t *testing.T) {
 		{"/a:b@c/d", "/a:b@c/d", "", ""},
 		{"/x?u=ftp://a:b@c/", "/x?u=ftp://a:b@c/", "", ""},
 		{"/x?u=rtsp://h:abc/y@z", "/x?u=rtsp://h:abc/y@z", "", ""},
+		{"/live?password=a;REST", "/live?password=", "", "a;REST"},
+		{"/live?password=a;user=b", "/live?password=;user=", "b", "a"},
+		{"/live?user%3dadmin&password%3Dx1", "/live?user%3d&password%3D", "admin", "x1"},
+		{"/live?token=x1", "/live?token=", "", "x1"},
+		{"/live?passphrase=x1", "/live?passphrase=", "", "x1"},
+		{"/live?p=1&key=2", "/live?p=1&key=2", "", ""},
+		{"/live?user=a&p=x1", "/live?user=&p=", "a", "x1"},
+		{"/live?u=a&key=x1", "/live?u=a&key=", "", "x1"},
+		{"/live?password[]=x1", "/live?password[]=", "", "x1"},
+		{"/live?user[username]=a&user%5Bpassword%5D=x1", "/live?user[username]=&user%5Bpassword%5D=", "a", "x1"},
+		{"rtsp://admin:554/x1@cam.example/a", "rtsp://cam.example/a", "admin", "554/x1"},
+		{"rtsp://admin:554/x1@cam:554/a", "rtsp://cam:554/a", "admin", "554/x1"},
 		{"rtsp://cam/x?u=ftp://a:b@c/", "rtsp://cam/x?u=ftp://a:b@c/", "", ""},
 	} {
 		if path, user, password := signIn(c.target); path != c.path || user != c.user || password != c.password {
@@ -82,6 +94,18 @@ func TestEveryRequestLogsItsAddressWithoutTheSignIn(t *testing.T) {
 		if e.Username != "admin" || e.Password != "pw1" || e.AuthScheme != "url" ||
 			(e.Path != "rtsp://camera/stream1" && e.Path != "rtsp://camera/stream1/trackID=1" && e.Path != "/onvif/snapshot?user=&password=") {
 			t.Errorf("%+v", e)
+		}
+	}
+}
+
+func TestAnAddressInAHeaderText(t *testing.T) {
+	for _, c := range []struct{ text, want, user, password string }{
+		{"curl http://admin:p%40s" + "@camera/x", "curl http://camera/x", "admin", "p@s"},
+		{"a (+https://example.com/bot) b@c", "a (+https://example.com/bot) b@c", "", ""},
+	} {
+		e := event{}
+		if got := headerText(&e, c.text); got != c.want || e.Username != c.user || e.Password != c.password {
+			t.Errorf("%q: %q %+v", c.text, got, e)
 		}
 	}
 }
