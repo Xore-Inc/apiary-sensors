@@ -234,13 +234,19 @@
       "stack": "sensor-camera",
       "node": "sensor=true",
       "port": 19554,
-      "proto": "tcp"
+      "proto": "tcp",
+      "public_port": 554,
+      "public_proto": "tcp",
+      "proxy_protocol": true
     },
     {
       "stack": "sensor-camera",
       "node": "sensor=true",
       "port": 19899,
-      "proto": "tcp"
+      "proto": "tcp",
+      "public_port": 8899,
+      "public_proto": "tcp",
+      "proxy_protocol": true
     },
     {
       "stack": "canarytokens",
@@ -1053,7 +1059,7 @@
     },
     {
       "name": "ghcr.io/xore-inc/honeypot-camera",
-      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "digest": "sha256:a795f526cb26ddc56743b4bc3aa22654548c7741ee37e79634fe406e188d170f",
       "stacks": [
         "sensor-camera"
       ]
@@ -1850,11 +1856,22 @@
         "rtsp",
         "onvif"
       ],
-      "ports": [],
+      "ports": [
+        {
+          "proto": "tcp",
+          "port": 554
+        },
+        {
+          "proto": "tcp",
+          "port": 8899
+        }
+      ],
       "ingress": [
         "portbridge"
       ],
-      "attribution": [],
+      "attribution": [
+        "proxy-protocol"
+      ],
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
