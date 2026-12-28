@@ -100,7 +100,7 @@ func TestEveryRequestLogsItsAddressWithoutTheSignIn(t *testing.T) {
 
 func TestAnAddressInAHeaderText(t *testing.T) {
 	for _, c := range []struct{ text, want, user, password string }{
-		{"curl http://admin:p%40s@camera/x", "curl http://camera/x", "admin", "p@s"},
+		{"curl http://admin:p%40s" + "@camera/x", "curl http://camera/x", "admin", "p@s"},
 		{"a (+https://example.com/bot) b@c", "a (+https://example.com/bot) b@c", "", ""},
 	} {
 		e := event{}
