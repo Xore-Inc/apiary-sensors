@@ -169,9 +169,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	host, portText, _ := net.SplitHostPort(r.RemoteAddr)
 	port, _ := strconv.Atoi(portText)
 	e := event{SrcIP: host, SrcPort: port, Port: s.httpPort, Session: s.connectionSession(r), Method: clean(r.Method),
-		Host: clean(r.Host), UserAgent: clean(r.UserAgent())}
+		Host: clean(r.Host)}
 	credentials(&e, r.Header.Get("Authorization"))
 	address(&e, r.RequestURI)
+	e.UserAgent = headerText(&e, r.UserAgent())
 	emit := func(name string, status int) {
 		e.Event, e.Status = name, status
 		s.log.emit(e)

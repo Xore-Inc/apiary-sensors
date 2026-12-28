@@ -2,8 +2,8 @@
 """Believe a PROXY header only from the relay.
 
 An endpoint written as `haproxy:...` takes the visitor's address from the header, so whoever can
-open that port can name any address. With RELAY_PEER set, such an endpoint closes a connection
-from every other address before it reads a byte. Without it nothing changes.
+open that port can name any address. Such an endpoint closes a connection from every address but
+RELAY_PEER before it reads a byte. Without RELAY_PEER it is not opened at all; the others are.
 
 Applied at image build time, like the other patches here. Every anchor must match exactly once.
 """
@@ -24,8 +24,7 @@ EDITS = [
     """APIARY: a PROXY header counts only from RELAY_PEER (relay_peer_patch.py)"""
 
     def buildProtocol(self, addr):
-        peer = os.environ.get("RELAY_PEER", "")
-        if peer and addr.host != peer:
+        if addr.host != os.environ.get("RELAY_PEER"):
             log.msg(f"relay port: closed a connection from {addr.host}")
             return None
         return super().buildProtocol(addr)
@@ -37,6 +36,9 @@ EDITS = [
     (
         SERVICE,
         "        inner = listen_endpoint.removeprefix('haproxy:')\n"
+        "        if inner != listen_endpoint and not os.environ.get('RELAY_PEER'):\n"
+        "            log.msg(f'relay port not opened, RELAY_PEER is not set: {listen_endpoint}')\n"
+        "            continue\n"
         "        endpoint = endpoints.serverFromString(reactor, inner)\n"
         "        served = factory if inner == listen_endpoint else RelayFactory(factory)\n"
         "\n"
