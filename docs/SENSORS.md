@@ -9,7 +9,7 @@
 | **dionaea** | FTP 21, TFTP 69/udp, MSRPC 135, SMB 445, MSSQL 1433, PPTP 1723, MQTT 1883, UPnP 1900/udp, MySQL 3306, SIP 5060 tcp/udp, printer 9100, Memcached 11211, Mongo 27017 | raw tunnel | broad legacy/IoT attack surface + **malware capture** |
 | **conpot** | S7 102, Modbus 502, SNMP 161/udp, BACnet 47808/udp, IPMI 623/udp, ENIP 44818 | raw tunnel | **ICS/SCADA** (Siemens S7-200) |
 | **camera** | RTSP 554, ONVIF 8899 | no public route yet (homeserver tcp 19554, 19899) | from-scratch network camera: ONVIF services and one RTSP stream of a drawn loading dock; changes are refused (APIARY-4480, addons/camera/README.md) |
-| **coap** | CoAP 5683/udp | no public route yet (homeserver udp 19683) | from-scratch room sensor: resource list and two readings; no reply is larger than its request, nothing is changed or contacted; see [addons/coap/README.md](../addons/coap/README.md) (APIARY-4479) |
+| **coap** | CoAP 5683/udp | raw tunnel (homeserver port 19683) | from-scratch room sensor: resource list and two readings; no reply is larger than its request, nothing is changed or contacted; see [addons/coap/README.md](../addons/coap/README.md) (APIARY-4479) |
 | **conpot-s7-1200** | S7 1102, Modbus 1502 | raw tunnel | S7-1215C water-treatment persona |
 | **conpot-s7-1500** | S7 2102, Modbus 2502 | raw tunnel | S7-1516 chemical-process persona |
 | **conpot-iec104** | IEC-104 2404 | raw tunnel | S7-300 substation / IEC-60870-5-104 |
