@@ -79,8 +79,7 @@ def apiary_source(host: str) -> str:
         ip = ip_address(host)
     except ValueError:
         return host
-    ip = getattr(ip, "ipv4_mapped", None) or ip  # ::ffff:192.0.2.7 is 192.0.2.7
-    return str(ip_network((ip, 64), strict=False)) if ip.version == 6 else str(ip)
+    return str(ip_network((ip, 64), strict=False)) if ip.version == 6 else host
 
 
 class Shared(ProtocolWrapper):

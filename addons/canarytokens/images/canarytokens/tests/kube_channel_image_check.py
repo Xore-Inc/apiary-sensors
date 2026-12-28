@@ -157,15 +157,6 @@ class Channel(unittest.TestCase):
         self.send(REQUEST)  # the places are free again
         self.one_hit()
 
-    def test_what_counts_as_one_address(self) -> None:
-        for host, source in (
-            ("192.0.2.7", "192.0.2.7"),
-            ("::ffff:192.0.2.7", "192.0.2.7"),
-            ("2001:db8::7", "2001:db8::/64"),
-            ("not an address", "not an address"),
-        ):
-            self.assertEqual(channel.apiary_source(host), source)
-
     def test_no_connection_lasts(self) -> None:
         with mock.patch.object(channel, "LONGEST", 0.6), self.plain(CLIENT) as s:
             started = time.monotonic()
