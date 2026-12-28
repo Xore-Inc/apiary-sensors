@@ -13,6 +13,8 @@ forwarder, so:
   client certificate names no address.
 - The forwarder's PROXY header gives the client address. Idle connections are
   closed and their number is bounded.
+- The handshake makes the hit, once per connection; user agent and path are added
+  when a request brings them. A request that is not HTTP gets the 400 answer.
 - A file uses the names a fresh cluster uses, and no certificate fingerprint
   is written to the output.
 
@@ -27,6 +29,10 @@ CHANNEL = pathlib.Path("/srv/canarytokens/channel_input_mtls.py")
 KUBECONFIG = pathlib.Path("/srv/canarytokens/kubeconfig.py")
 
 HELPERS = '''MAX_STORED_BYTES = 1 * 2**20
+# Seconds a hit waits for the request after the handshake, and the bytes of the
+# user agent and of the path it takes from there.
+HIT_WAIT = 3
+MAX_DETAIL = 2048
 
 SERVICE_NAMES = (
     "kubernetes",
@@ -56,19 +62,136 @@ def apiary_cert_matches(cert_pem: bytes) -> bool:
     )
 '''
 
+# What upstream does with a request, and what this channel does.
+REQUEST_OLD = """        client = self.transport.getPeer()
+
+        req_uri = self.lines[0].split(b" ")[1]
+
+        headers = {
+            line.split(b":")[0]: line.split(b":")[1].strip()
+            for line in self.lines[2:-1]
+        }
+        user_agent = headers.get(b"User-Agent", "Unknown")
+
+        try:
+            peer_certificate = Certificate.peerFromTransport(self.transport)
+            f = peer_certificate.digest()
+            self.sendLine(b"HTTP/1.1 401 Unauthorized")
+            self.sendLine(self.headers())
+            self.sendLine(b"")
+            self.transport.write(json.dumps(self.bodies["unauthorized"]).encode())
+            self.transport.loseConnection()
+            self.chirp(
+                {
+                    "f": f,
+                    "tf": f.replace(b":", b"")[:25].lower(),
+                    "ip": client.host,
+                    "useragent": user_agent,
+                    "location": req_uri.split(b"?")[0],
+                }
+            )
+
+        except CertificateError as e:
+            log.error(f"CertificateError Exception: {e}")
+            self.sendLine(b"HTTP/1.1 403 Forbidden")
+            self.sendLine(self.headers())
+            self.sendLine(b"")
+            response = self.bodies["forbidden"]
+            response["message"] = response["message"].format(req_uri.split("?")[0])
+            self.transport.write(json.dumps(response).encode())
+            self.transport.loseConnection()
+        except Exception as e:
+            log.error(f"Exception send_response: {e}")
+            self.sendLine(b"HTTP/1.1 400 Bad Request")
+            self.sendLine(self.headers())
+            self.sendLine(b"")
+            self.transport.write(json.dumps(self.bodies["bad"]).encode())
+            self.transport.loseConnection()
+
+"""
+REQUEST_NEW = """        request = self.lines[0].split(b" ")
+        headers = [line.partition(b":") for line in self.lines[1:-1]]
+        if len(request) == 3 and all(name and colon for name, colon, _ in headers):
+            agents = [v.strip() for n, _, v in headers if n.lower() == b"user-agent"]
+            location = request[1].split(b"?")[0]
+            self.answer(b"HTTP/1.1 401 Unauthorized", self.bodies["unauthorized"])
+            self.hit(agents[0] if agents else b"Unknown", location)
+        else:
+            self.answer(b"HTTP/1.1 400 Bad Request", self.bodies["bad"])
+            self.hit()
+
+"""
+
+HIT_OLD = """        self.last_hit = datetime.utcnow()
+
+    def lineReceived("""
+HIT_NEW = '''        self.due = None
+
+    def handshakeCompleted(self):
+        """A certificate of this CA is a use of its file. What the request says is
+        added when it comes within HIT_WAIT seconds; the hit does not depend on it."""
+        from twisted.internet import reactor
+
+        self.client = self.transport.getPeer().host
+        self.digest = Certificate.peerFromTransport(self.transport).digest()
+        self.due = reactor.callLater(HIT_WAIT, self.hit)
+
+    def hit(self, user_agent=b"Unknown", location=b""):
+        """Record the use of the certificate, once per connection."""
+        if self.due is None:
+            return
+        due, self.due = self.due, None
+        if due.active():
+            due.cancel()
+        try:
+            self.chirp(
+                {
+                    "f": self.digest,
+                    "tf": self.digest.replace(b":", b"")[:25].lower(),
+                    "ip": self.client,
+                    "useragent": user_agent[:MAX_DETAIL].decode("utf-8", "replace"),
+                    "location": location[:MAX_DETAIL].decode("utf-8", "replace"),
+                }
+            )
+        except (NoCanarydropFound, NoCanarytokenFound):
+            pass  # chirp has logged it
+        except Exception as e:
+            log.error(f"A hit could not be recorded: {type(e).__name__}")
+
+    def connectionLost(self, reason=None):
+        self.hit()
+
+    def answer(self, status, body):
+        self.sendLine(status)
+        self.sendLine(self.headers())
+        self.sendLine(b"")
+        self.transport.write(json.dumps(body).encode())
+        self.transport.loseConnection()
+
+    def lineReceived('''
+
 PATCHES = [
     (CHANNEL, "import json\nimport random\n", "import json\nimport os\nimport random\n"),
     (
         CHANNEL,
         "from twisted.application.internet import SSLServer\n",
+        "from zope.interface import implementer\n\n"
         "from twisted.application.internet import StreamServerEndpointService\n"
         "from twisted.application.service import MultiService\n"
         "from twisted.internet.endpoints import TCP4ServerEndpoint\n"
+        "from twisted.internet.interfaces import IHandshakeListener\n"
         "from twisted.protocols.haproxy import proxyEndpoint\n"
         "from twisted.protocols.policies import ThrottlingFactory, TimeoutFactory\n"
         "from twisted.protocols.tls import TLSMemoryBIOFactory\n",
     ),
     (CHANNEL, "MAX_STORED_BYTES = 1 * 2**20\n", HELPERS),
+    (
+        CHANNEL,
+        "class mTLS(basic.LineReceiver):\n",
+        "@implementer(IHandshakeListener)\nclass mTLS(basic.LineReceiver):\n",
+    ),
+    (CHANNEL, HIT_OLD, HIT_NEW),
+    (CHANNEL, REQUEST_OLD, REQUEST_NEW),
     (
         CHANNEL,
         "        if ip:\n"
