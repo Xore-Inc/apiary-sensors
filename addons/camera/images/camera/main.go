@@ -71,6 +71,9 @@ func (s *server) spend(address string, n int) bool {
 	key := sourceKey(address)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if _, ok := s.used[key]; !ok && len(s.used) >= maxSpenders {
+		key = "" // who comes after the table is full: one share for all of them
+	}
 	if day := time.Now().UTC().YearDay(); day != s.day {
 		s.day, s.spent = day, 0
 		clear(s.used)
@@ -78,9 +81,7 @@ func (s *server) spend(address string, n int) bool {
 	if s.spent+int64(n) > s.limits.dailyBytes || s.used[key]+int64(n) > s.limits.sourceBytes {
 		return false
 	}
-	if _, ok := s.used[key]; ok || len(s.used) < maxSpenders {
-		s.used[key] += int64(n)
-	}
+	s.used[key] += int64(n)
 	s.spent += int64(n)
 	return true
 }
@@ -119,6 +120,7 @@ type limited struct {
 	net.Listener
 	gate *gate
 	log  *logger
+	port int // what visitors reach
 }
 
 func (l limited) Accept() (net.Conn, error) {
@@ -135,7 +137,7 @@ func (l limited) Accept() (net.Conn, error) {
 	if t, ok := under.(*net.TCPConn); ok {
 		t.SetWriteBuffer(64 << 10)
 	}
-	return &counted{Conn: c, gate: l.gate, log: l.log}, nil
+	return &counted{Conn: c, gate: l.gate, log: l.log, port: l.port}, nil
 }
 
 // counted takes its place on the first read or address question, which comes
@@ -144,6 +146,7 @@ type counted struct {
 	net.Conn
 	gate          *gate
 	log           *logger
+	port          int
 	once, closing sync.Once
 	address       string
 	in            bool
@@ -151,9 +154,11 @@ type counted struct {
 
 func (c *counted) admit() {
 	c.once.Do(func() {
-		c.address, _, _ = net.SplitHostPort(c.Conn.RemoteAddr().String())
+		address, portText, _ := net.SplitHostPort(c.Conn.RemoteAddr().String())
+		c.address = address
 		if c.in = c.gate.enter(c.address); !c.in {
-			c.log.emit(event{SrcIP: c.address, Event: "rejected", Reason: "too many connections"})
+			port, _ := strconv.Atoi(portText)
+			c.log.emit(event{SrcIP: c.address, SrcPort: port, Port: c.port, Session: randomHex(6), Event: "rejected", Reason: "too many connections"})
 			c.Conn.Close()
 		}
 	})
@@ -172,7 +177,7 @@ func (c *counted) Close() error {
 	return c.Conn.Close()
 }
 
-func (s *server) listen(addr string, proxy bool) (net.Listener, error) {
+func (s *server) listen(addr string, port int, proxy bool) (net.Listener, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return nil, err
@@ -180,7 +185,7 @@ func (s *server) listen(addr string, proxy bool) (net.Listener, error) {
 	if proxy {
 		ln = &proxyListener{ln}
 	}
-	return limited{ln, newGate(s.limits.connections, s.limits.perSource), s.log}, nil
+	return limited{ln, newGate(s.limits.connections, s.limits.perSource), s.log, port}, nil
 }
 
 func (s *server) accept(ln net.Listener) {
@@ -251,11 +256,11 @@ func main() {
 	s := newServer(defaultLimits(), log)
 	s.rtspPort, s.httpPort = number("PUBLIC_RTSP_PORT", 554), number("PUBLIC_HTTP_PORT", 8899)
 	proxy := os.Getenv("PROXY_PROTOCOL") == "1"
-	media, err := s.listen(rtsp, proxy)
+	media, err := s.listen(rtsp, s.rtspPort, proxy)
 	if err != nil {
 		panic(err)
 	}
-	services, err := s.listen(web, proxy)
+	services, err := s.listen(web, s.httpPort, proxy)
 	if err != nil {
 		panic(err)
 	}

@@ -66,11 +66,11 @@ func start(t *testing.T, l limits, proxy bool) *camtest {
 	rec := &record{}
 	log.out = rec
 	s := newServer(l, log)
-	media, err := s.listen("127.0.0.1:0", proxy)
+	media, err := s.listen("127.0.0.1:0", s.rtspPort, proxy)
 	if err != nil {
 		t.Fatal(err)
 	}
-	services, err := s.listen("127.0.0.1:0", proxy)
+	services, err := s.listen("127.0.0.1:0", s.httpPort, proxy)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,9 @@ func TestOneSourceCannotHoldEveryConnection(t *testing.T) {
 	if n, _ := c.br.Read(make([]byte, 1)); n != 0 {
 		t.Fatal("a third connection was served")
 	}
-	ct.log.wait(t, "rejected")
+	if e := ct.log.wait(t, "rejected"); e.Port != 554 || e.SrcPort == 0 || e.Session == "" {
+		t.Fatalf("%+v", e)
+	}
 }
 
 // A client that only sends RTCP does not keep its connection for ever.
@@ -375,6 +377,28 @@ func TestOneSourceCannotUseUpTheDay(t *testing.T) {
 	}
 	if !s.spend("198.51.100.2", 10_000) {
 		t.Fatal("another source was shut out")
+	}
+}
+
+// Whoever comes after the table of sources is full has a share too, one for all.
+func TestTheShareHoldsWhenTheTableIsFull(t *testing.T) {
+	l := defaultLimits()
+	l.sourceBytes = 100_000
+	s := start(t, l, false).s
+	for i := range maxSpenders {
+		s.spend(fmt.Sprintf("192.%d.%d.1", i/200, i%200), 1)
+	}
+	got := 0
+	for range 100 {
+		if s.spend("198.51.100.2", 10_000) {
+			got++
+		}
+	}
+	if got != 10 || len(s.used) > maxSpenders+1 {
+		t.Fatal(got, len(s.used))
+	}
+	if !s.spend("192.0.0.1", 10_000) {
+		t.Fatal("a source of the table lost its share")
 	}
 }
 

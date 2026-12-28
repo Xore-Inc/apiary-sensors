@@ -208,23 +208,23 @@ func (s *server) serveRTSP(c net.Conn) {
 func (x *connection) handle(r *request) bool {
 	e := x.base
 	e.Method = clean(r.method)
-	e.Path = clean(r.target)
 	e.UserAgent = clean(r.header["user-agent"])
 	credentials(&e, r.header["authorization"])
+	target := address(&e, r.target)
 	cseq := r.header["cseq"]
 	answer := func(name string, code int, text string, headers []string, body string) bool {
 		e.Event, e.Status, e.MediaSession = name, code, x.session
 		x.s.log.emit(e)
 		return x.respond(cseq, code, text, headers, body) == nil
 	}
-	path := r.target
-	if u, err := url.Parse(r.target); err == nil && u.Scheme != "" {
+	path := target
+	if u, err := url.Parse(target); err == nil && u.Scheme != "" {
 		path = u.Path
 		e.TicketSession = x.s.issuedTo(u.Query().Get("sid"))
 	}
 	// The stream, its one track, and the server itself; nothing else exists.
 	known := path == "*" || path == "" || path == "/" || path == "/stream1" ||
-		strings.HasPrefix(path, "/stream1/") || strings.Contains(r.target, "/stream1?")
+		strings.HasPrefix(path, "/stream1/") || strings.Contains(target, "/stream1?")
 	header := func(extra ...string) []string {
 		if x.session != "" {
 			extra = append(extra, "Session: "+x.session+";timeout=60")
