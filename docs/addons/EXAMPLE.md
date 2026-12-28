@@ -35,7 +35,8 @@ so `validate` fails until they are filled in.
 - `name`: the `event.sensor` value of every document.
 - `image.ref`: pinned by digest. `image.source`: the build context. Add-ons that share an image
   name the same folder (the Conpot personas do).
-- `stack`: name `sensor-<x>`, service name, a free `/24` in `10.200.0.0/16`, environment, volumes,
+- `stack`: name `sensor-<x>`, service name, a free `/24` in `10.200.150.0` to `10.200.199.0` (Docker gives
+  the lower ones to networks without a fixed range), environment, volumes,
   hardening, health check, limits and the pause reason. Names that look like secrets are refused:
   use a Swarm secret. Placement, the update and rollback policy and the log folder are fixed.
 - `ports[]`: `public` (VPS), `host` (homeserver), `container`, and `attribution`:

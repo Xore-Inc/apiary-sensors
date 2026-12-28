@@ -83,6 +83,6 @@ networks:
     driver: overlay
     ipam:
       config:
-      - subnet: 10.200.53.0/24
+      - subnet: 10.200.153.0/24
     driver_opts:
       com.docker.network.driver.mtu: '1310'
