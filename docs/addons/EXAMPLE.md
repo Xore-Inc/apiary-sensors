@@ -45,7 +45,8 @@ so `validate` fails until they are filled in.
 - `logs`: the folder under `/opt/stacks/apiary/logs` and the file name.
 - `ingest.read_from`: `raw` (Filebeat reads the sensor's log), `enriched` (the enrichment worker
   adds the client's address first; a `tunnel-join` sensor needs this), or `none`.
-- `enrichment.roster`: `none` for `raw`, else the enrichment function in the backend.
+- `enrichment.roster`: `none` for `raw`, else the enrichment function in the backend. `enrich_line`
+  needs no change there; any other function is code in the backend.
 - `dashboard`: the sensor's entry in the catalog the backend serves.
 
 A sensor made of several services carries its whole stack in `stack.compose`. A stack that must
