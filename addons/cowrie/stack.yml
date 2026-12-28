@@ -97,6 +97,7 @@ services:
     environment:
       TZ: UTC
       COWRIE_HOSTNAME: gpu01
+      RELAY_PEER: 10.8.0.1
     read_only: true
     cap_drop:
     - ALL

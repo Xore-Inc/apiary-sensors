@@ -96,6 +96,9 @@ RUN python3 /tmp/tree_patch.py && rm /tmp/tree_patch.py
 # Accounts that exist in one session only, for the rules of an installation.
 COPY session_accounts_patch.py /tmp/session_accounts_patch.py
 RUN python3 /tmp/session_accounts_patch.py && rm /tmp/session_accounts_patch.py
+# A PROXY header counts only from the relay (RELAY_PEER).
+COPY relay_peer_patch.py /tmp/relay_peer_patch.py
+RUN python3 /tmp/relay_peer_patch.py && rm /tmp/relay_peer_patch.py
 
 # #4460: the dependencies come from requirements.cowrie.lock, a hash-pinned
 # lock of upstream's requirements.txt at the commit above
@@ -169,6 +172,10 @@ RUN /cowrie/cowrie-env/bin/python3 /tmp/tree_image_check.py && rm /tmp/tree_imag
 COPY tests/session_accounts_image_check.py /tmp/session_accounts_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/session_accounts_image_check.py \
  && rm /tmp/session_accounts_image_check.py
+# Behaviour of relay_peer_patch.py in the cowrie just built.
+COPY tests/relay_peer_image_check.py /tmp/relay_peer_image_check.py
+RUN /cowrie/cowrie-env/bin/python3 /tmp/relay_peer_image_check.py \
+ && rm /tmp/relay_peer_image_check.py
 # Behaviour of program_patch.py in the cowrie just built.
 COPY tests/program_image_check.py /tmp/program_image_check.py
 RUN /cowrie/cowrie-env/bin/python3 /tmp/program_image_check.py \
