@@ -25,6 +25,9 @@
 #     TemplateResponse).
 #   - log_lines_patch.py: the service's output names what happened, not the
 #     data (a leftover debug print and two messages).
+#   - kube_channel_patch.py (APIARY#4476): the kubeconfig channel takes its
+#     public name and port from the stack and the client address from the
+#     forwarder's PROXY header.
 
 ARG ARCH=amd64
 # the build pins its target platform on purpose (ARCH above)
@@ -91,6 +94,9 @@ COPY starlette_1_patch.py /srv/starlette_1_patch.py
 RUN cd /srv && python3 starlette_1_patch.py && rm starlette_1_patch.py
 COPY log_lines_patch.py /srv/log_lines_patch.py
 RUN cd /srv && python3 log_lines_patch.py && rm log_lines_patch.py
+# APIARY#4476: the kubeconfig token's mutual-TLS channel behind the port forwarder.
+COPY kube_channel_patch.py /srv/kube_channel_patch.py
+RUN cd /srv && python3 kube_channel_patch.py && rm kube_channel_patch.py
 WORKDIR /srv
 # #4575: upstream's uv.lock (the pinned ref and master alike) still carries
 # Starlette 0.50.0 (critical AIKIDO-2026-10923 plus three high CVEs), FastAPI
@@ -122,6 +128,14 @@ RUN grep -qF '"pydantic[email]==2.13.4"' pyproject.toml \
       --upgrade-package pyngrok \
  && uv sync --no-default-groups --locked \
  && uv cache clean
+# A patched module that does not load stops the build, not the running service.
+RUN CANARY_PUBLIC_IP=127.0.0.1 CANARY_WG_PRIVATE_KEY_SEED=not-a-key CANARY_DOMAINS=build.invalid CANARY_NXDOMAINS=build.invalid CANARY_PUBLIC_DOMAIN=build.invalid \
+    uv run --no-sync python -c "import canarytokens.kubeconfig"
+# Behaviour of kube_channel_patch.py in the program just built.
+COPY tests/kube_channel_image_check.py /tmp/kube_channel_image_check.py
+RUN CANARY_PUBLIC_IP=127.0.0.1 CANARY_WG_PRIVATE_KEY_SEED=not-a-key CANARY_DOMAINS=build.invalid CANARY_NXDOMAINS=build.invalid CANARY_PUBLIC_DOMAIN=build.invalid \
+    PYTHONPATH=/srv uv run --no-sync python /tmp/kube_channel_image_check.py \
+ && rm /tmp/kube_channel_image_check.py
 
 # /logs is a bind-mount point for the adapter's own output, not written to
 # by canarytokens itself (frontend/switchboard log to stdout/stderr, picked

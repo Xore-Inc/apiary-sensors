@@ -9,6 +9,8 @@ images:
     context: addons/cisco-asa-honeypot/images/cisco-asa-honeypot
   - image: citrix-honeypot
     context: addons/citrix-honeypot/images/citrix-honeypot
+  - image: camera
+    context: addons/camera/images/camera
   - image: coap
     context: addons/coap/images/coap
   - image: dnp3-honeypot

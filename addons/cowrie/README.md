@@ -5,7 +5,8 @@
 The decoy `hp-cowrie` as a swarm stack pinned to the homeserver
 (`node.labels.sensor == true`), publishing host ports 19122/tcp (SSH, container 2224) and 19123/tcp (Telnet, container 2225) in `mode: host`.
 Every connection there starts with a PROXY v1 header, so cowrie itself knows the visitor's address and
-the public port. 19022/tcp and 19023/tcp (containers 2222 and 2223) are the same two services without
+the public port. They hear only the address in `RELAY_PEER`, the relay.
+19022/tcp and 19023/tcp (containers 2222 and 2223) are the same two services without
 the header: the health check's ports and the relay's way back.
 The image is the GHCR build of `addons/cowrie/images/cowrie`.
 
@@ -32,8 +33,10 @@ Logins: `auth_class = AccountList` accepts one password per account from
 2000). A missing file is generated once at random; an edit applies to the next login without a
 restart. The file is private to the installation, never commit it. An installation can add accounts
 by rules of its own in `login_policy.py` next to it, a file that must belong to root; see
-`account_auth.py`. Every account also exists in the decoy's own `/etc/passwd` and `/home`
-(`account_files.py`, run at start and for an account added later).
+`account_auth.py`. The rules can also name accounts that exist in one session only
+(`session_accounts_patch.py`) and add fields to the login event. Every account of the file also
+exists in the decoy's own `/etc/passwd` and `/home` (`account_files.py`, run at start and for an
+account added later).
 
 ## Another machine from the same image
 

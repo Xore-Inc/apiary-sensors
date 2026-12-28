@@ -417,7 +417,7 @@ ALLOWED_DOMAIN = re.compile(
     # CHAOS-class probes every DNS scanner sends; not about anyone.
     r"^(version\.bind|hostname\.bind|id\.server)$|"
     # Event ids the sensors write, not host names.
-    r"^(cowrie|elasticpot)\.[a-z_.]+$|"
+    r"^(cowrie|elasticpot|dionaea)\.[a-z_.]+$|"
     # The scheme of an OPC UA address (opc.tcp://...) and the node ids of addons/opcua, not hosts.
     r"^opc\.tcp$|^Intake\.[A-Za-z0-9]+$",
     re.I,

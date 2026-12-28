@@ -10,7 +10,7 @@ description: >-
   the gpu01 persona.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:9dba172f6b63961511a239e6313acb23a2f4e104645a3aa12ee88a5d37a4f937
+  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:ca473461c8aaebcfaff8ded7835d53ef11a58f88439f8d0c63d2c95a3292d375
   source: addons/cowrie/images/cowrie
 stack:
   name: sensor-cowrie
@@ -58,6 +58,8 @@ stack:
   environment:
     TZ: UTC
     COWRIE_HOSTNAME: gpu01
+    # The only address whose PROXY header counts: the relay, through the tunnel.
+    RELAY_PEER: 10.8.0.1
   volumes:
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie/lib-cowrie, target: /cowrie/cowrie-git/var/lib/cowrie}
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie/downloads, target: /cowrie/cowrie-git/var/lib/cowrie/downloads}

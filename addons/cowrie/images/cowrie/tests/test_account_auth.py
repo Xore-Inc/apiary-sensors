@@ -180,6 +180,27 @@ def admit(user, password, src_ip, accounts):
         self.assertTrue(self.login(b"root", b"a"))
         self.assertEqual(self.appeared, [("pi", "letmein")])
 
+    def test_rules_that_decide_themselves(self):
+        self.write("""
+def decide(user, password, src_ip, accounts):
+    if password == "fault":
+        raise ValueError
+    ok = password == "letmein"
+    return {"accept": ok, "names": [(user, "h")], "record": {"signin_n": 3, "username": "x"}}
+""")
+        login = auth.AccountList()
+        self.assertTrue(login.checklogin(b"pi", b"letmein", "192.0.2.1"))
+        self.assertEqual((login.names, login.record), ([("pi", "h")], {"signin_n": 3}))
+        for user, password in ((b"pi", b"wrong"), (b"pi", b"fault"), (b"a:b", b"letmein")):
+            login = auth.AccountList()
+            self.assertFalse(login.checklogin(user, password, "192.0.2.1"))
+            self.assertEqual(login.names, [])
+        login = auth.AccountList()
+        self.assertTrue(login.checklogin(b"root", b"a", "192.0.2.1"))
+        self.assertEqual((login.names, login.record), ([], {}))
+        self.assertEqual(self.file.read_text(), "root:a\n")
+        self.assertEqual(self.appeared, [])
+
     def test_a_fault_in_the_decoys_files_never_stops_the_login(self):
         self.write(self.RULE)
         for user, fault in ((b"one", IndexError), (b"two", ValueError), (b"three", OSError)):
