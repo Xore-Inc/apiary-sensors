@@ -258,10 +258,7 @@
       "stack": "canarytokens",
       "node": "supermicro",
       "port": 19643,
-      "proto": "tcp",
-      "public_port": 6443,
-      "public_proto": "tcp",
-      "proxy_protocol": true
+      "proto": "tcp"
     },
     {
       "stack": "canarytokens",
@@ -1989,19 +1986,12 @@
         "https",
         "dns"
       ],
-      "ports": [
-        {
-          "proto": "tcp",
-          "port": 6443
-        }
-      ],
+      "ports": [],
       "ingress": [
         "traefik",
         "portbridge"
       ],
-      "attribution": [
-        "proxy-protocol"
-      ],
+      "attribution": [],
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"

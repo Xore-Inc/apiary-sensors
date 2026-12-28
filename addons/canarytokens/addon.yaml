@@ -341,12 +341,12 @@ ports:
   - proto: tcp
     host: 19427
     container: 8083
-  # APIARY#4476: the kubeconfig channel's own public port.
+  # APIARY#4476: the kubeconfig channel. No public side yet: `public: 6443` and `attribution:
+  # proxy-protocol` are added when the route is approved, so that no deploy on the edge can
+  # open it before.
   - proto: tcp
-    public: 6443
     host: 19643
     container: 6443
-    attribution: proxy-protocol
 logs:
   dir: canarytokens
   file: canarytokens.json
