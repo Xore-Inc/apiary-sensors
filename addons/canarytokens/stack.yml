@@ -23,7 +23,7 @@
 # - autoheal is replaced by swarm's own unhealthy-task replacement.
 services:
   frontend:
-    image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:cd92802d97ce1f9f8aebfc013663c9ce1cda5c2ac6f618aaab1e9b6614164b08
+    image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:aa74be6d9d59326145007171bef116a12b4b88d42c8c35a5732dbe02bcb0131e
     entrypoint:
     - /bin/bash
     - -ec
@@ -111,7 +111,7 @@ services:
         apiary.pause: unit
         apiary.pause.reason: 'UNIT honeypot-canarytokens in scripts/honeypot-pause.sh: router->adapter->switchboard->redis'
   switchboard:
-    image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:cd92802d97ce1f9f8aebfc013663c9ce1cda5c2ac6f618aaab1e9b6614164b08
+    image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:aa74be6d9d59326145007171bef116a12b4b88d42c8c35a5732dbe02bcb0131e
     entrypoint:
     - /bin/bash
     - -ec
@@ -203,7 +203,7 @@ services:
         apiary.pause: unit
         apiary.pause.reason: 'UNIT honeypot-canarytokens in scripts/honeypot-pause.sh: router->adapter->switchboard->redis'
   http-router:
-    image: ghcr.io/xore-inc/honeypot-canarytokens-http-router@sha256:c97a33897d20a18f89119fa27d24869d050410c96999686564f1c7cd0ac389b6
+    image: ghcr.io/xore-inc/honeypot-canarytokens-http-router@sha256:6946862fd17e276a4ca26d70b55773f379b5eb44ba8b57455d7b787cc0637308
     environment:
       TZ: Europe/Berlin
       LISTEN_ADDR: :8083
@@ -268,7 +268,7 @@ services:
         apiary.pause: unit
         apiary.pause.reason: 'UNIT honeypot-canarytokens in scripts/honeypot-pause.sh: router->adapter->switchboard->redis'
   adapter:
-    image: ghcr.io/xore-inc/honeypot-canarytokens-adapter@sha256:d9ec6c8b5e72be78ddc3bcea724981bc9aa76f6b31282b9b486a25d4d4ae5e42
+    image: ghcr.io/xore-inc/honeypot-canarytokens-adapter@sha256:6e80681dbbda7c4c1d22296f42d91507795efa92d53c0a0b4807a15140d92e0a
     environment:
       TZ: Europe/Berlin
     volumes:

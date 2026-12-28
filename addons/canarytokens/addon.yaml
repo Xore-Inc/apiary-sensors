@@ -10,7 +10,7 @@ description: >-
   adapter that writes one event per fired token.
 issues: [1426, 4839, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-canarytokens-adapter@sha256:d9ec6c8b5e72be78ddc3bcea724981bc9aa76f6b31282b9b486a25d4d4ae5e42
+  ref: ghcr.io/xore-inc/honeypot-canarytokens-adapter@sha256:6e80681dbbda7c4c1d22296f42d91507795efa92d53c0a0b4807a15140d92e0a
   source: addons/canarytokens/images/canarytokens-adapter
 stack:
   name: canarytokens
@@ -106,7 +106,7 @@ stack:
 
     services:
       frontend:
-        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:cd92802d97ce1f9f8aebfc013663c9ce1cda5c2ac6f618aaab1e9b6614164b08
+        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:aa74be6d9d59326145007171bef116a12b4b88d42c8c35a5732dbe02bcb0131e
         entrypoint: *settings-entrypoint
         command: ["bash", "-c", "cd frontend && exec uv run --no-sync python -m uvicorn app:app --host 0.0.0.0 --port 8082"]
         environment:
@@ -164,7 +164,7 @@ stack:
             apiary.pause.reason: "UNIT honeypot-canarytokens in scripts/honeypot-pause.sh: router->adapter->switchboard->redis"
 
       switchboard:
-        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:cd92802d97ce1f9f8aebfc013663c9ce1cda5c2ac6f618aaab1e9b6614164b08
+        image: ghcr.io/xore-inc/honeypot-canarytokens@sha256:aa74be6d9d59326145007171bef116a12b4b88d42c8c35a5732dbe02bcb0131e
         entrypoint: *settings-entrypoint
         command: ["bash", "-c", "cd switchboard && rm -f /tmp/switchboard.pid && exec uv run --no-sync twistd -noy switchboard.tac --pidfile=/tmp/switchboard.pid"]
         environment:
@@ -229,7 +229,7 @@ stack:
       # Rewrites the Host-header token into the path before switchboard sees it,
       # and alerts the two types switchboard has no HTTP handler for (APIARY-1487).
       http-router:
-        image: ghcr.io/xore-inc/honeypot-canarytokens-http-router@sha256:c97a33897d20a18f89119fa27d24869d050410c96999686564f1c7cd0ac389b6
+        image: ghcr.io/xore-inc/honeypot-canarytokens-http-router@sha256:6946862fd17e276a4ca26d70b55773f379b5eb44ba8b57455d7b787cc0637308
         environment:
           TZ: Europe/Berlin
           LISTEN_ADDR: ":8083"
@@ -269,7 +269,7 @@ stack:
 
       # Receives the token webhooks and writes canarytokens.json for Filebeat.
       adapter:
-        image: ghcr.io/xore-inc/honeypot-canarytokens-adapter@sha256:d9ec6c8b5e72be78ddc3bcea724981bc9aa76f6b31282b9b486a25d4d4ae5e42
+        image: ghcr.io/xore-inc/honeypot-canarytokens-adapter@sha256:6e80681dbbda7c4c1d22296f42d91507795efa92d53c0a0b4807a15140d92e0a
         environment:
           TZ: Europe/Berlin
         volumes:

@@ -8,7 +8,7 @@
 # - Runs as 65534 with cap_drop ALL and read_only; it opens no connection of its own.
 services:
   opcua:
-    image: ghcr.io/xore-inc/honeypot-opcua@sha256:e2fed0c97abbc1de0d791dfcb76987b3a0990a55852c88912489812c6e481b65
+    image: ghcr.io/xore-inc/honeypot-opcua@sha256:9bd71d909fe1633f41f3c6b535b2ccc3027f04db7c4de1b0158278aae9b198d3
     ports:
     - target: 4840
       published: 19840

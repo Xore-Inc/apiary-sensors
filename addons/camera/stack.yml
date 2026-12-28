@@ -8,7 +8,7 @@
 # - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
 services:
   camera:
-    image: ghcr.io/xore-inc/honeypot-camera@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    image: ghcr.io/xore-inc/honeypot-camera@sha256:a795f526cb26ddc56743b4bc3aa22654548c7741ee37e79634fe406e188d170f
     ports:
     - target: 8554
       published: 19554

@@ -24,7 +24,7 @@
 #   own healthcheck replace it.
 services:
   implant:
-    image: ghcr.io/xore-inc/honeypot-honeyfs-implant@sha256:7776e89f4489d4d90da1706fb8ab781af5b7052be0170eb432c6ade7c71f9832
+    image: ghcr.io/xore-inc/honeypot-honeyfs-implant@sha256:3535332bcc3c810bc27b37196831db35ad8ddae516eecb89fada9c63660625d1
     ports:
       - target: 8091
         published: 19428
