@@ -22,6 +22,8 @@ SPEC.loader.exec_module(golden)
 FIXTURE = ROOT / "addons/cowrie/golden"
 MEANING = json.loads((FIXTURE.parent / "golden-meaning.json").read_text())
 DOCS = [json.loads(x) for x in (FIXTURE / "expected.ndjson").read_text().splitlines()]
+WORK = ROOT / ".golden-work"
+WORK.mkdir(exist_ok=True)
 
 
 def changed(edit) -> list[str]:
@@ -118,7 +120,7 @@ class MeaningTest(unittest.TestCase):
             self.assertEqual(golden.accepted(path, str(released)), set())
 
     def _write(self, text: str) -> str:
-        handle = tempfile.NamedTemporaryFile("w", delete=False)
+        handle = tempfile.NamedTemporaryFile("w", dir=WORK, delete=False)
         handle.write(text)
         handle.close()
         self.addCleanup(Path(handle.name).unlink)
@@ -174,7 +176,7 @@ class TwoStreamTest(unittest.TestCase):
 
 class CoverageTest(unittest.TestCase):
     def check(self, per_input: dict[str, int]):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=WORK) as tmp:
             logs = Path(tmp, "logs")
             logs.mkdir()
             (logs / "a.json").write_text("{}\n{}\n")
@@ -206,7 +208,7 @@ class UnpipedTest(unittest.TestCase):
             + json.dumps({"index_patterns": [name], "template": {"settings": settings}})
             + "\nJSON\n"
         )
-        with tempfile.NamedTemporaryFile("w", delete=False) as setup:
+        with tempfile.NamedTemporaryFile("w", dir=WORK, delete=False) as setup:
             setup.write(template("plain-*", {}))
             setup.write(template("piped-*", {"index.default_pipeline": "p"}))
         self.addCleanup(Path(setup.name).unlink)
@@ -215,3 +217,56 @@ class UnpipedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FoldersTest(unittest.TestCase):
+    """The tool reads below addons/ and its own work folder, and nowhere else."""
+
+    def setUp(self):
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        self.outside = Path(outside.name, "file.ndjson")
+        self.outside.write_text("{}\n")
+        work = tempfile.TemporaryDirectory(dir=WORK)
+        self.addCleanup(work.cleanup)
+        self.work = Path(work.name)
+
+    def test_a_file_of_an_addon_or_of_the_run(self):
+        own = self.work / "events.ndjson"
+        for path in (FIXTURE / "expected.ndjson", FIXTURE / "../golden-meaning.json", own):
+            with self.subTest(path):
+                self.assertEqual(golden.inside(str(path)), path.resolve())
+
+    def test_a_path_outside(self):
+        link, folder = self.work / "link", self.work / "folder"
+        link.symlink_to(self.outside)
+        folder.symlink_to(self.outside.parent)
+        climbing = f"{FIXTURE}/../../../tools/golden/golden.py"
+        beside = f"{ROOT}/addons-other/file"
+        for path in (self.outside, link, folder / "file.ndjson", climbing, beside, "/etc/hostname"):
+            with self.subTest(path), self.assertRaises(SystemExit):
+                golden.inside(str(path))
+
+    def test_every_command_refuses_a_path_outside(self):
+        out, own = str(self.outside), str(FIXTURE / "expected.ndjson")
+        meaning = str(FIXTURE.parent / "golden-meaning.json")
+        (self.work / "logs").mkdir()
+        (self.work / "logs" / "a.json").symlink_to(self.outside)
+        for run in (
+            lambda: golden.filebeat(out, own),
+            lambda: golden.filebeat(meaning, out),
+            lambda: golden.simulate_body(out),
+            lambda: golden.documents(out, own, own),
+            lambda: golden.documents(meaning, out, own),
+            lambda: golden.unpiped_patterns(out),
+            lambda: golden.coverage(out, str(FIXTURE / "logs")),
+            lambda: golden.coverage(own, str(self.outside.parent)),
+            lambda: golden.coverage(own, str(self.work / "logs")),
+            lambda: golden.compare(out, own, own),
+            lambda: golden.compare(meaning, out, own),
+            lambda: golden.compare(meaning, own, out),
+            lambda: golden.compare(meaning, own, own, out),
+        ):
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as end:
+                run()
+            self.assertIn("not below", str(end.exception.code))

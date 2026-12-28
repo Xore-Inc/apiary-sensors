@@ -4,5 +4,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .env
+# What a golden run writes (tools/golden/test_golden.sh).
+.golden-work/
 # `go build` in a build context must not leave a binary behind.
 addons/*/images/*/*-honeypot
