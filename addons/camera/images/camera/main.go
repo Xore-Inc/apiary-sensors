@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the clock in the picture is local time; the image has no zone files
@@ -71,12 +72,12 @@ func (s *server) spend(address string, n int) bool {
 	key := sourceKey(address)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.used[key]; !ok && len(s.used) >= maxSpenders {
-		key = "" // who comes after the table is full: one share for all of them
-	}
 	if day := time.Now().UTC().YearDay(); day != s.day {
 		s.day, s.spent = day, 0
 		clear(s.used)
+	}
+	if _, ok := s.used[key]; !ok && len(s.used) >= maxSpenders {
+		key = "" // who comes after the table is full: one share for all of them
 	}
 	if s.spent+int64(n) > s.limits.dailyBytes || s.used[key]+int64(n) > s.limits.sourceBytes {
 		return false
@@ -118,9 +119,10 @@ func randomHex(n int) string {
 // bounded number from one source.
 type limited struct {
 	net.Listener
-	gate *gate
-	log  *logger
-	port int // what visitors reach
+	gate   *gate
+	places *places
+	log    *logger
+	port   int // what visitors reach
 }
 
 func (l limited) Accept() (net.Conn, error) {
@@ -137,7 +139,7 @@ func (l limited) Accept() (net.Conn, error) {
 	if t, ok := under.(*net.TCPConn); ok {
 		t.SetWriteBuffer(64 << 10)
 	}
-	return &counted{Conn: c, gate: l.gate, log: l.log, port: l.port}, nil
+	return &counted{Conn: c, gate: l.gate, places: l.places, log: l.log, port: l.port}, nil
 }
 
 // counted takes its place on the first read or address question, which comes
@@ -145,6 +147,8 @@ func (l limited) Accept() (net.Conn, error) {
 type counted struct {
 	net.Conn
 	gate          *gate
+	places        *places
+	last          atomic.Int64 // when bytes went either way
 	log           *logger
 	port          int
 	once, closing sync.Once
@@ -156,21 +160,45 @@ func (c *counted) admit() {
 	c.once.Do(func() {
 		address, portText, _ := net.SplitHostPort(c.Conn.RemoteAddr().String())
 		c.address = address
-		if c.in = c.gate.enter(c.address); !c.in {
-			port, _ := strconv.Atoi(portText)
+		port, _ := strconv.Atoi(portText)
+		c.last.Store(time.Now().UnixNano())
+		if c.in = c.gate.enter(c.address); !c.in && c.gate.crowded(c.address) {
+			// All places are taken: the one that is quiet longest is given up.
+			if old := c.places.quietest(time.Now()); old != nil {
+				old.Close()
+				c.log.emit(event{SrcIP: old.address, Port: c.port, Event: "given_up", Reason: "quiet longest while all places were taken"})
+				c.in = c.gate.enter(c.address)
+			}
+		}
+		if c.in {
+			c.places.set(c, true)
+		} else {
 			c.log.emit(event{SrcIP: c.address, SrcPort: port, Port: c.port, Session: randomHex(6), Event: "rejected", Reason: "too many connections"})
 			c.Conn.Close()
 		}
 	})
 }
 
-func (c *counted) RemoteAddr() net.Addr       { c.admit(); return c.Conn.RemoteAddr() }
-func (c *counted) Read(b []byte) (int, error) { c.admit(); return c.Conn.Read(b) }
+func (c *counted) RemoteAddr() net.Addr { c.admit(); return c.Conn.RemoteAddr() }
+
+func (c *counted) Read(b []byte) (int, error) {
+	c.admit()
+	n, err := c.Conn.Read(b)
+	c.last.Store(time.Now().UnixNano())
+	return n, err
+}
+
+func (c *counted) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	c.last.Store(time.Now().UnixNano())
+	return n, err
+}
 
 func (c *counted) Close() error {
 	c.once.Do(func() {})
 	c.closing.Do(func() {
 		if c.in {
+			c.places.set(c, false)
 			c.gate.leave(c.address)
 		}
 	})
@@ -185,7 +213,7 @@ func (s *server) listen(addr string, port int, proxy bool) (net.Listener, error)
 	if proxy {
 		ln = &proxyListener{ln}
 	}
-	return limited{ln, newGate(s.limits.connections, s.limits.perSource), s.log, port}, nil
+	return limited{ln, newGate(s.limits.connections, s.limits.perSource), &places{in: map[*counted]bool{}}, s.log, port}, nil
 }
 
 func (s *server) accept(ln net.Listener) {

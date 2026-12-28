@@ -26,7 +26,11 @@ one address and 8 in all, each at most 2 minutes. 2 GiB of media a day in all an
 5 still pictures at once then 1 in 5 seconds for one address. A reader that
 does not take a packet within 5 seconds is closed, and an RTSP connection ends after 10
 minutes. Log: 100 lines at once then 2 a second for
-one address, 1000 then 20 a second in all; the rest is counted by kind.
+one address, 1000 then 20 a second in all; the rest is counted by kind. The first 20 lines of
+an address have an allowance of their own beside that.
+
+When all 64 connections of a service are taken, the one that has been quiet longest (5 seconds
+or more) makes room for an address that has a place left (`given_up`).
 
 ## What it logs
 

@@ -74,6 +74,7 @@ type logger struct {
 
 func newLogger(path string) *logger {
 	l := &logger{out: os.Stdout, lines: newLimiter(100, 2, 1000, 20), counted: map[string]int{}}
+	l.lines.first = 20
 	if path == "" {
 		return l
 	}
