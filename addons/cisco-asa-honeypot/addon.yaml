@@ -9,7 +9,7 @@ description: >-
   Cisco ASA decoy: the WebVPN portal over TLS and IKE on UDP 500.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-cisco-asa-honeypot@sha256:703eed87039dd1c6e326713e416dfddf4f0d013462a8ea054090ae9f4ef75ace
+  ref: ghcr.io/xore-inc/honeypot-cisco-asa-honeypot@sha256:8fe2d7639892d2649cb232e09fe1ef8c9e644167bf800ae2df98ef1c161fc523
   source: addons/cisco-asa-honeypot/images/cisco-asa-honeypot
 stack:
   name: sensor-cisco-asa

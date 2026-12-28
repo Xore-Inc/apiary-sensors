@@ -10,7 +10,7 @@ description: >-
   traversal scans.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-citrix-honeypot@sha256:526008dd6f3f950ba450d7ecfa6c18ebec3d1dfd2bcd690776535ac58161270c
+  ref: ghcr.io/xore-inc/honeypot-citrix-honeypot@sha256:d6e1c59a365a2ca6e46d1b391d76fbb817a6dab82e963041abf3a9f8dbcef7ad
   source: addons/citrix-honeypot/images/citrix-honeypot
 stack:
   name: sensor-citrix
