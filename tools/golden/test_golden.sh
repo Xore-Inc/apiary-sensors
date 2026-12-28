@@ -56,7 +56,9 @@ docker info >/dev/null 2>&1 || cannot_run "docker daemon is not reachable"
 # user of a container to a sub-user of the account, except root, which is the account itself.
 fb_user="$(id -u)"
 [[ "$(docker info --format '{{.SecurityOptions}}')" != *name=rootless* ]] || fb_user=0
-tmp="$(mktemp -d)"
+# golden.py reads below the repository only.
+mkdir -p "$src_root/.golden-work"
+tmp="$(mktemp -d "$src_root/.golden-work/run.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 # No names means every add-on with golden files. This has to be known before Filebeat's
 # configuration is filled: a disabled add-on is in it only when named.
