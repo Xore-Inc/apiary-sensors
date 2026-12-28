@@ -994,7 +994,7 @@
     {
       "stack": "sensor-opcua",
       "network": "decoy",
-      "cidr": "10.200.53.0/24"
+      "cidr": "10.200.153.0/24"
     },
     {
       "stack": "sensor-rdp",

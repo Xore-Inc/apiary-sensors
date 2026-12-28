@@ -13,7 +13,7 @@ image:
 stack:
   name: sensor-cowrie-2
   service: cowrie
-  subnet: 10.200.77.0/24
+  subnet: 10.200.177.0/24
   header: |
     APIARY-3219: a second machine from the image of addons/cowrie. What it is comes from
     the private folder /opt/stacks/apiary/state/cowrie-2 of the installation, mounted read-only.

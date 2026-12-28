@@ -15,7 +15,7 @@ image:
 stack:
   name: sensor-opcua
   service: opcua
-  subnet: 10.200.53.0/24
+  subnet: 10.200.153.0/24
   header: |
     APIARY-4471: the OPC UA endpoint on TCP 4840, pinned to the homeserver.
 
