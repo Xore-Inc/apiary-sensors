@@ -36,6 +36,8 @@ stack:
   environment:
     TZ: UTC
     COWRIE_DEVICE_DIR: /device
+    # The only address whose PROXY header counts: the relay, through the tunnel.
+    RELAY_PEER: 10.8.0.1
   volumes:
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie-2/lib-cowrie, target: /cowrie/cowrie-git/var/lib/cowrie}
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie/downloads, target: /cowrie/cowrie-git/var/lib/cowrie/downloads}
