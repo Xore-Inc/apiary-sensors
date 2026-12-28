@@ -108,6 +108,23 @@ class Repository(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
 
 
+class EnrichmentRows(unittest.TestCase):
+    """What the backend learns from the catalogue about a log it has to enrich."""
+
+    def test_the_log_and_the_ports_the_relay_dials(self):
+        rows = {a["name"]: addon.enrichment_entry(a) for a in addon.load(addon.Tree(ROOT))}
+        self.assertEqual(
+            rows["coap"]["enrichment"],
+            {
+                "roster": "enrich_line",
+                "dir": "coap",
+                "file": "coap.json",
+                "dials": [{"proto": "udp", "port": 5683, "host": 19683}],
+            },
+        )
+        self.assertEqual(rows["endlessh"], {})
+
+
 class InvalidManifests(Scratch):
     def reject(self, name: str, fn, expect: str) -> None:
         edit(self.root, f"addons/{name}/addon.yaml", fn)
@@ -138,6 +155,14 @@ class InvalidManifests(Scratch):
             "endlessh",
             lambda t: t.replace("roster: none", "roster: enrich_flat"),
             "would ship twice",
+        )
+
+    def test_a_tunnel_joined_port_is_read_enriched(self):
+        """Read raw, its events would keep the relay's address (coap, before it was opened)."""
+        self.reject(
+            "endlessh",
+            lambda t: re.sub(r"attribution: [a-z-]+", "attribution: tunnel-join", t),
+            "tunnel-join needs ingest.read_from enriched",
         )
 
     def test_duplicate_host_port(self):
