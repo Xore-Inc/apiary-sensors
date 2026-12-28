@@ -207,6 +207,7 @@ The authoritative list is `TYPES` in
 | `web_image` | loading the image from a page or client that fetches it | requires an upload at creation time |
 | `windows_dir` | opening the extracted folder in Windows Explorer | `desktop.ini` + icon bundle; needs a real Explorer, not a file manager |
 | `qr_code` | scanning the PNG and following the URL | |
+| `kubeconfig` | using the file with `kubectl` or any Kubernetes client | only with the channel on; the file is the bait |
 | `web` | anything fetching the URL: a browser, a link in a document or a mail, a script | no artifact; the URL is the bait |
 | `dns` | anything resolving the hostname, even without connecting | no artifact; the hostname is the bait. A resolver that already cached the name does not ask again. DNS tokens live in their own delegated zone (`CANARY_DNS_TOKEN_ZONE`): its NS is an IPv6-only host for the VPS, whose `socat-hp-canarytokens-dns` bridges IPv6 53/udp to the switchboard's DNS channel (10.8.0.2:19354/udp, admitted from the VPS only). A resolver without IPv6 transport cannot reach it, and the token does not fire through it. A token name resolves to the VPS's public addresses (`CANARY_DNS_TOKEN_A`/`_AAAA`), never the WireGuard address (APIARY#4779) |
 
@@ -215,9 +216,20 @@ activated (win10, server2025), and on the Linux desktop, documents open in
 LibreOffice. LibreOffice does not load a token's remote resource, so `ms_word`
 and `ms_excel` cells there are a known limit, not a failure (APIARY#4522).
 
-Not offered: `aws_keys` and `kubeconfig`. Upstream mints them only with its AWS
-infrastructure (`AWSID_URL`) and its mTLS Kubernetes channel (port 6443), and
-this deployment has neither (APIARY#4522).
+Not offered: `aws_keys`. Upstream mints it only with its AWS infrastructure
+(`AWSID_URL`), which this deployment does not have (APIARY#4522).
+
+`kubeconfig` is offered only where its mutual-TLS channel is on (README.md,
+APIARY#4476). After turning it on or changing its name, check from outside the
+homeserver's own path, with stock `kubectl` and two new tokens:
+
+1. `kubectl --kubeconfig <file> get pods` verifies the server certificate and is
+   refused. No TLS warning.
+2. Each file raises one event naming its own token, with the client's public
+   address as the source.
+3. The file names no usable cluster and no credential helper (`exec:` or
+   `auth-provider:`), and the output of the token services holds no key.
+4. With the channel off the type is not offered, and URL tokens still fire.
 
 ## Known origins
 

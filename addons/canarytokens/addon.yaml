@@ -24,8 +24,9 @@ stack:
     - The six per-deployment values the Compose project interpolated from its
       .env (the WireGuard key seed, the public hostname, the DNS-token zone, its
       NS host and A/AAAA answers) are one external secret,
-      `canarytokens_settings_vN`, KEY=VALUE lines. The entrypoint below reads
-      only those six names from it and exports the settings the Compose file
+      `canarytokens_settings_vN`, KEY=VALUE lines, with the optional kubeconfig
+      channel name (APIARY#4476). The entrypoint below reads
+      only those seven names from it and exports the settings the Compose file
       derived from them. Nothing of it is in git (APIARY-3790).
     - The store is the canarytokens-redis stack. The services join its overlay
       directly and call it `canarytokens-redis_redis`, so the socat relay
@@ -50,7 +51,7 @@ stack:
           key=$${line%%=*}
           value=$${line#*=}
           case "$$key" in
-            CANARY_WG_PRIVATE_KEY_SEED|CANARY_PUBLIC_HOSTNAME|CANARY_DNS_TOKEN_ZONE|CANARY_DNS_TOKEN_NS|CANARY_DNS_TOKEN_A|CANARY_DNS_TOKEN_AAAA)
+            CANARY_WG_PRIVATE_KEY_SEED|CANARY_PUBLIC_HOSTNAME|CANARY_DNS_TOKEN_ZONE|CANARY_DNS_TOKEN_NS|CANARY_DNS_TOKEN_A|CANARY_DNS_TOKEN_AAAA|CANARY_KUBE_HOSTNAME)
               export "$$key=$$value" ;;
           esac
         done < "$$settings"
@@ -61,6 +62,12 @@ stack:
           echo "canarytokens: CANARY_WG_PRIVATE_KEY_SEED is missing in $$settings" >&2
           exit 1
         fi
+        # Optional (APIARY#4476): the public name(s) of the kubeconfig channel,
+        # comma separated. Without it the channel does not listen.
+        case "$${CANARY_KUBE_HOSTNAME:-}" in
+          *[!A-Za-z0-9.,-]*) echo "canarytokens: CANARY_KUBE_HOSTNAME is invalid in $$settings" >&2; exit 1 ;;
+        esac
+        export APIARY_CANARY_KUBE_HOST="$${CANARY_KUBE_HOSTNAME:-}"
         export CANARY_DOMAINS="$$CANARY_PUBLIC_HOSTNAME"
         export CANARY_NXDOMAINS="$$CANARY_PUBLIC_HOSTNAME"
         export CANARY_PUBLIC_DOMAIN="$$CANARY_PUBLIC_HOSTNAME"
@@ -68,7 +75,7 @@ stack:
         export APIARY_CANARY_NS_HOST="$${CANARY_DNS_TOKEN_NS:-}"
         export APIARY_CANARY_DNS_A="$${CANARY_DNS_TOKEN_A:-}"
         export APIARY_CANARY_DNS_AAAA="$${CANARY_DNS_TOKEN_AAAA:-}"
-        unset CANARY_PUBLIC_HOSTNAME CANARY_DNS_TOKEN_ZONE CANARY_DNS_TOKEN_NS CANARY_DNS_TOKEN_A CANARY_DNS_TOKEN_AAAA
+        unset CANARY_PUBLIC_HOSTNAME CANARY_DNS_TOKEN_ZONE CANARY_DNS_TOKEN_NS CANARY_DNS_TOKEN_A CANARY_DNS_TOKEN_AAAA CANARY_KUBE_HOSTNAME
         exec "$$@"
       - canarytokens
 
@@ -112,6 +119,8 @@ stack:
           # See the Compose file: token URLs are https behind Traefik.
           CANARY_FORCE_HTTPS: "true"
           CANARY_USING_NGINX: "true"
+          # APIARY#4476: the public port written into a kubeconfig.
+          APIARY_CANARY_KUBE_PORT: "6443"
           # uv wants a cache folder and the user has no home (issue 8).
           HOME: /tmp
         secrets:
@@ -179,6 +188,12 @@ stack:
           - target: 5354
             published: 19354
             protocol: udp
+            mode: host
+          # APIARY#4476: the kubeconfig channel (mutual TLS), reached only through
+          # the VPS port forwarder, which adds the PROXY header.
+          - target: 6443
+            published: 19643
+            protocol: tcp
             mode: host
         volumes:
           - type: volume
@@ -315,7 +330,7 @@ stack:
     secrets:
       settings:
         external: true
-        name: canarytokens_settings_v1
+        name: canarytokens_settings_v2
 ports:
   - proto: tcp
     host: 19426
@@ -326,6 +341,12 @@ ports:
   - proto: tcp
     host: 19427
     container: 8083
+  # APIARY#4476: the kubeconfig channel. No public side yet: `public: 6443` and `attribution:
+  # proxy-protocol` are added when the route is approved, so that no deploy on the edge can
+  # open it before.
+  - proto: tcp
+    host: 19643
+    container: 6443
 logs:
   dir: canarytokens
   file: canarytokens.json
@@ -337,8 +358,8 @@ enrichment:
 dashboard:
   kind: Canarytokens
   what: "Canarytokens: which planted token fired, and what the trigger carried"
-  protocols: [http, dns]
-  ingress: [traefik]
+  protocols: [http, https, dns]
+  ingress: [traefik, portbridge]
   columns:
     - {header: token type, field: token_type, badge: warning}
     - {header: channel, field: channel}

@@ -8,12 +8,12 @@ description: >-
   Telnet decoy: a second machine from cowrie's image, described by a private folder of the installation.
 issues: [3219]
 image:
-  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:7335d6b8aaf75ec15444e6f2a822e7617185269b170a671403dcefc0ba317c67
+  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:ca473461c8aaebcfaff8ded7835d53ef11a58f88439f8d0c63d2c95a3292d375
   source: addons/cowrie/images/cowrie
 stack:
   name: sensor-cowrie-2
   service: cowrie
-  subnet: 10.200.77.0/24
+  subnet: 10.200.177.0/24
   header: |
     APIARY-3219: a second machine from the image of addons/cowrie. What it is comes from
     the private folder /opt/stacks/apiary/state/cowrie-2 of the installation, mounted read-only.
@@ -36,6 +36,8 @@ stack:
   environment:
     TZ: UTC
     COWRIE_DEVICE_DIR: /device
+    # The only address whose PROXY header counts: the relay, through the tunnel.
+    RELAY_PEER: 10.8.0.1
   volumes:
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie-2/lib-cowrie, target: /cowrie/cowrie-git/var/lib/cowrie}
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie/downloads, target: /cowrie/cowrie-git/var/lib/cowrie/downloads}

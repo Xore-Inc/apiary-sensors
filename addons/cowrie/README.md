@@ -3,9 +3,11 @@
 > `stack.yml` is generated from `addon.yaml`; see [docs/addons/EXAMPLE.md](../../docs/addons/EXAMPLE.md).
 
 The decoy `hp-cowrie` as a swarm stack pinned to the homeserver
-(`node.labels.sensor == true`), publishing host ports 19022/tcp (SSH, container 2222) and 19023/tcp (Telnet, container 2223) in `mode: host`.
-19122/tcp and 19123/tcp are the same two services for connections that start with a PROXY v1 header
-(containers 2224 and 2225); no portbridge rule uses them yet.
+(`node.labels.sensor == true`), publishing host ports 19122/tcp (SSH, container 2224) and 19123/tcp (Telnet, container 2225) in `mode: host`.
+Every connection there starts with a PROXY v1 header, so cowrie itself knows the visitor's address and
+the public port. They hear only the address in `RELAY_PEER`, the relay.
+19022/tcp and 19023/tcp (containers 2222 and 2223) are the same two services without
+the header: the health check's ports and the relay's way back.
 The image is the GHCR build of `addons/cowrie/images/cowrie`.
 
 Privilege gate (APIARY-3593 audit, 2026-11-08): the image keeps Debian's stock
@@ -31,8 +33,10 @@ Logins: `auth_class = AccountList` accepts one password per account from
 2000). A missing file is generated once at random; an edit applies to the next login without a
 restart. The file is private to the installation, never commit it. An installation can add accounts
 by rules of its own in `login_policy.py` next to it, a file that must belong to root; see
-`account_auth.py`. Every account also exists in the decoy's own `/etc/passwd` and `/home`
-(`account_files.py`, run at start and for an account added later).
+`account_auth.py`. The rules can also name accounts that exist in one session only
+(`session_accounts_patch.py`) and add fields to the login event. Every account of the file also
+exists in the decoy's own `/etc/passwd` and `/home` (`account_files.py`, run at start and for an
+account added later).
 
 ## Another machine from the same image
 
@@ -54,7 +58,10 @@ tmpfs each: such a machine is built anew at every start. Only the state folder s
 `bin/device-check.py` runs before anything is written and ends the start with exit code 78 when a
 part or a setting is missing, a link or a stranger's file is in the folder, a command that describes
 the machine (`ps`, `dmesg`, `ifconfig`, ...) has no stored answer, something is left in the two
-tmpfs, or the state folder belongs to another machine. The server of this image refuses a state
+tmpfs, or the state folder belongs to another machine. The paths in `cowrie.cfg` have to be the
+places the start fills (`honeyfs`, `txtcmds`, `share/cowrie/fs.pickle`, `var/lib/cowrie`), Telnet
+has to listen on 2223 (health check) and 2225 (relay, PROXY header) as the image does, and no
+`COWRIE_<SECTION>_<OPTION>` in the environment may override a setting. The server of this image refuses a state
 folder of another machine too, so a lost setting does not put the server in its place.
 
 For a small device with BusyBox (`device.py`) set in `[shell]`: `small_device = true`, `login_shell`
@@ -88,6 +95,7 @@ address) are `cowrie.session.file_download.failed`, with the cause in `error`.
 
 - the task runs on `supermicro`, `healthy`, with `NoNewPrivs: 1` in
   `/proc/<pid>/status`;
-- an SSH and a Telnet session through the VPS (public 22/23, `portbridge` → `10.8.0.2:19022/19023`) request through the VPS appears in `honeypot-v2` (same `/logs/enriched/` path and field paths) with the prober's public `honeypot.src_ip`, attributed by the ip_enrichment tunnel join (portbridge has no PROXY header on this port; host mode keeps the source port the join reads);
+- an SSH and a Telnet session through the VPS (public 22/23, `portbridge` → `10.8.0.2:19122/19123` with a
+  PROXY header) appears in `honeypot-v2` with the visitor's public `honeypot.src_ip` and `honeypot.dst_port` 22 or 23;
 - from the LAN, `nmap -Pn` on the homeserver LAN address shows the port(s)
   `filtered`, and the guard's LOG/DROP counters increase.

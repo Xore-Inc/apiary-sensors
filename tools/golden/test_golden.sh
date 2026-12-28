@@ -16,6 +16,13 @@
 #   tools/golden/test_golden.sh [NAME...]            compare (CI)
 #   tools/golden/test_golden.sh --update [NAME...]   rewrite the committed files
 #
+# An add-on with golden-meaning.json (the fields that carry its meaning) is also compared by meaning with the released result:
+# the logs of GOLDEN_BASE (a git ref, default HEAD: what the checkout was recorded with) go
+# through this checkout's path, and what comes out is compared with that ref's expected.ndjson
+# (golden.py compare). CI sets the base commit; set origin/main to compare a branch.
+# Rewriting the committed files does not pass this; a meant change is declared in the add-on's
+# golden-intended-changes.
+#
 # Needs Docker. Without it the test skips on a workstation and fails in CI. Golden log
 # files must be at least 1 KiB: filebeat.yml fingerprints files by their first KiB and
 # ignores shorter ones.
@@ -152,7 +159,7 @@ done
 # One Filebeat + _simulate pass for one add-on with one config; leaves
 # $work/filebeat.ndjson and $work/expected.ndjson.
 run_pass() {
-  local name="$1" config="$2" work="$3" g="$src_root/addons/$1/golden"
+  local name="$1" config="$2" work="$3" g="${4:-$src_root/addons/$1/golden}"
   rm -rf "$work"
   mkdir -p "$work/out" "$work/data"
   cp -r "$g/logs" "$work/logs"
@@ -183,7 +190,33 @@ run_pass() {
   python3 "$src_root/tools/golden/golden.py" simulate-body "$work/filebeat.ndjson" >"$work/body.json"
   curl -fsS -X POST "$es_url/_ingest/pipeline/geoip-honeypot/_simulate" -H 'Content-Type: application/json' \
     --data-binary "@$work/body.json" >"$work/response.json" || fail "_simulate failed for $name"
-  python3 "$src_root/tools/golden/golden.py" documents "$work/response.json" >"$work/expected.ndjson"
+  python3 "$src_root/tools/golden/golden.py" documents "$work/response.json" \
+    "$work/filebeat.ndjson" "$setup" >"$work/expected.ndjson"
+}
+
+# The released result against what this checkout makes of the same logs.
+compare_meaning() {
+  local name="$1" g="$src_root/addons/$1/golden" ref="${GOLDEN_BASE:-HEAD}"
+  local rel="addons/$1/golden" released="$tmp/released/$1" candidate="$tmp/work/$1"
+  git -C "$src_root" rev-parse -q --verify "$ref^{commit}" >/dev/null || {
+    [ -z "${CI:-}" ] || fail "$name: no released result to compare with: $ref is not a commit"
+    echo "# $name: not compared by meaning, $ref is not here"
+    return 0
+  }
+  git -C "$src_root" cat-file -e "$ref:$rel/expected.ndjson" 2>/dev/null || return 0
+  mkdir -p "$released"
+  git -C "$src_root" archive "$ref" "$rel" | tar -x -C "$released"
+  if ! diff -rq "$released/$rel/logs" "$g/logs" >/dev/null; then
+    candidate="$tmp/candidate/$1"
+    run_pass "$name" "$fb_config" "$candidate" "$released/$rel"
+  fi
+  if python3 "$src_root/tools/golden/golden.py" compare "$g/../golden-meaning.json" \
+    "$released/$rel/expected.ndjson" "$candidate/expected.ndjson" "$g/../golden-intended-changes"; then
+    pass "$name means what the released result means"
+  else
+    echo "FAIL: $name: the meaning differs from $ref (fixture $rel)" >&2
+    status=1
+  fi
 }
 
 status=0
@@ -194,10 +227,15 @@ for name in "${names[@]}"; do
   work="$tmp/work/$name"
   in_lines=$(cat "$work"/logs/*/* | grep -c . || true)
   out_lines=$(grep -c . "$work/filebeat.ndjson" || true)
-  [ "$in_lines" = "$out_lines" ] || {
+  python3 "$src_root/tools/golden/golden.py" coverage "$work/filebeat.ndjson" "$work/logs" || {
     echo "FAIL: $name: $in_lines input lines, $out_lines events" >&2
     status=1
   }
+  doc_lines=$(grep -c . "$work/expected.ndjson" || true)
+  if [ "$doc_lines" != "$out_lines" ] || [ "$doc_lines" = 0 ] || grep -q '"_golden_error"' "$work/expected.ndjson"; then
+    fail "$name: $out_lines events, $doc_lines documents, or a document the pipeline refused"
+  fi
+  [ ! -f "$g/../golden-meaning.json" ] || compare_meaning "$name"
 
   for stage in filebeat expected; do
     if [ "$update" -eq 1 ]; then

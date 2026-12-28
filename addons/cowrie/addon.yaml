@@ -10,7 +10,7 @@ description: >-
   the gpu01 persona.
 issues: [3593, 4112]
 image:
-  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:7335d6b8aaf75ec15444e6f2a822e7617185269b170a671403dcefc0ba317c67
+  ref: ghcr.io/xore-inc/honeypot-cowrie@sha256:ca473461c8aaebcfaff8ded7835d53ef11a58f88439f8d0c63d2c95a3292d375
   source: addons/cowrie/images/cowrie
 stack:
   name: sensor-cowrie
@@ -58,6 +58,8 @@ stack:
   environment:
     TZ: UTC
     COWRIE_HOSTNAME: gpu01
+    # The only address whose PROXY header counts: the relay, through the tunnel.
+    RELAY_PEER: 10.8.0.1
   volumes:
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie/lib-cowrie, target: /cowrie/cowrie-git/var/lib/cowrie}
     - {type: bind, source: /opt/stacks/apiary/logs/cowrie/downloads, target: /cowrie/cowrie-git/var/lib/cowrie/downloads}
@@ -91,22 +93,22 @@ stack:
 ports:
   - proto: tcp
     public: 22
-    host: 19022
-    container: 2222
-    attribution: tunnel-join
-  - proto: tcp
-    public: 23
-    host: 19023
-    container: 2223
-    attribution: tunnel-join
-  # The same two services behind a PROXY header (cowrie.cfg). No portbridge rule
-  # dials them yet, so they have no public port here, only their guard row.
-  - proto: tcp
     host: 19122
     container: 2224
+    attribution: proxy-protocol
   - proto: tcp
+    public: 23
     host: 19123
     container: 2225
+    attribution: proxy-protocol
+  # The same two services without a PROXY header: the health check's ports inside the
+  # container, and the way back for the relay. No portbridge rule dials them.
+  - proto: tcp
+    host: 19022
+    container: 2222
+  - proto: tcp
+    host: 19023
+    container: 2223
 logs:
   dir: cowrie
   file: cowrie.json

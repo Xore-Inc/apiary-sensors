@@ -35,7 +35,7 @@ boot_time = 1700000000
 enabled = false
 [telnet]
 enabled = true
-listen_endpoints = tcp:2223
+listen_endpoints = tcp:2223:interface=0.0.0.0 haproxy:tcp:2225:interface=0.0.0.0
 [output_jsonlog]
 enabled = true
 logfile = ${honeypot:log_path}/cowrie.json
@@ -97,23 +97,28 @@ class Starts(unittest.TestCase):
     def tree(self, *entries) -> None:
         (self.device / "fs.pickle.dist").write_bytes(pickle.dumps(folder("/", *entries)))
 
-    def start(self, device: str | None = None) -> subprocess.CompletedProcess:
+    def start(self, device: str | None = None, **more: str) -> subprocess.CompletedProcess:
         env = {"PATH": os.environ["PATH"], "PYTHONPATH": str(BASE / "src")}
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env |= {"PYTHONDONTWRITEBYTECODE": "1", **more}
         if device is not None:
             env["COWRIE_DEVICE_DIR"] = device
         who = ["setpriv", "--reuid=2000", "--regid=2000", "--clear-groups"]
         return subprocess.run(
-            [*who, "sh", str(self.script)], cwd=BASE, env=env, capture_output=True, text=True
+            [*who, "sh", str(self.script)],
+            cwd=BASE,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
         )
 
     def starts(self, device: str | None = None) -> None:
         done = self.start(device)
         self.assertEqual((done.returncode, done.stdout.split()[-1:]), (0, ["STARTS"]), done.stderr)
 
-    def refused(self, reason: str, device: str | None = "") -> None:
+    def refused(self, reason: str, device: str | None = "", **more: str) -> None:
         before = self.state()
-        done = self.start(str(self.device) if device == "" else device)
+        done = self.start(str(self.device) if device == "" else device, **more)
         self.assertEqual(done.returncode, 78, done.stdout + done.stderr)
         self.assertIn(reason, done.stderr)
         self.assertNotIn("STARTS", done.stdout)
@@ -207,6 +212,44 @@ class Starts(unittest.TestCase):
         self.put("cowrie.cfg", SETTINGS.replace("[ssh]\nenabled = false", "[ssh]\nenabled = true"))
         self.refused("[ssh] version")
 
+    def changed(self, old: str, new: str, reason: str) -> None:
+        with self.subTest(new):
+            self.assertIn(old, SETTINGS)
+            self.put("cowrie.cfg", SETTINGS.replace(old, new))
+            self.refused(reason)
+
+    def test_contents_come_from_the_place_the_start_fills(self) -> None:
+        for value in ("/", "honeyfs2", "honeyfs/../honeyfs", "/cowrie/cowrie-git/honeyfs.dist"):
+            self.changed("= honeyfs", f"= {value}", "[honeypot] contents_path is not honeyfs")
+
+    def test_answers_come_from_the_place_the_start_fills(self) -> None:
+        for value in ("txtcmd", "txtcmds.dist", "/device/txtcmds"):
+            self.changed("= txtcmds", f"= {value}", "[honeypot] txtcmds_path is not txtcmds")
+
+    def test_the_tree_comes_from_the_place_the_start_fills(self) -> None:
+        for value in ("share/cowrie/fs.pickl", "fs.pickle.dist", "src/cowrie/data/fs.pickle"):
+            self.changed("= share/cowrie/fs.pickle", f"= {value}", "[shell] filesystem is not")
+
+    def test_accounts_and_files_stay_in_the_mounted_state_folder(self) -> None:
+        for option in ("state_path", "download_path", "ttylog_path"):
+            self.changed("[shell]", f"{option} = var/other\n[shell]", f"{option} is not")
+
+    def test_the_full_path_of_the_same_place(self) -> None:
+        text = SETTINGS
+        for place in ("honeyfs", "txtcmds", "share/cowrie/fs.pickle"):
+            text = text.replace(f"= {place}", f"= {BASE}/{place}")
+        self.put("cowrie.cfg", text)
+        self.starts(str(self.device))
+
+    def test_no_setting_comes_from_the_environment(self) -> None:
+        self.refused("sets COWRIE_HONEYPOT_CONTENTS_PATH", COWRIE_HONEYPOT_CONTENTS_PATH="/")
+
+    def test_it_listens_where_the_health_check_and_the_relay_ask(self) -> None:
+        plain, relay = "tcp:2223:interface=0.0.0.0", "haproxy:tcp:2225:interface=0.0.0.0"
+        for value in (relay, plain, f"{plain} {relay.replace('2225', '2226')}"):
+            self.changed(f"= {plain} {relay}", f"= {value}", "[telnet] does not listen on")
+        self.changed("[telnet]\nenabled = true", "[telnet]\nenabled = false", "[telnet] does not")
+
     def test_the_settings_of_the_image_are_not_read(self) -> None:
         code = "from cowrie.core.config import CowrieConfig as c; print(c.get('ssh', 'version'))"
         for device in (None, "", str(self.device)):
@@ -242,6 +285,21 @@ class Starts(unittest.TestCase):
         self.refused("fs.pickle.dist")
         self.tree(folder("etc", program(Path("a class"))))
         self.refused("which is no part of a file tree")
+
+    def test_a_tree_that_contains_itself(self) -> None:
+        inner = folder("etc")
+        inner[7].append(inner)
+        self.tree(inner)
+        self.refused("etc is in the tree twice")
+        shared = folder("lib")
+        self.tree(folder("a", shared), folder("b", shared))
+        self.refused("lib is in the tree twice")
+
+    def test_contents_of_a_folder_are_a_list(self) -> None:
+        for contents in ((program("mtab", "/proc/mounts"),), (), None, {"a": 1}):
+            with self.subTest(contents):
+                self.tree([*folder("etc")[:7], contents, None, None])
+                self.refused("the contents of etc are not a list")
 
     def test_a_command_about_the_machine_needs_an_answer(self) -> None:
         self.tree(folder("bin", program("dmesg")))
