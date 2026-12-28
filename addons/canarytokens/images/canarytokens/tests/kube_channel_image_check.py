@@ -57,14 +57,18 @@ class Channel(unittest.TestCase):
         HITS.clear()
         FAULTS.clear()
 
+    def plain(self, address: str) -> socket.socket:
+        plain = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        family = "TCP6 {} 2001:db8::1" if ":" in address else "TCP4 {} 192.0.2.1"
+        plain.sendall(f"PROXY {family.format(address)} 41000 6443\r\n".encode())
+        return plain
+
     def connect(self, certificate: str = "client") -> ssl.SSLSocket:
         context = ssl.create_default_context(cafile=str(self.folder / "server-ca.pem"))
         context.minimum_version = ssl.TLSVersion.TLSv1_2
         if certificate:
             context.load_cert_chain(self.folder / f"{certificate}.pem")
-        plain = socket.create_connection(("127.0.0.1", self.port), timeout=10)
-        plain.sendall(f"PROXY TCP4 {CLIENT} 192.0.2.1 41000 6443\r\n".encode())
-        return context.wrap_socket(plain, server_hostname="kube.build.invalid")
+        return context.wrap_socket(self.plain(CLIENT), server_hostname="kube.build.invalid")
 
     def send(self, data: bytes) -> bytes:
         with self.connect() as s:
@@ -121,6 +125,47 @@ class Channel(unittest.TestCase):
                 self.setUp()
                 self.send(data)
                 self.assertLessEqual(len(self.one_hit().useragent), 2048)
+
+    def test_control_characters(self) -> None:
+        self.send(b"GET /\x1b[31m\x07 HTTP/1.1\r\nHost: x\r\nUser-Agent: a\x00\x1b]0;b\x9b\r\n\r\n")
+        hit = self.one_hit()
+        self.assertTrue((hit.useragent + hit.location).isprintable())
+        self.assertEqual(hit.location, "/.[31m.")
+
+    def test_one_address_has_a_share_of_the_places(self) -> None:
+        def ended(s: socket.socket) -> bool:
+            s.settimeout(0.05)
+            try:
+                return s.recv(1) == b""
+            except TimeoutError:
+                return False
+            except OSError:
+                return True
+
+        for addresses in ([CLIENT] * 40, [f"2001:db8:7::{n:x}" for n in range(1, 41)]):
+            with self.subTest(addresses[1]):
+                self.setUp()
+                held = [self.plain(address) for address in addresses]  # each stays silent
+                time.sleep(1.5)
+                self.assertEqual(sum(not ended(s) for s in held), channel.PER_SOURCE)
+                other = self.plain("203.0.113.5")
+                time.sleep(1.2)
+                self.assertFalse(ended(other))
+                for s in (*held, other):
+                    s.close()
+                time.sleep(0.2)
+        self.send(REQUEST)  # the places are free again
+        self.one_hit()
+
+    def test_no_connection_lasts(self) -> None:
+        with mock.patch.object(channel, "LONGEST", 0.6), self.plain(CLIENT) as s:
+            started = time.monotonic()
+            with self.assertRaises(OSError):
+                while time.monotonic() - started < 5:
+                    s.sendall(b"\x16")
+                    time.sleep(0.05)
+        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual(HITS, [])
 
     def test_no_certificate_of_this_ca(self) -> None:
         for certificate in ("", "foreign"):

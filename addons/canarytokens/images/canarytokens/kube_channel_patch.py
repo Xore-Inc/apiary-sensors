@@ -12,7 +12,8 @@ forwarder, so:
   names), and is issued again under the same CA when the names change. The
   client certificate names no address.
 - The forwarder's PROXY header gives the client address. Idle connections are
-  closed and their number is bounded.
+  closed, none lasts longer than a minute, and their number is bounded, for one
+  address too.
 - The handshake makes the hit, once per connection; user agent and path are added
   when a request brings them. A request that is not HTTP gets the 400 answer.
 - A file uses the names a fresh cluster uses, and no certificate fingerprint
@@ -33,6 +34,11 @@ HELPERS = '''MAX_STORED_BYTES = 1 * 2**20
 # user agent and of the path it takes from there.
 HIT_WAIT = 3
 MAX_DETAIL = 2048
+# Connections at once, of those from one address (one IPv6 /64), and the seconds
+# one may last.
+CONNECTIONS = 200
+PER_SOURCE = 16
+LONGEST = 60
 
 SERVICE_NAMES = (
     "kubernetes",
@@ -60,6 +66,70 @@ def apiary_cert_matches(cert_pem: bytes) -> bool:
     return names == set(apiary_kube_names()) and not san.get_values_for_type(
         x509.IPAddress
     )
+
+
+def apiary_text(value: bytes) -> str:
+    """What a client sent, short and without control characters."""
+    text = value[:MAX_DETAIL].decode("utf-8", "replace")
+    return "".join(c if c.isprintable() else "." for c in text)
+
+
+def apiary_source(host: str) -> str:
+    try:
+        ip = ip_address(host)
+    except ValueError:
+        return host
+    return str(ip_network((ip, 64), strict=False)) if ip.version == 6 else host
+
+
+class Shared(ProtocolWrapper):
+    """A connection with an end, and with a place among those of its address.
+
+    The address is known once the PROXY header is read: with the first bytes after
+    it, or a second later when none come."""
+
+    source = None
+    full = False
+
+    def makeConnection(self, transport):
+        from twisted.internet import reactor
+
+        ProtocolWrapper.makeConnection(self, transport)
+        self.timers = [
+            reactor.callLater(LONGEST, self.abortConnection),
+            reactor.callLater(1, self.enter),
+        ]
+
+    def enter(self):
+        if self.source is None:
+            self.source = apiary_source(getattr(self.getPeer(), "host", ""))
+            self.factory.sources[self.source] += 1
+            if self.factory.sources[self.source] > PER_SOURCE:
+                self.full = True
+                self.abortConnection()
+
+    def dataReceived(self, data):
+        self.enter()
+        if not self.full:
+            ProtocolWrapper.dataReceived(self, data)
+
+    def connectionLost(self, reason):
+        for timer in self.timers:
+            if timer.active():
+                timer.cancel()
+        if self.source is not None:
+            self.factory.sources[self.source] -= 1
+            if not self.factory.sources[self.source]:
+                del self.factory.sources[self.source]
+        ProtocolWrapper.connectionLost(self, reason)
+
+
+class SharedFactory(WrappingFactory):
+    protocol = Shared
+
+    def __init__(self, wrapped):
+        WrappingFactory.__init__(self, wrapped)
+        self.sources = Counter()
 '''
 
 # What upstream does with a request, and what this channel does.
@@ -149,8 +219,8 @@ HIT_NEW = '''        self.due = None
                     "f": self.digest,
                     "tf": self.digest.replace(b":", b"")[:25].lower(),
                     "ip": self.client,
-                    "useragent": user_agent[:MAX_DETAIL].decode("utf-8", "replace"),
-                    "location": location[:MAX_DETAIL].decode("utf-8", "replace"),
+                    "useragent": apiary_text(user_agent),
+                    "location": apiary_text(location),
                 }
             )
         except (NoCanarydropFound, NoCanarytokenFound):
@@ -171,7 +241,16 @@ HIT_NEW = '''        self.due = None
     def lineReceived('''
 
 PATCHES = [
-    (CHANNEL, "import json\nimport random\n", "import json\nimport os\nimport random\n"),
+    (
+        CHANNEL,
+        "import json\nimport random\n",
+        "import json\nimport os\nimport random\nfrom collections import Counter\n",
+    ),
+    (
+        CHANNEL,
+        "from ipaddress import IPv4Address\n",
+        "from ipaddress import IPv4Address, ip_address, ip_network\n",
+    ),
     (
         CHANNEL,
         "from twisted.application.internet import SSLServer\n",
@@ -181,7 +260,12 @@ PATCHES = [
         "from twisted.internet.endpoints import TCP4ServerEndpoint\n"
         "from twisted.internet.interfaces import IHandshakeListener\n"
         "from twisted.protocols.haproxy import proxyEndpoint\n"
-        "from twisted.protocols.policies import ThrottlingFactory, TimeoutFactory\n"
+        "from twisted.protocols.policies import (\n"
+        "    ProtocolWrapper,\n"
+        "    ThrottlingFactory,\n"
+        "    TimeoutFactory,\n"
+        "    WrappingFactory,\n"
+        ")\n"
         "from twisted.protocols.tls import TLSMemoryBIOFactory\n",
     ),
     (CHANNEL, "MAX_STORED_BYTES = 1 * 2**20\n", HELPERS),
@@ -240,7 +324,10 @@ PATCHES = [
         "\n"
         "        self.service = StreamServerEndpointService(\n"
         "            proxyEndpoint(TCP4ServerEndpoint(reactor, self.port)),\n"
-        "            ThrottlingFactory(TimeoutFactory(tls, 30), maxConnectionCount=200),\n"
+        "            ThrottlingFactory(\n"
+        "                TimeoutFactory(SharedFactory(tls), 30),\n"
+        "                maxConnectionCount=CONNECTIONS,\n"
+        "            ),\n"
         "        )\n",
     ),
     (

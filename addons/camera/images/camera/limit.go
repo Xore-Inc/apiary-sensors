@@ -37,7 +37,8 @@ type limiter struct {
 	mu                           sync.Mutex
 	seed                         maphash.Seed
 	sources                      [slots]bucket
-	total                        bucket
+	total, others                bucket
+	first                        float64 // lines of a source that others cannot take from it; 0: none
 	sourceBurst, sourcePerSecond float64
 	totalBurst, totalPerSecond   float64
 }
@@ -51,7 +52,12 @@ func (l *limiter) allow(source string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	s := &l.sources[maphash.String(l.seed, source)%slots]
-	return s.take(now, l.sourceBurst, l.sourcePerSecond) && l.total.take(now, l.totalBurst, l.totalPerSecond)
+	if !s.take(now, l.sourceBurst, l.sourcePerSecond) {
+		return false
+	}
+	// Who did little yet is heard beside those who use up what is there for all.
+	return l.total.take(now, l.totalBurst, l.totalPerSecond) ||
+		s.tokens >= l.sourceBurst-l.first && l.others.take(now, l.totalBurst, l.totalPerSecond)
 }
 
 // sourceKey is what a share is counted for. One IPv6 customer holds a whole
@@ -92,6 +98,13 @@ func (g *gate) enter(address string) bool {
 	return true
 }
 
+// crowded says that an address would have a place if not all were taken.
+func (g *gate) crowded(address string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.open >= g.total && g.sources[sourceKey(address)] < g.perSource
+}
+
 func (g *gate) leave(address string) {
 	key := sourceKey(address)
 	g.mu.Lock()
@@ -100,4 +113,35 @@ func (g *gate) leave(address string) {
 	if g.sources[key]--; g.sources[key] <= 0 {
 		delete(g.sources, key)
 	}
+}
+
+// quiet is how long a connection says nothing before it may lose its place.
+const quiet = 5 * time.Second
+
+// places are the connections that are in, to find the one that is quiet longest.
+type places struct {
+	mu sync.Mutex
+	in map[*counted]bool
+}
+
+func (p *places) set(c *counted, in bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if in {
+		p.in[c] = true
+	} else {
+		delete(p.in, c)
+	}
+}
+
+func (p *places) quietest(now time.Time) (found *counted) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	oldest := now.Add(-quiet).UnixNano()
+	for c := range p.in {
+		if last := c.last.Load(); last <= oldest {
+			found, oldest = c, last
+		}
+	}
+	return found
 }

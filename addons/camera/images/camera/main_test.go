@@ -419,3 +419,61 @@ func TestSnapshotsHaveARate(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// When all places are taken, the connection that is quiet longest makes room.
+func TestAQuietConnectionMakesRoom(t *testing.T) {
+	l := defaultLimits()
+	l.connections, l.perSource = 3, 2
+	ct := start(t, l, true)
+	var held []*client
+	for i := range 3 {
+		c := dial(t, ct.rtsp, fmt.Sprintf("PROXY TCP4 203.0.113.%d 192.0.2.1 4000 554\r\n", 10+i))
+		if code, _ := c.do("OPTIONS", "*"); code != 200 {
+			t.Fatal(code)
+		}
+		held = append(held, c)
+	}
+	next := dial(t, ct.rtsp, "PROXY TCP4 203.0.113.20 192.0.2.1 4000 554\r\n")
+	io.WriteString(next.c, "OPTIONS * RTSP/1.0\r\nCSeq: 1\r\n\r\n")
+	if n, _ := next.br.Read(make([]byte, 1)); n != 0 {
+		t.Fatal("somebody busy lost the place")
+	}
+	time.Sleep(quiet / 2)
+	for _, c := range held[1:] {
+		c.do("OPTIONS", "*")
+	}
+	time.Sleep(quiet/2 + 100*time.Millisecond)
+	next = dial(t, ct.rtsp, "PROXY TCP4 203.0.113.21 192.0.2.1 4000 554\r\n")
+	if code, _ := next.do("OPTIONS", "*"); code != 200 {
+		t.Fatal(code)
+	}
+	if e := ct.log.wait(t, "given_up"); e.SrcIP != "203.0.113.10" {
+		t.Fatalf("%+v", e)
+	}
+	for _, c := range held[1:] {
+		if code, _ := c.do("OPTIONS", "*"); code != 200 {
+			t.Fatal(code)
+		}
+	}
+}
+
+// A few busy addresses do not hide what a new one does.
+func TestAFloodDoesNotHideOthers(t *testing.T) {
+	l := newLogger("").lines
+	now := time.Unix(1e9, 0)
+	for range 600 {
+		now = now.Add(100 * time.Millisecond)
+		for i := range 15 {
+			l.allow(fmt.Sprintf("203.0.113.%d", i), now)
+		}
+	}
+	heard := 0
+	for range 50 {
+		if l.allow("198.51.100.1", now) {
+			heard++
+		}
+	}
+	if heard < 20 {
+		t.Fatal(heard)
+	}
+}
