@@ -19,7 +19,7 @@ stack:
   header: |
     APIARY-4479: the CoAP room sensor on UDP 5683, pinned to the homeserver.
 
-    - No public side yet. home-swarm-host-guard.sh drops NEW flows to udp 19683 unless they
+    - The VPS portbridge maps public 5683 to 10.8.0.2:19683. home-swarm-host-guard.sh drops NEW flows to udp 19683 unless they
       come from the VPS hub on wg0.
     - Behind the relay every datagram comes from 10.8.0.1 (RELAY_PEER): events get the
       visitor's address at ingest, and the sensor tells clients apart by their port.
@@ -48,11 +48,11 @@ stack:
       max-file: '3'
   pause_reason: standalone room-sensor decoy, no dependents (scripts/honeypot-pause.sh)
 ports:
-  # No public side yet: `public: 5683` and `attribution: tunnel-join` are added when the
-  # route is approved, so that no deploy on the edge can open it before.
   - proto: udp
     host: 19683
     container: 5683
+    public: 5683
+    attribution: tunnel-join
 logs:
   dir: coap
   file: coap.json

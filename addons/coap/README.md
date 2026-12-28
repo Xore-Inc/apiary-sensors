@@ -24,7 +24,8 @@ counted by kind in one `flood` line a minute. Files are set aside at 32 MiB and 
 
 With `RELAY_PEER` set, only that address and the health check are heard. Behind the relay every
 datagram has its address, so shares are by address
-and port there. A limit for each real visitor belongs on the relay before a public route is added.
+and port there. The relay gives each real
+visitor a share of its own (`UDP_SOURCE_LIMIT_PORTS`, APIARY#5498).
 
 ## What it logs
 
