@@ -234,13 +234,19 @@
       "stack": "sensor-camera",
       "node": "sensor=true",
       "port": 19554,
-      "proto": "tcp"
+      "proto": "tcp",
+      "public_port": 554,
+      "public_proto": "tcp",
+      "proxy_protocol": true
     },
     {
       "stack": "sensor-camera",
       "node": "sensor=true",
       "port": 19899,
-      "proto": "tcp"
+      "proto": "tcp",
+      "public_port": 8899,
+      "public_proto": "tcp",
+      "proxy_protocol": true
     },
     {
       "stack": "canarytokens",
@@ -1876,11 +1882,22 @@
         "rtsp",
         "onvif"
       ],
-      "ports": [],
+      "ports": [
+        {
+          "proto": "tcp",
+          "port": 554
+        },
+        {
+          "proto": "tcp",
+          "port": 8899
+        }
+      ],
       "ingress": [
         "portbridge"
       ],
-      "attribution": [],
+      "attribution": [
+        "proxy-protocol"
+      ],
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"

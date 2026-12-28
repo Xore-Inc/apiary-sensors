@@ -20,9 +20,9 @@ stack:
   header: |
     APIARY-4480: the camera decoy (RTSP and ONVIF), pinned to the homeserver.
 
-    - No public side yet. home-swarm-host-guard.sh drops NEW flows to 19554 and 19899 unless
-      they come from the VPS hub on wg0. The relay prepends a PROXY header, so events carry
-      the visitor's address.
+    - The VPS portbridge maps public 554 and 8899 to 10.8.0.2:19554 and :19899 and prepends a
+      PROXY header, so events carry the visitor's address. home-swarm-host-guard.sh drops NEW
+      flows to both unless they come from the VPS hub on wg0.
     - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
   environment:
     LISTEN_RTSP: :8554
@@ -51,14 +51,16 @@ stack:
       max-file: '3'
   pause_reason: standalone camera decoy, no dependents (scripts/honeypot-pause.sh)
 ports:
-  # No public side yet: `public: 554` / `public: 8899` and `attribution: proxy-protocol` are
-  # added when the routes are approved, so that no deploy on the edge can open them before.
   - proto: tcp
+    public: 554
     host: 19554
     container: 8554
+    attribution: proxy-protocol
   - proto: tcp
+    public: 8899
     host: 19899
     container: 8899
+    attribution: proxy-protocol
 logs:
   dir: camera
   file: camera.json

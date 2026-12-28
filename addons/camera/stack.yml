@@ -2,9 +2,9 @@
 #
 # APIARY-4480: the camera decoy (RTSP and ONVIF), pinned to the homeserver.
 #
-# - No public side yet. home-swarm-host-guard.sh drops NEW flows to 19554 and 19899 unless
-#   they come from the VPS hub on wg0. The relay prepends a PROXY header, so events carry
-#   the visitor's address.
+# - The VPS portbridge maps public 554 and 8899 to 10.8.0.2:19554 and :19899 and prepends a
+#   PROXY header, so events carry the visitor's address. home-swarm-host-guard.sh drops NEW
+#   flows to both unless they come from the VPS hub on wg0.
 # - FROM scratch, runs as 65534 with cap_drop ALL and read_only.
 services:
   camera:
