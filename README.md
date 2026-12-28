@@ -23,6 +23,10 @@ tools/test.sh endlessh       # the tests of one add-on; without a name, of all
 
 The Python tools need PyYAML and jsonschema; the tests also need Go, uv and Docker.
 
+## Bugs, ideas and questions
+
+Read [how to open an issue](https://github.com/Xore-Inc/.github/blob/main/HOW-TO-OPEN-AN-ISSUE.md) first. Only the team opens pull requests.
+
 ## History
 
 The first commits come from APIARY, where the sensors lived until December 2026. `APIARY-1234`
