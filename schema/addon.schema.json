@@ -636,7 +636,7 @@
       ],
       "properties": {
         "roster": {
-          "description": "none, or the enrich function the Rust enrichment roster (backend-service/src/ip_enrichment/mod.rs discover_sources) runs on this sensor's raw log. Checked, not generated: the roster is code.",
+          "description": "none, or the enrich function the Rust enrichment roster (backend-service/src/ip_enrichment/mod.rs discover_sources) runs on this sensor's raw log. enrich_line needs no code: the backend takes the log and the relay's ports from the sensor catalog. Any other function is code there.",
           "type": "string",
           "pattern": "^(none|enrich_[a-z_]+)$"
         }

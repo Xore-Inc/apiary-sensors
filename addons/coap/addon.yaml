@@ -57,10 +57,10 @@ logs:
   dir: coap
   file: coap.json
 ingest:
-  read_from: raw
+  read_from: enriched
   index: honeypot-v2
 enrichment:
-  roster: none
+  roster: enrich_line
 dashboard:
   kind: CoAP sensor
   what: "CoAP: the resources asked for and the readings taken"

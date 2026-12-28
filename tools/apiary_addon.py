@@ -520,6 +520,25 @@ def events_name(a: dict) -> str:
     return a["ingest"].get("persona", {}).get("sensor", a["name"])
 
 
+def enrichment_entry(a: dict) -> dict:
+    """What the backend's enrichment needs to read the log and find the visitor's address:
+    the file, and for each tunnel-join port the one the sensor logs and the one the relay dials."""
+    if a["ingest"]["read_from"] != "enriched" or "file" not in a["logs"]:
+        return {}
+    return {
+        "enrichment": {
+            "roster": a["enrichment"]["roster"],
+            "dir": a["logs"]["dir"],
+            "file": a["logs"]["file"],
+            "dials": [
+                {"proto": p["proto"], "port": p["container"], "host": p["host"]}
+                for p in a["ports"]
+                if p.get("attribution") == "tunnel-join"
+            ],
+        }
+    }
+
+
 def catalog_entry(a: dict, addons: list[dict]) -> dict:
     d = a["dashboard"]
     second = [b for b in addons if b is not a and b["status"] == "enabled"]
@@ -536,6 +555,7 @@ def catalog_entry(a: dict, addons: list[dict]) -> dict:
         "ingress": d["ingress"],
         "attribution": sorted({p["attribution"] for p in ports}),
         "ingest": {k: v for k, v in ingest_route(a).items() if k in ("index", "default_pipeline")},
+        **enrichment_entry(a),
         "columns": d["columns"],
         "artefacts": d["artefacts"],
         "tops": d["tops"],
@@ -899,6 +919,11 @@ def manifest_problems(a: dict) -> list[str]:
     for p in a["ports"]:
         if ("public" in p) != ("attribution" in p):
             out.append(f"{n}: port {p['host']}: public and attribution go together")
+        if p.get("attribution") == "tunnel-join" and a["ingest"]["read_from"] != "enriched":
+            out.append(
+                f"{n}: port {p['host']}: tunnel-join needs ingest.read_from enriched,"
+                " or its events keep the relay's address"
+            )
     if a["ingest"]["read_from"] == "none" and (
         a["enrichment"]["roster"] != "none" or "persona" in a["ingest"] or "dashboard" in a
     ):

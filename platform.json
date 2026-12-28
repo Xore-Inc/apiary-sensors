@@ -1280,7 +1280,6 @@
       "/logs/api-honeypot/*.json",
       "/logs/camera/*.json",
       "/logs/canarytokens/*.json",
-      "/logs/coap/*.json",
       "/logs/dicompot/*.json",
       "/logs/dnp3/*.json",
       "/logs/endlessh/*.json",
@@ -1471,8 +1470,8 @@
     },
     {
       "sensor": "coap",
-      "read_from": "raw",
-      "roster": "none",
+      "read_from": "enriched",
+      "roster": "enrich_line",
       "dir": "coap",
       "file": "coap.json"
     },
@@ -1783,6 +1782,33 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_beelzebub_line",
+        "dir": "beelzebub",
+        "file": "beelzebub.json",
+        "dials": [
+          {
+            "proto": "tcp",
+            "port": 2200,
+            "host": 19220
+          },
+          {
+            "proto": "tcp",
+            "port": 389,
+            "host": 19389
+          },
+          {
+            "proto": "tcp",
+            "port": 8000,
+            "host": 19800
+          },
+          {
+            "proto": "tcp",
+            "port": 8880,
+            "host": 19880
+          }
+        ]
+      },
       "columns": [
         {
           "header": "protocol",
@@ -2073,6 +2099,18 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "cisco-asa-honeypot",
+        "file": "cisco-asa-honeypot.json",
+        "dials": [
+          {
+            "proto": "udp",
+            "port": 500,
+            "host": 500
+          }
+        ]
+      },
       "columns": [
         {
           "header": "request",
@@ -2162,6 +2200,12 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "citrix-honeypot",
+        "file": "citrix-honeypot.json",
+        "dials": []
+      },
       "columns": [
         {
           "header": "request",
@@ -2239,6 +2283,18 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "coap",
+        "file": "coap.json",
+        "dials": [
+          {
+            "proto": "udp",
+            "port": 5683,
+            "host": 19683
+          }
+        ]
       },
       "columns": [
         {
@@ -2390,6 +2446,28 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "conpot",
+        "file": "conpot.json",
+        "dials": [
+          {
+            "proto": "udp",
+            "port": 161,
+            "host": 19161
+          },
+          {
+            "proto": "udp",
+            "port": 47808,
+            "host": 47808
+          },
+          {
+            "proto": "udp",
+            "port": 623,
+            "host": 623
+          }
+        ]
+      },
       "columns": [
         {
           "header": "protocol",
@@ -2466,6 +2544,12 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "conpot-guardian",
+        "file": "conpot.json",
+        "dials": []
       },
       "columns": [
         {
@@ -2544,6 +2628,12 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "conpot-iec104",
+        "file": "conpot.json",
+        "dials": []
+      },
       "columns": [
         {
           "header": "protocol",
@@ -2610,6 +2700,12 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "conpot-kamstrup",
+        "file": "conpot.json",
+        "dials": []
       },
       "columns": [
         {
@@ -2693,6 +2789,12 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "conpot-s7-1200",
+        "file": "conpot.json",
+        "dials": []
+      },
       "columns": [
         {
           "header": "protocol",
@@ -2775,6 +2877,12 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "conpot-s7-1500",
+        "file": "conpot.json",
+        "dials": []
+      },
       "columns": [
         {
           "header": "protocol",
@@ -2856,6 +2964,12 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "cowrie",
+        "file": "cowrie.json",
+        "dials": []
       },
       "columns": [
         {
@@ -3110,6 +3224,83 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "dionaea",
+        "file": "dionaea.json",
+        "dials": [
+          {
+            "proto": "tcp",
+            "port": 21,
+            "host": 21
+          },
+          {
+            "proto": "tcp",
+            "port": 445,
+            "host": 445
+          },
+          {
+            "proto": "tcp",
+            "port": 1433,
+            "host": 1433
+          },
+          {
+            "proto": "tcp",
+            "port": 3306,
+            "host": 3306
+          },
+          {
+            "proto": "tcp",
+            "port": 27017,
+            "host": 27017
+          },
+          {
+            "proto": "tcp",
+            "port": 1723,
+            "host": 1723
+          },
+          {
+            "proto": "tcp",
+            "port": 5060,
+            "host": 5060
+          },
+          {
+            "proto": "udp",
+            "port": 5060,
+            "host": 5060
+          },
+          {
+            "proto": "tcp",
+            "port": 135,
+            "host": 135
+          },
+          {
+            "proto": "tcp",
+            "port": 1883,
+            "host": 1883
+          },
+          {
+            "proto": "tcp",
+            "port": 9100,
+            "host": 9100
+          },
+          {
+            "proto": "tcp",
+            "port": 11211,
+            "host": 11211
+          },
+          {
+            "proto": "udp",
+            "port": 1900,
+            "host": 1900
+          },
+          {
+            "proto": "udp",
+            "port": 1069,
+            "host": 1069
+          }
+        ]
+      },
       "columns": [
         {
           "header": "what",
@@ -3294,6 +3485,18 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "dns-honeypot",
+        "file": "dns-honeypot.json",
+        "dials": [
+          {
+            "proto": "udp",
+            "port": 53,
+            "host": 19053
+          }
+        ]
+      },
       "columns": [
         {
           "header": "query",
@@ -3376,6 +3579,18 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "elasticpot",
+        "file": "elasticpot.json",
+        "dials": [
+          {
+            "proto": "tcp",
+            "port": 9200,
+            "host": 9201
+          }
+        ]
       },
       "columns": [
         {
@@ -3528,6 +3743,18 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_galah_line",
+        "dir": "galah",
+        "file": "event_log.json",
+        "dials": [
+          {
+            "proto": "tcp",
+            "port": 8888,
+            "host": 8888
+          }
+        ]
+      },
       "columns": [
         {
           "header": "request",
@@ -3615,6 +3842,18 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_hellpot_line",
+        "dir": "hellpot",
+        "file": "HellPot.log",
+        "dials": [
+          {
+            "proto": "tcp",
+            "port": 8080,
+            "host": 8080
+          }
+        ]
+      },
       "columns": [
         {
           "header": "request",
@@ -3701,6 +3940,12 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "http-honeypot",
+        "file": "http.json",
+        "dials": []
       },
       "columns": [
         {
@@ -3959,6 +4204,18 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "mailoney",
+        "file": "mailoney.json",
+        "dials": [
+          {
+            "proto": "tcp",
+            "port": 25,
+            "host": 25
+          }
+        ]
+      },
       "columns": [
         {
           "header": "event",
@@ -4107,6 +4364,12 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "multipot",
+        "file": "multipot.json",
+        "dials": []
       },
       "columns": [
         {
@@ -4340,6 +4603,12 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "rdp-honeypot",
+        "file": "rdp-honeypot.json",
+        "dials": []
+      },
       "columns": [
         {
           "header": "event",
@@ -4423,6 +4692,23 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_sentrypeer_line",
+        "dir": "sentrypeer",
+        "file": "sentrypeer.json",
+        "dials": [
+          {
+            "proto": "tcp",
+            "port": 5060,
+            "host": 5070
+          },
+          {
+            "proto": "udp",
+            "port": 5060,
+            "host": 5070
+          }
+        ]
       },
       "columns": [
         {
@@ -4508,6 +4794,12 @@
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
       },
+      "enrichment": {
+        "roster": "enrich_line",
+        "dir": "sonicwall-sma-honeypot",
+        "file": "sonicwall-sma-honeypot.json",
+        "dials": []
+      },
       "columns": [
         {
           "header": "request",
@@ -4566,6 +4858,12 @@
       "ingest": {
         "index": "honeypot-v2-%{+yyyy.MM.dd}",
         "default_pipeline": "geoip-honeypot"
+      },
+      "enrichment": {
+        "roster": "enrich_tanner_line",
+        "dir": "tanner",
+        "file": "tanner_report.json",
+        "dials": []
       },
       "columns": [
         {
