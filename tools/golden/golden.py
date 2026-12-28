@@ -19,6 +19,8 @@ real ingest-pipeline output into canonical, comparable documents.
       what the two sets of documents say about the same input. Bytes may differ; an event,
       a field, a type, a required value, a time or a session grouping that changed fails.
 
+Files are read from addons/ and .golden-work/ (the run's own folder) of this repository only.
+
 Canonical form: one JSON object per line, keys sorted, no spaces; ordered by file and
 input, then in input order.
 log.file.fingerprint stays: it is a hash of the file's first KiB, not per-run.
@@ -39,13 +41,29 @@ import yaml
 
 FIXED_TS = "2000-01-01T00:00:00.000Z"
 
+ROOT = Path(__file__).resolve().parents[2]
+FOLDERS = (ROOT / "addons", ROOT / ".golden-work")
+
+
+def inside(path: str | Path) -> Path:
+    """The real path of a file below one of FOLDERS. Any other one ends the run, also
+    one that a link or `..` leads to."""
+    real = Path(path).resolve()
+    if not any(real.is_relative_to(folder) for folder in FOLDERS):
+        sys.exit(f"{path}: not below {' or '.join(f.name for f in FOLDERS)} of this repository")
+    return real
+
+
+def read(path: str | Path) -> str:
+    return inside(path).read_text(encoding="utf-8")
+
 
 def canon(doc) -> str:
     return json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 def index_rules(config_path: str) -> list[tuple[str, dict]]:
-    cfg = yaml.safe_load(open(config_path, encoding="utf-8"))
+    cfg = yaml.safe_load(read(config_path))
     out = []
     for rule in (cfg.get("output.elasticsearch") or {}).get("indices") or []:
         cond = rule.get("when.equals") or (rule.get("when") or {}).get("equals")
@@ -64,7 +82,7 @@ def route(event: dict, rules) -> str | None:
 def filebeat(config_path: str, events_path: str) -> None:
     rules = index_rules(config_path)
     events = []
-    for line in open(events_path, encoding="utf-8"):
+    for line in read(events_path).split("\n"):
         if not line.strip():
             continue
         ev = json.loads(line)
@@ -93,15 +111,15 @@ def source_of(event: dict) -> tuple[str, str]:
 def coverage(events_path: str, logs_dir: str) -> None:
     """Every line of every sample file arrives, once from each input that reads the file."""
     seen: dict = {}
-    for line in Path(events_path).read_text(encoding="utf-8").split("\n"):
+    for line in read(events_path).split("\n"):
         if line.strip():
             source = source_of(json.loads(line))
             seen[source] = seen.get(source, 0) + 1
     failed = False
-    for file in sorted(p for p in Path(logs_dir).rglob("*") if p.is_file()):
-        lines = sum(1 for x in file.read_text(encoding="utf-8").split("\n") if x.strip())
+    for file in sorted(p for p in inside(logs_dir).rglob("*") if p.is_file()):
+        lines = sum(1 for x in read(file).split("\n") if x.strip())
         # Filebeat sees the folder at /logs.
-        path = f"/logs/{file.relative_to(logs_dir).as_posix()}"
+        path = f"/logs/{file.relative_to(inside(logs_dir)).as_posix()}"
         counts = {logset: n for (p, logset), n in seen.items() if p == path}
         if not counts or any(n != lines for n in counts.values()):
             print(f"{path}: {lines} lines, events per input {counts or 'none'}")
@@ -112,7 +130,7 @@ def coverage(events_path: str, logs_dir: str) -> None:
 
 def simulate_body(path: str) -> None:
     docs = []
-    for line in open(path, encoding="utf-8"):
+    for line in read(path).split("\n"):
         if line.strip():
             ev = json.loads(line)
             index = (ev.pop("_golden_index") or "unrouted").split("%")[0] + "golden"
@@ -124,7 +142,7 @@ def unpiped_patterns(setup: str) -> list[str]:
     """The index patterns whose template in APIARY's setup script names no default
     pipeline: what Filebeat ships there is stored as it is."""
     found = []
-    text = Path(setup).read_text(encoding="utf-8")
+    text = read(setup)
     for body in re.findall(r"<<'JSON'[^\n]*\n(.*?)\nJSON$", text, re.M | re.S):
         try:
             doc = json.loads(body)
@@ -139,8 +157,8 @@ def unpiped_patterns(setup: str) -> list[str]:
 
 
 def documents(path: str, events_path: str, setup: str) -> None:
-    resp = json.load(open(path, encoding="utf-8"))
-    text = Path(events_path).read_text(encoding="utf-8")
+    resp = json.loads(read(path))
+    text = read(events_path)
     events = [json.loads(x) for x in text.split("\n") if x.strip()]
     unpiped = unpiped_patterns(setup)
     for d, event in zip(resp["docs"], events, strict=True):
@@ -252,20 +270,19 @@ def findings(meaning: dict, released: list[dict], candidate: list[dict]):
 def accepted(path: str | None, released_path: str) -> set[str]:
     """The failures a change declares it means. The declaration names the released file it
     was written against, so it is without effect once that file has changed."""
-    if not path or not Path(path).is_file():
+    if not path or not inside(path).is_file():
         return set()
-    lines = [x.strip() for x in Path(path).read_text(encoding="utf-8").splitlines()]
+    lines = [x.strip() for x in read(path).splitlines()]
     lines = [x for x in lines if x and not x.startswith("#")]
-    digest = hashlib.sha256(Path(released_path).read_bytes()).hexdigest()
+    digest = hashlib.sha256(inside(released_path).read_bytes()).hexdigest()
     return set(lines[1:]) if lines and lines[0] == f"released {digest}" else set()
 
 
 def compare(meaning_path: str, released_path: str, candidate_path: str, intended=None) -> None:
     def load(path):
-        text = Path(path).read_text(encoding="utf-8")
-        return [json.loads(line) for line in text.split("\n") if line.strip()]
+        return [json.loads(line) for line in read(path).split("\n") if line.strip()]
 
-    meaning = json.loads(Path(meaning_path).read_text(encoding="utf-8"))
+    meaning = json.loads(read(meaning_path))
     failures, notes = findings(meaning, load(released_path), load(candidate_path))
     allowed = accepted(intended, released_path)
     for line in notes:
@@ -273,7 +290,7 @@ def compare(meaning_path: str, released_path: str, candidate_path: str, intended
     for line in failures:
         print(f"  {'accepted' if line in allowed else 'FAIL'}: {line}")
     if any(line not in allowed for line in failures):
-        digest = hashlib.sha256(Path(released_path).read_bytes()).hexdigest()
+        digest = hashlib.sha256(inside(released_path).read_bytes()).hexdigest()
         print(
             f"  if meant: list the FAIL lines in the add-on's golden-intended-changes under 'released {digest}'"
         )
