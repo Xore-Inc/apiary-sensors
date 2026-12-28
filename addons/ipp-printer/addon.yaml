@@ -9,7 +9,7 @@ description: >-
   a printed document is counted and hashed, never stored, and nothing is run or forwarded.
 issues: [4469]
 image:
-  ref: ghcr.io/xore-inc/honeypot-ipp-printer@sha256:5a73104f5dbc57a218509e43ea63c4a38bab3a1c61a06a1e86127cda13bce3f9
+  ref: ghcr.io/xore-inc/honeypot-ipp-printer@sha256:3a41d963c8c78c69e79f5f0bfdd17bcdf7eff6d48f6f8e92885f6d9139ee7082
   source: addons/ipp-printer/images/ipp-printer
 stack:
   name: sensor-ipp-printer
