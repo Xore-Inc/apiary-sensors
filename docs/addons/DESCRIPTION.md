@@ -7,7 +7,7 @@ one place.
 
 | File | What it is |
 |---|---|
-| [`schema/addon-v2.schema.json`](../../schema/addon-v2.schema.json) | the format, as JSON Schema 2020-12; every word is explained there |
+| [`schema/addon-v2.schema.json`](../../schema/addon-v2.schema.json) | the format, as JSON Schema 2020-12 |
 | `addons/<name>/description.json` | the description of one add-on |
 | [`schema/cases/`](../../schema/cases/) | examples every reader has to agree on, in any language |
 | [`tools/addon_v2.py`](../../tools/addon_v2.py) | the reference: reader, rules, digest, group matching, translator |
@@ -34,6 +34,57 @@ A sensor without `data` says why: `recorded_as` (a second machine of a sensor de
 or `records_nothing` (another add-on records its visitors).
 
 How the add-on is started (image, ports, networks, logs) is not in it. That stays in `addon.yaml`.
+
+### Kinds
+
+The kind says how a value is stored and what is calculated from it. A field of any kind may hold
+several values.
+
+| `kind` | The value | What the platform can do with it |
+|---|---|---|
+| `text` | words, names, codes | rank, filter, search |
+| `number` | a JSON number, with a `unit` | order, smallest, largest, mean; a sum only if `adds_up` |
+| `flag` | true or false | count, filter |
+| `time` | RFC 3339 with its time zone | order, durations |
+| `address` | one IPv4 or IPv6 address | origin, network, look-ups, map |
+| `domain` | a name without protocol or path | look-ups |
+| `link` | an address with its protocol | look-ups, never a link to click |
+| `checksum` | hexadecimal; the length says which one | the file's page, look-ups |
+| `file` | the name under which the add-on stored a file | the file's page |
+| `fingerprint` | the result of one named `method` | compare within that method |
+| `secret` | what somebody proves to be somebody with | count; the value for administrators only |
+| `raw` | what was sent, as recorded (`encoding`) or as a structure | show; nothing is calculated |
+
+### Meanings
+
+The meaning ties a value to the same thing in other add-ons' data: every `account` is ranked,
+linked and filtered together, whatever its field is called. Most are what they say; these are
+easily confused:
+
+- `account`: a name used to sign in. `claimed_name`: a name given without signing in.
+- `operation`: what the protocol calls it (`GET`, `Browse`). `command`: what a person or a script
+  typed. `object`: what either was aimed at.
+- `bytes_in`: sent by the visitor. `bytes_out`: sent to the visitor.
+- `target_*`: where the visitor wanted to go from here. `requested_name`: a name asked for in a
+  question, such as a DNS query.
+- `received_file`: brought by the visitor. `recording`: made by the add-on. A checksum with the
+  meaning `file_checksum` is always that of a received file.
+- `message`: words meant for a reader, such as a mail. For administrators only.
+- `other`: nothing of the above. Only the label explains it.
+
+### Views
+
+`figures`: numbers of events of groups, or sums of fields that add up. `table`: columns in this
+order. `top`: the most frequent values of one field. `lines`: numbers over time. `map`: addresses.
+`timeline`: groups in the order they happened. `transcript`: fields of a session, one event after
+the other. `files`: files with their checksums. `raw`: values as they were recorded.
+
+### Settings
+
+`sets` names a variable or a secret that the add-on's stack already has; a variable that several of
+its services have is set for all of them. The platform keeps what an administrator entered, checks
+it against the description, and restarts the add-on. A secret has no default and is never shown
+again.
 
 ## Rules for every reader
 
@@ -126,6 +177,7 @@ and a reader that does not know the number keeps the file it has.
 | A number for every later idea: tables of readings, ordered lists, files with parts | No reader needs them yet. Each can come as an addition with a new version. |
 | A revision number kept by hand | It would be forgotten. The digest says whether something changed; `version` is for people. |
 | The algorithm of a checksum | Its length says it. |
+| A list of what a block offers | `needs` names the add-ons themselves, and alternatives side by side. Names for abilities would be a second list of names to agree on, for a handful of blocks. |
 | Memory, processor time and ports under `needs` | They are in the stack already, and two places would disagree. |
 | Kinds for codes, ports and identifiers | They are texts that happen to have digits; nothing is calculated from them. Their `meaning` tells them apart. |
 | One file with all descriptions, or a copy inside `platform.json` | An add-on is one folder. A change to one add-on changes one file, and today's readers of `platform.json` keep exactly the file they have. |

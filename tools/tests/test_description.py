@@ -118,6 +118,15 @@ class Schema(unittest.TestCase):
                     self.assertTrue(p.startswith("^") and p.endswith("$"), p)
 
 
+    def test_every_kind_and_view_is_explained(self):
+        text = (ROOT / "docs/addons/DESCRIPTION.md").read_text(encoding="utf-8")
+        defs = self.schema["$defs"]
+        for kind in defs["field"]["properties"]["kind"]["enum"]:
+            self.assertIn(f"| `{kind}` |", text)
+        for show in defs["view"]["properties"]["show"]["enum"]:
+            self.assertIn(f"`{show}`:", text)
+
+
 class Examples(unittest.TestCase):
     """schema/cases: what readers in other languages run as well."""
 
