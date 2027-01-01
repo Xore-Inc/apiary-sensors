@@ -117,7 +117,6 @@ class Schema(unittest.TestCase):
                 if p != "://" and not p.startswith("("):
                     self.assertTrue(p.startswith("^") and p.endswith("$"), p)
 
-
     def test_every_kind_and_view_is_explained(self):
         text = (ROOT / "docs/addons/DESCRIPTION.md").read_text(encoding="utf-8")
         defs = self.schema["$defs"]
