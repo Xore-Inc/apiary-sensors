@@ -206,7 +206,7 @@ stack:
             apiary.pause.reason: "part of the tanner group, NEVER in scripts/honeypot-pause.sh"
 
       tanner_phpox:
-        image: ghcr.io/xore-inc/honeypot-tanner-phpox@sha256:cdde7651ce9712baa40c18b065d896c138a93d25c8119b99a7acc86727d06938
+        image: ghcr.io/xore-inc/honeypot-tanner-phpox@sha256:00af554cc058216c5be4715cd8f8593524120a3916cf76305bb2a736d6c64fb2
         read_only: true
         cap_drop: [ALL]
         security_opt: [no-new-privileges:true]
