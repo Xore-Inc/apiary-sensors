@@ -1,0 +1,180 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "mailoney",
+  "kind": "sensor",
+  "title": "Mailoney",
+  "summary": "SMTP: the envelopes and messages spammers and relay testers send",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "smtp"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "username",
+        "path": "username",
+        "label": "AUTH login",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "command",
+        "path": "command",
+        "label": "command or message",
+        "kind": "text",
+        "meaning": "command",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "body_preview",
+        "path": "body_preview",
+        "label": "command or message",
+        "kind": "raw",
+        "meaning": "message",
+        "seen_by": "admin"
+      },
+      {
+        "id": "size",
+        "path": "size",
+        "label": "size",
+        "kind": "number",
+        "meaning": "other",
+        "seen_by": "viewer",
+        "unit": "bytes",
+        "adds_up": true
+      }
+    ],
+    "events": [
+      {
+        "id": "envelopes",
+        "label": "envelopes",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "envelope"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "messages",
+        "label": "messages",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "mail-body"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "message"
+      },
+      {
+        "id": "auth_logins",
+        "label": "AUTH logins",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "login"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "sign_in"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "username"
+            ],
+            "label": "AUTH login"
+          },
+          {
+            "of": [
+              "command",
+              "body_preview"
+            ],
+            "label": "command or message"
+          },
+          {
+            "of": [
+              "size"
+            ],
+            "label": "size"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "envelopes",
+          "messages",
+          "auth_logins"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "command"
+            ],
+            "label": "SMTP commands"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "username"
+            ],
+            "label": "AUTH logins"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "command",
+              "body_preview"
+            ],
+            "label": "SMTP exchange"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,157 @@
+{
+ "_note": "Invented. meter: an ordinary sensor. front: records nothing itself, so it is a source without a catalog entry. pump: writes two logs. gate: switched off; its events still have to be shown.",
+ "schema": 1,
+ "filebeat": {
+  "paths": [
+   "/logs/meter/*.json"
+  ],
+  "personas": [
+   {
+    "path": "enriched/pump.json",
+    "fields": {
+     "persona_id": "p",
+     "site_id": "s",
+     "asset_id": "a",
+     "organization": "Example"
+    }
+   }
+  ]
+ },
+ "sources": [
+  {
+   "sensor": "meter",
+   "read_from": "raw",
+   "roster": "none",
+   "dir": "meter",
+   "file": "meter.json"
+  },
+  {
+   "sensor": "front",
+   "read_from": "none",
+   "roster": "none",
+   "dir": "front",
+   "file": "front.json"
+  },
+  {
+   "sensor": "pump",
+   "read_from": "enriched",
+   "roster": "enrich_line",
+   "dir": "pump",
+   "file": "pump.json",
+   "streams": [
+    {
+     "name": "pump-incident",
+     "file": "pump_incident.json",
+     "roster": "enrich_line",
+     "filebeat_input": "pump-incidents"
+    }
+   ]
+  }
+ ],
+ "sensors": [
+  {
+   "id": "meter",
+   "status": "enabled",
+   "active": true,
+   "kind": "Example",
+   "what": "An invented sensor",
+   "protocols": [
+    "example"
+   ],
+   "ports": [
+    {
+     "proto": "tcp",
+     "port": 4000
+    }
+   ],
+   "ingress": [
+    "portbridge"
+   ],
+   "attribution": [
+    "proxy-protocol"
+   ],
+   "ingest": {
+    "index": "example-v1",
+    "default_pipeline": "example"
+   },
+   "columns": [
+    {
+     "header": "event",
+     "field": "event"
+    }
+   ],
+   "artefacts": [],
+   "tops": [],
+   "measures": []
+  },
+  {
+   "id": "pump",
+   "status": "enabled",
+   "active": true,
+   "kind": "Example",
+   "what": "An invented sensor",
+   "protocols": [
+    "example"
+   ],
+   "ports": [
+    {
+     "proto": "tcp",
+     "port": 4000
+    }
+   ],
+   "ingress": [
+    "portbridge"
+   ],
+   "attribution": [
+    "proxy-protocol"
+   ],
+   "ingest": {
+    "index": "example-v1",
+    "default_pipeline": "example"
+   },
+   "columns": [
+    {
+     "header": "event",
+     "field": "event"
+    }
+   ],
+   "artefacts": [],
+   "tops": [],
+   "measures": [],
+   "enrichment": {
+    "roster": "enrich_line",
+    "dir": "pump",
+    "file": "pump.json",
+    "dials": []
+   }
+  },
+  {
+   "id": "gate",
+   "status": "disabled",
+   "active": false,
+   "kind": "Example",
+   "what": "An invented sensor",
+   "protocols": [
+    "example"
+   ],
+   "ports": [],
+   "ingress": [
+    "portbridge"
+   ],
+   "attribution": [],
+   "ingest": {
+    "index": "example-v1",
+    "default_pipeline": "example"
+   },
+   "columns": [
+    {
+     "header": "event",
+     "field": "event"
+    }
+   ],
+   "artefacts": [],
+   "tops": [],
+   "measures": []
+  }
+ ]
+}

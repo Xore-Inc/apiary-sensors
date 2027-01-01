@@ -1,0 +1,179 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "cisco-asa-honeypot",
+  "kind": "sensor",
+  "title": "Cisco ASA",
+  "summary": "HTTP requests against an emulated Cisco ASA VPN portal, plus IKE on UDP 500",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "https",
+    "ike"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "url",
+        "path": "url",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "data",
+        "path": "data",
+        "label": "Request body",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers",
+        "path": "headers",
+        "label": "Headers",
+        "kind": "raw",
+        "meaning": "headers",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "proto",
+        "path": "proto",
+        "label": "proto",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "portal_requests",
+        "label": "portal requests",
+        "when": [
+          {
+            "field": "proto",
+            "is": [
+              "https"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "ike_exchanges",
+        "label": "IKE exchanges",
+        "when": [
+          {
+            "field": "proto",
+            "is": [
+              "ike"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path",
+              "url"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "portal_requests",
+          "ike_exchanges"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agents"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "data"
+            ],
+            "label": "Request body"
+          },
+          {
+            "of": [
+              "headers"
+            ],
+            "label": "Headers"
+          }
+        ]
+      }
+    ]
+  }
+}

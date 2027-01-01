@@ -1,0 +1,206 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "multipot",
+  "kind": "sensor",
+  "title": "Multipot",
+  "summary": "Low-interaction catch-all: the bytes a client sent before anything answered",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "vnc",
+    "pop3",
+    "imap",
+    "docker",
+    "elasticsearch",
+    "socks5",
+    "postgresql",
+    "redis",
+    "hl7",
+    "adb"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "proto",
+        "path": "proto",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "client",
+        "path": "client",
+        "label": "client",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "data",
+        "path": "data",
+        "label": "Captured bytes",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "shasum",
+        "path": "shasum",
+        "label": "Kept file (SHA-256)",
+        "kind": "checksum",
+        "meaning": "file_checksum",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "password",
+        "path": "password",
+        "label": "passwords",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [
+      {
+        "id": "handshakes",
+        "label": "handshakes",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "handshake"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "auth_attempts",
+        "label": "auth attempts",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "auth_attempt"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "sign_in"
+      },
+      {
+        "id": "commands",
+        "label": "commands",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "command",
+              "http_request"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "proto"
+            ],
+            "label": "protocol"
+          },
+          {
+            "of": [
+              "client"
+            ],
+            "label": "client"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "handshakes",
+          "auth_attempts",
+          "commands"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "proto"
+            ],
+            "label": "protocols"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "client"
+            ],
+            "label": "client banners"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "password"
+            ],
+            "label": "passwords"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "data"
+            ],
+            "label": "Captured bytes"
+          },
+          {
+            "of": [
+              "shasum"
+            ],
+            "label": "Kept file (SHA-256)"
+          }
+        ]
+      }
+    ]
+  }
+}

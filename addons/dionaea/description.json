@@ -1,0 +1,204 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "dionaea",
+  "kind": "sensor",
+  "title": "Dionaea",
+  "summary": "Service emulation: SMB, FTP, MSSQL, MySQL, SIP and PPTP exchanges, and the malware they drop",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "smb",
+    "sip",
+    "ftp",
+    "mssql",
+    "pptp",
+    "msrpc",
+    "mysql",
+    "mongodb",
+    "mqtt",
+    "printer",
+    "tftp",
+    "upnp"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "origin",
+        "path": "origin",
+        "label": "what",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "connection_protocol",
+        "path": "connection.protocol",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "ftp",
+        "path": "ftp",
+        "label": "Captured exchange",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "credentials",
+        "path": "credentials",
+        "label": "Captured exchange",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
+      },
+      {
+        "id": "file",
+        "path": "file",
+        "label": "Captured exchange",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "connection",
+        "path": "connection",
+        "label": "Captured exchange",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "canonical_user",
+        "path": "canonical_user",
+        "label": "usernames",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "smb_sessions",
+        "label": "SMB sessions",
+        "when": [
+          {
+            "field": "connection_protocol",
+            "is": [
+              "smbd"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "logins_tried",
+        "label": "logins tried",
+        "when": [
+          {
+            "field": "credentials",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "sign_in"
+      },
+      {
+        "id": "binaries_captured",
+        "label": "binaries captured",
+        "when": [
+          {
+            "field": "origin",
+            "is": [
+              "dionaea.download.complete.hash"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "download"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "origin"
+            ],
+            "label": "what"
+          },
+          {
+            "of": [
+              "connection_protocol"
+            ],
+            "label": "protocol"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "smb_sessions",
+          "logins_tried",
+          "binaries_captured"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "connection_protocol"
+            ],
+            "label": "services"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "canonical_user"
+            ],
+            "label": "usernames"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "origin"
+            ],
+            "label": "events"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "ftp",
+              "credentials",
+              "file",
+              "connection"
+            ],
+            "label": "Captured exchange"
+          }
+        ]
+      }
+    ]
+  }
+}

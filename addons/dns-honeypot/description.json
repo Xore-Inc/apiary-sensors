@@ -1,0 +1,169 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "dns-honeypot",
+  "kind": "sensor",
+  "title": "DNS honeypot",
+  "summary": "DNS: the names queried and the record types asked for",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "dns"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "query",
+        "path": "query",
+        "label": "query",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "qtype",
+        "path": "qtype",
+        "label": "type",
+        "kind": "text",
+        "meaning": "category",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "proto",
+        "path": "proto",
+        "label": "transport",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "rd",
+        "path": "rd",
+        "label": "recursion",
+        "kind": "flag",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "edns_profile",
+        "path": "edns_profile",
+        "label": "EDNS profiles",
+        "kind": "text",
+        "meaning": "category",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "queries",
+        "label": "queries",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "query"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "request"
+      },
+      {
+        "id": "any_queries_amplification",
+        "label": "ANY queries (amplification)",
+        "when": [
+          {
+            "field": "qtype",
+            "is": [
+              "255"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "query"
+            ],
+            "label": "query"
+          },
+          {
+            "of": [
+              "qtype"
+            ],
+            "label": "type"
+          },
+          {
+            "of": [
+              "proto"
+            ],
+            "label": "transport"
+          },
+          {
+            "of": [
+              "rd"
+            ],
+            "label": "recursion"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "queries",
+          "any_queries_amplification"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "query"
+            ],
+            "label": "names"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "qtype"
+            ],
+            "label": "record types"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "edns_profile"
+            ],
+            "label": "EDNS profiles"
+          }
+        ]
+      }
+    ]
+  }
+}

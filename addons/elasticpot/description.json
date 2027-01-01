@@ -1,0 +1,135 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "elasticpot",
+  "kind": "sensor",
+  "title": "Elasticpot",
+  "summary": "Elasticsearch emulation: the queries and URLs attackers sent",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "http"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "url",
+        "path": "url",
+        "label": "url",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "eventid",
+        "path": "eventid",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "request",
+        "path": "request",
+        "label": "Request",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "message",
+        "path": "message",
+        "label": "What the sensor recorded",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "recon_requests",
+        "label": "recon requests",
+        "when": [
+          {
+            "field": "eventid",
+            "is": [
+              "elasticpot.recon"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "attacks",
+        "label": "attacks",
+        "when": [
+          {
+            "field": "eventid",
+            "is": [
+              "elasticpot.attack"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "url"
+            ],
+            "label": "url"
+          },
+          {
+            "of": [
+              "eventid"
+            ],
+            "label": "event"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "recon_requests",
+          "attacks"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "url"
+            ],
+            "label": "URLs"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "request"
+            ],
+            "label": "Request"
+          },
+          {
+            "of": [
+              "message"
+            ],
+            "label": "What the sensor recorded"
+          }
+        ]
+      }
+    ]
+  }
+}

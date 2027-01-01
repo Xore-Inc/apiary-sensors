@@ -1,0 +1,142 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "dicompot",
+  "kind": "sensor",
+  "title": "DICOMpot",
+  "summary": "DICOM: which application entities tried to talk to the emulated imaging node",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "dicom"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "calling_ae",
+        "path": "calling_ae",
+        "label": "calling AE",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "called_ae",
+        "path": "called_ae",
+        "label": "called AE",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "associations",
+        "label": "associations",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "associate"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "queries_c_find",
+        "label": "queries (C-FIND)",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "c_find"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "read"
+      },
+      {
+        "id": "stores_c_store",
+        "label": "stores (C-STORE)",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "c_store"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "upload"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "calling_ae"
+            ],
+            "label": "calling AE"
+          },
+          {
+            "of": [
+              "called_ae"
+            ],
+            "label": "called AE"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "associations",
+          "queries_c_find",
+          "stores_c_store"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "operations"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "calling_ae"
+            ],
+            "label": "calling AEs"
+          }
+        ]
+      }
+    ]
+  }
+}

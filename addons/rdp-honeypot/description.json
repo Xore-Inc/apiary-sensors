@@ -1,0 +1,154 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "rdp-honeypot",
+  "kind": "sensor",
+  "title": "RDP honeypot",
+  "summary": "RDP: the first connection request, with the name the client claimed in its mstshash cookie (if any) and the security protocols it asked for; the sensor closes before any authentication",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "rdp"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "canonical_user",
+        "path": "canonical_user",
+        "label": "Claimed name",
+        "kind": "text",
+        "meaning": "claimed_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "username",
+        "path": "username",
+        "label": "Claimed name",
+        "kind": "text",
+        "meaning": "claimed_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "requested_protocols",
+        "path": "requested_protocols",
+        "label": "requested protocols",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "data",
+        "path": "data",
+        "label": "Captured exchange",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "rdp_connections",
+        "label": "RDP connections",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "connect"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "cookies_with_a_name",
+        "label": "cookies with a name",
+        "when": [
+          {
+            "field": "username",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "canonical_user",
+              "username"
+            ],
+            "label": "claimed name (mstshash cookie)"
+          },
+          {
+            "of": [
+              "requested_protocols"
+            ],
+            "label": "requested protocols"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "rdp_connections",
+          "cookies_with_a_name"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "username"
+            ],
+            "label": "names claimed in the cookie"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "requested_protocols"
+            ],
+            "label": "requested protocols"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "data"
+            ],
+            "label": "Captured exchange"
+          }
+        ]
+      }
+    ]
+  }
+}

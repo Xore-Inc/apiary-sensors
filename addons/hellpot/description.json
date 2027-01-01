@@ -1,0 +1,181 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "hellpot",
+  "kind": "sensor",
+  "title": "HellPot",
+  "summary": "Tarpit: how long a crawler stayed and how many bytes it swallowed",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "http"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "url",
+        "path": "URL",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "bytes",
+        "path": "BYTES",
+        "label": "bytes sent",
+        "kind": "number",
+        "meaning": "bytes_out",
+        "seen_by": "viewer",
+        "unit": "bytes",
+        "adds_up": true
+      },
+      {
+        "id": "duration",
+        "path": "DURATION",
+        "label": "held for",
+        "kind": "number",
+        "meaning": "duration",
+        "seen_by": "viewer",
+        "unit": "seconds",
+        "adds_up": true
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "useragent",
+        "path": "USERAGENT",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "message",
+        "path": "message",
+        "label": "What the sensor recorded",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "crawlers_trapped",
+        "label": "crawlers trapped",
+        "when": [
+          {
+            "field": "message",
+            "is": [
+              "NEW"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "sessions_ended",
+        "label": "sessions ended",
+        "when": [
+          {
+            "field": "bytes",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path",
+              "url"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "bytes"
+            ],
+            "label": "bytes sent"
+          },
+          {
+            "of": [
+              "duration"
+            ],
+            "label": "held for"
+          },
+          {
+            "of": [
+              "user_agent",
+              "useragent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "crawlers_trapped",
+          "sessions_ended"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agents"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "message"
+            ],
+            "label": "What the sensor recorded"
+          }
+        ]
+      }
+    ]
+  }
+}

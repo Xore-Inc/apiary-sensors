@@ -1,0 +1,130 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "sonicwall-sma-honeypot",
+  "kind": "sensor",
+  "title": "SonicWall SMA",
+  "summary": "HTTP requests against an emulated SonicWall SMA1000 appliance and its management console relay",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "https"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers",
+        "path": "headers",
+        "label": "Headers",
+        "kind": "raw",
+        "meaning": "headers",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "requests",
+        "label": "requests",
+        "when": [
+          {
+            "field": "path",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "requests"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agents"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "headers"
+            ],
+            "label": "Headers"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,288 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "camera",
+  "kind": "sensor",
+  "title": "Network camera",
+  "summary": "Camera: the ONVIF operations asked for, the RTSP requests, and how much media each play sent",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "rtsp",
+    "onvif"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "method",
+        "path": "method",
+        "label": "method",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "operation",
+        "path": "operation",
+        "label": "operation",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "status",
+        "path": "status",
+        "label": "status",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "username",
+        "path": "username",
+        "label": "user",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "media_bytes",
+        "path": "media_bytes",
+        "label": "media bytes sent",
+        "kind": "number",
+        "meaning": "bytes_out",
+        "seen_by": "viewer",
+        "unit": "bytes",
+        "adds_up": true
+      },
+      {
+        "id": "receiver_reports",
+        "path": "receiver_reports",
+        "label": "receiver reports",
+        "kind": "number",
+        "meaning": "other",
+        "seen_by": "viewer",
+        "unit": "none",
+        "adds_up": true
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "client programs",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "path",
+        "path": "path",
+        "label": "paths asked for",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "stream_addresses_handed_out",
+        "label": "stream addresses handed out",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "stream_uri"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "streams_described",
+        "label": "streams described",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "describe"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "plays_started",
+        "label": "plays started",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "play"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "plays_that_sent_pictures",
+        "label": "plays that sent pictures",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "media"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "still_pictures_sent",
+        "label": "still pictures sent",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "snapshot"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "read"
+      },
+      {
+        "id": "changes_refused",
+        "label": "changes refused",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "write_attempt"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "write"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "method"
+            ],
+            "label": "method"
+          },
+          {
+            "of": [
+              "operation"
+            ],
+            "label": "operation"
+          },
+          {
+            "of": [
+              "status"
+            ],
+            "label": "status"
+          },
+          {
+            "of": [
+              "username"
+            ],
+            "label": "user"
+          },
+          {
+            "of": [
+              "media_bytes"
+            ],
+            "label": "media bytes sent"
+          },
+          {
+            "of": [
+              "receiver_reports"
+            ],
+            "label": "receiver reports"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "stream_addresses_handed_out",
+          "streams_described",
+          "plays_started",
+          "plays_that_sent_pictures",
+          "still_pictures_sent",
+          "changes_refused"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "operation"
+            ],
+            "label": "ONVIF operations"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "client programs"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "username"
+            ],
+            "label": "user names"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths asked for"
+          }
+        ]
+      }
+    ]
+  }
+}

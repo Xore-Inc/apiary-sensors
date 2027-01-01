@@ -1,0 +1,98 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "conpot-iec104",
+  "kind": "sensor",
+  "title": "Conpot",
+  "summary": "IEC 60870-5-104 substation emulation: telecontrol start/stop and interrogation commands",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "iec104"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "protocol",
+        "path": "protocol",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event_type",
+        "path": "event_type",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "connections",
+        "label": "connections",
+        "when": [
+          {
+            "field": "event_type",
+            "is": [
+              "NEW_CONNECTION"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocol"
+          },
+          {
+            "of": [
+              "event_type"
+            ],
+            "label": "event"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "connections"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocols"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "event_type"
+            ],
+            "label": "requests"
+          }
+        ]
+      }
+    ]
+  }
+}

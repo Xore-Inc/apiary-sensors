@@ -1,0 +1,9 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "cowrie-2",
+  "kind": "sensor",
+  "title": "cowrie-2",
+  "summary": "Telnet decoy: a second machine from cowrie's image, described by a private folder of the installation.",
+  "translated_from": "apiary.addon/v1",
+  "recorded_as": "cowrie"
+}

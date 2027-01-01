@@ -1,0 +1,161 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "dnp3",
+  "kind": "sensor",
+  "title": "DNP3",
+  "summary": "DNP3: the function codes requested against the emulated outstation",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "dnp3"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "function",
+        "path": "function",
+        "label": "function",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "app_function",
+        "path": "app_function",
+        "label": "application function",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "frame_hex",
+        "path": "frame_hex",
+        "label": "Raw frame",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer",
+        "encoding": "hex"
+      }
+    ],
+    "events": [
+      {
+        "id": "frames",
+        "label": "frames",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "frame"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "malformed_frames",
+        "label": "malformed frames",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "malformed_frame"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "operate_commands",
+        "label": "operate commands",
+        "when": [
+          {
+            "field": "app_function",
+            "contains": "operate"
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "function"
+            ],
+            "label": "function"
+          },
+          {
+            "of": [
+              "app_function"
+            ],
+            "label": "application function"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "frames",
+          "malformed_frames",
+          "operate_commands"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "function"
+            ],
+            "label": "link functions"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "app_function"
+            ],
+            "label": "application functions"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "frame_hex"
+            ],
+            "label": "Raw frame"
+          }
+        ]
+      }
+    ]
+  }
+}

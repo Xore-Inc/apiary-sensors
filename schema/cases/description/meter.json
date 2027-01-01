@@ -1,0 +1,419 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "example-meter",
+  "kind": "sensor",
+  "title": "Example meter",
+  "summary": "An invented heat meter: who read it, who changed it, and what it answered",
+  "version": "1.0",
+  "protocols": [
+    "example-meter"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "time",
+        "path": "time",
+        "label": "time",
+        "kind": "time",
+        "meaning": "event_time",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "session",
+        "path": "session",
+        "label": "visit",
+        "kind": "text",
+        "meaning": "session",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "src_ip",
+        "path": "src_ip",
+        "label": "visitor",
+        "kind": "address",
+        "meaning": "source_address",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "src_port",
+        "path": "src_port",
+        "label": "visitor's port",
+        "kind": "text",
+        "meaning": "source_port",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user",
+        "path": "user",
+        "label": "user",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "password",
+        "path": "password",
+        "label": "password",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
+      },
+      {
+        "id": "register",
+        "path": "request.register",
+        "label": "register",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "answer",
+        "path": "answer",
+        "label": "answer",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "temperature",
+        "path": "temperature",
+        "label": "temperature",
+        "kind": "number",
+        "meaning": "other",
+        "seen_by": "viewer",
+        "unit": "other",
+        "unit_label": "°C",
+        "adds_up": false
+      },
+      {
+        "id": "sent",
+        "path": "bytes.sent",
+        "label": "bytes sent",
+        "kind": "number",
+        "meaning": "bytes_out",
+        "seen_by": "viewer",
+        "unit": "bytes",
+        "adds_up": true
+      },
+      {
+        "id": "held",
+        "path": "held_ms",
+        "label": "held for",
+        "kind": "number",
+        "meaning": "duration",
+        "seen_by": "viewer",
+        "unit": "milliseconds",
+        "adds_up": true
+      },
+      {
+        "id": "repeated",
+        "path": "repeated",
+        "label": "asked again",
+        "kind": "flag",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "frame",
+        "path": "frame",
+        "label": "request as received",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer",
+        "encoding": "hex"
+      },
+      {
+        "id": "note",
+        "path": "note",
+        "label": "note left on the display",
+        "kind": "raw",
+        "meaning": "message",
+        "seen_by": "admin"
+      },
+      {
+        "id": "firmware",
+        "path": "firmware_sha256",
+        "label": "firmware sent in",
+        "kind": "checksum",
+        "meaning": "file_checksum",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "firmware_from",
+        "path": "firmware_from",
+        "label": "fetched from",
+        "kind": "link",
+        "meaning": "object",
+        "seen_by": "viewer",
+        "outside_lookup": false
+      },
+      {
+        "id": "client",
+        "path": "client",
+        "label": "client fingerprint",
+        "kind": "fingerprint",
+        "meaning": "client_fingerprint",
+        "seen_by": "viewer",
+        "method": "ja4"
+      }
+    ],
+    "events": [
+      {
+        "id": "sign_ins",
+        "label": "sign-ins",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "login"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "sign_in",
+        "roles": {
+          "account": "user",
+          "secret": "password"
+        }
+      },
+      {
+        "id": "reads",
+        "label": "registers read",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "read"
+            ]
+          },
+          {
+            "field": "answer",
+            "is_not": [
+              "denied"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "read",
+        "outcome": "succeeded",
+        "roles": {
+          "object": "register"
+        }
+      },
+      {
+        "id": "large_answers",
+        "label": "answers of 10 degrees",
+        "when": [
+          {
+            "field": "temperature",
+            "is": [
+              "10"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "firmware_sent",
+        "label": "firmware sent in",
+        "when": [
+          {
+            "field": "firmware",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "upload",
+        "roles": {
+          "file": "firmware",
+          "from": "firmware_from"
+        }
+      },
+      {
+        "id": "restarts",
+        "label": "restarts",
+        "when": [
+          {
+            "field": "event",
+            "contains": "restart"
+          }
+        ],
+        "by": "sensor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "register",
+              "user"
+            ],
+            "label": "what"
+          },
+          {
+            "of": [
+              "temperature"
+            ],
+            "label": "temperature"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "sign_ins",
+          "reads"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "label": "Traffic",
+        "columns": [
+          {
+            "of": [
+              "sent"
+            ],
+            "label": "bytes sent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "register"
+            ],
+            "label": "registers"
+          }
+        ]
+      },
+      {
+        "place": "page",
+        "show": "lines",
+        "label": "Temperature",
+        "columns": [
+          {
+            "of": [
+              "temperature"
+            ],
+            "label": "temperature"
+          }
+        ]
+      },
+      {
+        "place": "page",
+        "show": "timeline",
+        "events": [
+          "sign_ins",
+          "firmware_sent"
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "frame"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "note"
+            ],
+            "label": "note"
+          }
+        ]
+      }
+    ]
+  },
+  "settings": [
+    {
+      "id": "start_temperature",
+      "label": "Temperature at the start",
+      "effect": "The value the meter shows after a start.",
+      "kind": "number",
+      "sets": "START_TEMPERATURE",
+      "default": 42,
+      "unit": "other",
+      "unit_label": "°C",
+      "min": -20,
+      "max": 120
+    },
+    {
+      "id": "place_name",
+      "label": "Name of the place",
+      "effect": "Shown on the meter's first screen.",
+      "kind": "text",
+      "sets": "PLACE_NAME",
+      "default": "Boiler house 2",
+      "max_length": 40
+    },
+    {
+      "id": "read_only",
+      "label": "Read only",
+      "effect": "Changes are refused instead of accepted.",
+      "kind": "flag",
+      "sets": "READ_ONLY",
+      "default": true
+    },
+    {
+      "id": "model",
+      "label": "Model",
+      "effect": "The model number it answers with.",
+      "kind": "choice",
+      "sets": "MODEL",
+      "default": "m-10",
+      "choices": [
+        {
+          "value": "m-2",
+          "label": "M 2"
+        },
+        {
+          "value": "m-10",
+          "label": "M 10"
+        }
+      ]
+    },
+    {
+      "id": "service_code",
+      "label": "Service code",
+      "effect": "Opens the service menu.",
+      "kind": "secret",
+      "sets": "example_meter_service_code"
+    }
+  ],
+  "needs": {
+    "parts": [
+      [
+        "example-relay",
+        "example-gateway"
+      ]
+    ],
+    "disk_mib": 512
+  }
+}

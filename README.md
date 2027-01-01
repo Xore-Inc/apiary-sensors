@@ -7,6 +7,7 @@ folder under `addons/` with its manifest, code, Swarm stack and tests.
 |---|---|
 | [`addons/`](docs/addons/INVENTORY.md) | the sensors, one folder each |
 | [`docs/addons/EXAMPLE.md`](docs/addons/EXAMPLE.md) | how to add, change, deploy and roll back one |
+| [`docs/addons/DESCRIPTION.md`](docs/addons/DESCRIPTION.md) | how an add-on describes its data, version 2, and the rules for readers |
 | [`docs/SENSORS.md`](docs/SENSORS.md) | what each sensor imitates and records |
 | [`personas/`](docs/personas/README.md) | the fictional organisations the sensors belong to |
 | `tools/`, `schema/` | the `apiary addon` tool, its schema and the tests |

@@ -1,0 +1,269 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "opcua",
+  "kind": "sensor",
+  "title": "OPC UA server",
+  "summary": "OPC UA: who asked which service, which nodes were browsed or read, and what was tried against them",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "opcua"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "operation",
+        "path": "operation",
+        "label": "service",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "status",
+        "path": "status",
+        "label": "status",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "items",
+        "path": "items",
+        "label": "items",
+        "kind": "number",
+        "meaning": "other",
+        "seen_by": "viewer",
+        "unit": "none",
+        "adds_up": true
+      },
+      {
+        "id": "results_bad",
+        "path": "results_bad",
+        "label": "bad items",
+        "kind": "number",
+        "meaning": "other",
+        "seen_by": "viewer",
+        "unit": "none",
+        "adds_up": true
+      },
+      {
+        "id": "node_ids",
+        "path": "node_ids",
+        "label": "nodes",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "application_uri",
+        "path": "application_uri",
+        "label": "client",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "username",
+        "path": "username",
+        "label": "user",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "item_status",
+        "path": "item_status",
+        "label": "item status",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "requests",
+        "label": "requests",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "opcua_request"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "request"
+      },
+      {
+        "id": "answered",
+        "label": "answered",
+        "when": [
+          {
+            "field": "status",
+            "is": [
+              "Good"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "refused",
+        "label": "refused",
+        "when": [
+          {
+            "field": "status",
+            "is": [
+              "BadServiceUnsupported",
+              "BadUserAccessDenied",
+              "BadIdentityTokenRejected",
+              "BadTooManyOperations",
+              "BadTooManySessions",
+              "BadResponseTooLarge"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "items_denied_or_unknown",
+        "label": "items denied or unknown",
+        "when": [
+          {
+            "field": "item_status",
+            "is": [
+              "BadUserAccessDenied",
+              "BadNodeIdUnknown"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "operation"
+            ],
+            "label": "service"
+          },
+          {
+            "of": [
+              "status"
+            ],
+            "label": "status"
+          },
+          {
+            "of": [
+              "items"
+            ],
+            "label": "items"
+          },
+          {
+            "of": [
+              "results_bad"
+            ],
+            "label": "bad items"
+          },
+          {
+            "of": [
+              "node_ids"
+            ],
+            "label": "nodes"
+          },
+          {
+            "of": [
+              "application_uri"
+            ],
+            "label": "client"
+          },
+          {
+            "of": [
+              "username"
+            ],
+            "label": "user"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "requests",
+          "answered",
+          "refused",
+          "items_denied_or_unknown"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "operation"
+            ],
+            "label": "services asked for"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "application_uri"
+            ],
+            "label": "client programs"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "node_ids"
+            ],
+            "label": "nodes asked for"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "username"
+            ],
+            "label": "user names"
+          }
+        ]
+      }
+    ]
+  }
+}

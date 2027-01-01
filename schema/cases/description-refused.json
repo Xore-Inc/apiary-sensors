@@ -1,0 +1,685 @@
+[
+ {
+  "why": "not JSON",
+  "says": "not JSON",
+  "raw": "apiVersion: apiary.addon/v2\n"
+ },
+ {
+  "why": "more than one document",
+  "says": "not JSON",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\"}{}"
+ },
+ {
+  "why": "a list",
+  "says": "not an object",
+  "raw": "[]"
+ },
+ {
+  "why": "a key given twice",
+  "says": "key given twice",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"kind\":\"sensor\"}"
+ },
+ {
+  "why": "a key given twice, once in another spelling",
+  "says": "key given twice",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"k\\u0069nd\":\"sensor\"}"
+ },
+ {
+  "why": "a number with a decimal point",
+  "says": "only whole numbers",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"needs\":{\"disk_mib\":1.5}}"
+ },
+ {
+  "why": "a number with an exponent",
+  "says": "only whole numbers",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"needs\":{\"disk_mib\":1e2}}"
+ },
+ {
+  "why": "not a number",
+  "says": "only whole numbers",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"needs\":{\"disk_mib\":NaN}}"
+ },
+ {
+  "why": "a number some readers round",
+  "says": "a number outside",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"needs\":{\"disk_mib\":9007199254740993}}"
+ },
+ {
+  "why": "half a character",
+  "says": "a control character",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"version\":\"\\ud800\"}"
+ },
+ {
+  "why": "nested too deep",
+  "says": "nested deeper",
+  "raw": "{\"apiVersion\":\"apiary.addon/v2\",\"name\":\"a-b\",\"kind\":\"block\",\"title\":\"t\",\"summary\":\"s\",\"needs\":[[[[[[[[[[[[[]]]]]]]]]]]]]}"
+ },
+ {
+  "why": "the version before",
+  "says": "apiVersion",
+  "of": "meter.json",
+  "set": {
+   "/apiVersion": "apiary.addon/v1"
+  }
+ },
+ {
+  "why": "a version that does not exist yet",
+  "says": "apiVersion",
+  "of": "meter.json",
+  "set": {
+   "/apiVersion": "apiary.addon/v3"
+  }
+ },
+ {
+  "why": "a later minor version: it may hold a restriction this reader would skip",
+  "says": "apiVersion",
+  "of": "meter.json",
+  "set": {
+   "/apiVersion": "apiary.addon/v2.1"
+  }
+ },
+ {
+  "why": "no version",
+  "says": "apiVersion",
+  "of": "meter.json",
+  "remove": [
+   "/apiVersion"
+  ]
+ },
+ {
+  "why": "a line break after the name",
+  "says": "a control character",
+  "of": "meter.json",
+  "set": {
+   "/name": "example-meter\n"
+  }
+ },
+ {
+  "why": "an invisible character that turns the reading direction",
+  "says": "title",
+  "of": "meter.json",
+  "set": {
+   "/title": "meter\u202egpj"
+  }
+ },
+ {
+  "why": "markup in a label",
+  "says": "data/events/0/label",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/label": "<b>sign-ins</b>"
+  }
+ },
+ {
+  "why": "an address in a text",
+  "says": "summary",
+  "of": "meter.json",
+  "set": {
+   "/summary": "More at https://meter.example/"
+  }
+ },
+ {
+  "why": "a label of 101 characters",
+  "says": "title",
+  "of": "meter.json",
+  "set": {
+   "/title": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+  }
+ },
+ {
+  "why": "a name with a capital letter",
+  "says": "name",
+  "of": "meter.json",
+  "set": {
+   "/name": "Meter"
+  }
+ },
+ {
+  "why": "an unknown key at the top",
+  "says": "unexpected",
+  "of": "meter.json",
+  "set": {
+   "/licence": "example"
+  }
+ },
+ {
+  "why": "an unknown key in a field",
+  "says": "unexpected",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/0/colour": "red"
+  }
+ },
+ {
+  "why": "an unknown key in a condition",
+  "says": "unexpected",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/when/0/script": "1"
+  }
+ },
+ {
+  "why": "how it is started, which is not part of this",
+  "says": "unexpected",
+  "of": "meter.json",
+  "set": {
+   "/image": "registry.example/meter@sha256:00"
+  }
+ },
+ {
+  "why": "no data, and nothing said about it",
+  "says": "description",
+  "of": "meter.json",
+  "remove": [
+   "/data"
+  ]
+ },
+ {
+  "why": "its own data and somebody else's",
+  "says": "description",
+  "of": "meter.json",
+  "set": {
+   "/recorded_as": "example-other"
+  }
+ },
+ {
+  "why": "a block that says it records nothing: only sensors are asked",
+  "says": "False schema",
+  "of": "block.json",
+  "set": {
+   "/records_nothing": true
+  }
+ },
+ {
+  "why": "a sensor that does not say where the time stands",
+  "says": "data/fields",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/0/meaning": "other"
+  }
+ },
+ {
+  "why": "a sensor that does not say where the visitor's address stands",
+  "says": "data/fields",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/3/meaning": "other"
+  }
+ },
+ {
+  "why": "nobody says who may see a field",
+  "says": "seen_by",
+  "of": "meter.json",
+  "remove": [
+   "/data/fields/1/seen_by"
+  ]
+ },
+ {
+  "why": "a group of people that does not exist",
+  "says": "everyone",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/1/seen_by": "everyone"
+  }
+ },
+ {
+  "why": "a password everybody sees",
+  "says": "data/fields/6/seen_by",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/6/seen_by": "viewer"
+  }
+ },
+ {
+  "why": "a message everybody sees",
+  "says": "data/fields/14/seen_by",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/14/seen_by": "viewer"
+  }
+ },
+ {
+  "why": "a password called plain text",
+  "says": "data/fields/6/meaning",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/6/kind": "text",
+   "/data/fields/6/seen_by": "viewer"
+  }
+ },
+ {
+  "why": "a kind that does not exist",
+  "says": "data/fields/1/kind",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/1/kind": "html"
+  }
+ },
+ {
+  "why": "a meaning that is not on the list",
+  "says": "data/fields/1/meaning",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/1/meaning": "severity"
+  }
+ },
+ {
+  "why": "a meaning that does not go with the kind",
+  "says": "data/fields/2/meaning",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/2/meaning": "source_address"
+  }
+ },
+ {
+  "why": "a number without a unit",
+  "says": "unit",
+  "of": "meter.json",
+  "remove": [
+   "/data/fields/10/unit"
+  ]
+ },
+ {
+  "why": "a number that does not say whether it adds up",
+  "says": "adds_up",
+  "of": "meter.json",
+  "remove": [
+   "/data/fields/9/adds_up"
+  ]
+ },
+ {
+  "why": "a unit of its own without a name",
+  "says": "unit_label",
+  "of": "meter.json",
+  "remove": [
+   "/data/fields/9/unit_label"
+  ]
+ },
+ {
+  "why": "bytes measured in seconds",
+  "says": "data/fields/10/unit",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/10/unit": "seconds"
+  }
+ },
+ {
+  "why": "a unit on a text",
+  "says": "False schema",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/1/unit": "bytes"
+  }
+ },
+ {
+  "why": "a fingerprint that does not say how it was made",
+  "says": "data/fields/17",
+  "of": "meter.json",
+  "remove": [
+   "/data/fields/17/method"
+  ]
+ },
+ {
+  "why": "a look-up asked for: a field can only forbid it",
+  "says": "data/fields/16/outside_lookup",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/16/outside_lookup": true
+  }
+ },
+ {
+  "why": "a path that leaves the record",
+  "says": "data/fields/7/path",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/7/path": "request..register"
+  }
+ },
+ {
+  "why": "a path with a placeholder",
+  "says": "data/fields/7/path",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/7/path": "request.*"
+  }
+ },
+ {
+  "why": "two fields with one id",
+  "says": "id event twice",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/2/id": "event"
+  }
+ },
+ {
+  "why": "two fields at one path",
+  "says": "path event twice",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/2/path": "event"
+  }
+ },
+ {
+  "why": "two visitors' addresses",
+  "says": "more than one field means source_address",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/16/kind": "address",
+   "/data/fields/16/meaning": "source_address"
+  }
+ },
+ {
+  "why": "two groups with one id",
+  "says": "id reads twice",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/id": "reads"
+  }
+ },
+ {
+  "why": "a group without a condition",
+  "says": "data/events/0/when",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/when": []
+  }
+ },
+ {
+  "why": "a condition on a field nobody described",
+  "says": "no field door",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/when/0/field": "door"
+  }
+ },
+ {
+  "why": "a condition without a comparison",
+  "says": "data/events/0/when/0",
+  "of": "meter.json",
+  "remove": [
+   "/data/events/0/when/0/is"
+  ]
+ },
+ {
+  "why": "two comparisons in one condition",
+  "says": "data/events/0/when/0",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/when/0/present": true
+  }
+ },
+ {
+  "why": "a condition on absence by way of present",
+  "says": "present",
+  "of": "meter.json",
+  "set": {
+   "/data/events/3/when/0/present": false
+  }
+ },
+ {
+  "why": "a number where a text belongs: values are compared as text",
+  "says": "10",
+  "of": "meter.json",
+  "set": {
+   "/data/events/2/when/0/is": [
+    10
+   ]
+  }
+ },
+ {
+  "why": "a number written in two ways",
+  "says": "whole numbers",
+  "of": "meter.json",
+  "set": {
+   "/data/events/2/when/0/is": [
+    "010"
+   ]
+  }
+ },
+ {
+  "why": "a password written into a condition",
+  "says": "only its presence",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/when/0": {
+    "field": "password",
+    "is": [
+     "12345"
+    ]
+   }
+  }
+ },
+ {
+  "why": "a search in the bytes of a request",
+  "says": "nothing can be searched",
+  "of": "meter.json",
+  "set": {
+   "/data/events/4/when/0": {
+    "field": "frame",
+    "contains": "c0ffee"
+   }
+  }
+ },
+ {
+  "why": "a search for two letters",
+  "says": "data/events/4/when/0/contains",
+  "of": "meter.json",
+  "set": {
+   "/data/events/4/when/0/contains": "re"
+  }
+ },
+ {
+  "why": "a flag that is neither",
+  "says": "true or false",
+  "of": "meter.json",
+  "set": {
+   "/data/events/4/when/0": {
+    "field": "repeated",
+    "is": [
+     "yes"
+    ]
+   }
+  }
+ },
+ {
+  "why": "an action that is not on the list",
+  "says": "data/events/0/action",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/action": "attack"
+  }
+ },
+ {
+  "why": "a severity: the platform judges, not the add-on",
+  "says": "unexpected",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/severity": "high"
+  }
+ },
+ {
+  "why": "a part that is not on the list",
+  "says": "unexpected",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/roles/victim": "user"
+  }
+ },
+ {
+  "why": "a password in the part of the account",
+  "says": "cannot be the account",
+  "of": "meter.json",
+  "set": {
+   "/data/events/0/roles/account": "password"
+  }
+ },
+ {
+  "why": "a part played by a field nobody described",
+  "says": "no field door",
+  "of": "meter.json",
+  "set": {
+   "/data/events/1/roles/object": "door"
+  }
+ },
+ {
+  "why": "a view of a field nobody described",
+  "says": "no field door",
+  "of": "meter.json",
+  "set": {
+   "/data/views/0/columns/0/of": [
+    "door"
+   ]
+  }
+ },
+ {
+  "why": "a view of a group nobody described",
+  "says": "no event doors",
+  "of": "meter.json",
+  "set": {
+   "/data/views/1/events": [
+    "doors"
+   ]
+  }
+ },
+ {
+  "why": "a view with nothing in it",
+  "says": "data/views/1",
+  "of": "meter.json",
+  "remove": [
+   "/data/views/1/events"
+  ]
+ },
+ {
+  "why": "a drawing that does not exist",
+  "says": "data/views/0/show",
+  "of": "meter.json",
+  "set": {
+   "/data/views/0/show": "html"
+  }
+ },
+ {
+  "why": "a sum of temperatures",
+  "says": "does not add up",
+  "of": "meter.json",
+  "set": {
+   "/data/views/2/columns/0/of": [
+    "temperature"
+   ]
+  }
+ },
+ {
+  "why": "a line drawn from words",
+  "says": "are drawn from numbers",
+  "of": "meter.json",
+  "set": {
+   "/data/views/4/columns/0/of": [
+    "event"
+   ]
+  }
+ },
+ {
+  "why": "a map of something that is no address",
+  "says": "a map is drawn",
+  "of": "meter.json",
+  "set": {
+   "/data/views/3/show": "map"
+  }
+ },
+ {
+  "why": "two tables for one list",
+  "says": "more than one list",
+  "of": "meter.json",
+  "set": {
+   "/data/views/3/place": "list",
+   "/data/views/3/show": "table"
+  }
+ },
+ {
+  "why": "a setting for the search path of programs",
+  "says": "settings/2/sets",
+  "of": "meter.json",
+  "set": {
+   "/settings/2/sets": "PATH"
+  }
+ },
+ {
+  "why": "a setting for what is loaded into the program",
+  "says": "settings/2/sets",
+  "of": "meter.json",
+  "set": {
+   "/settings/2/sets": "LD_PRELOAD"
+  }
+ },
+ {
+  "why": "a password kept in a variable",
+  "says": "settings/1/sets",
+  "of": "meter.json",
+  "set": {
+   "/settings/1/sets": "METER_PASSWORD"
+  }
+ },
+ {
+  "why": "a secret with a value in this file",
+  "says": "False schema",
+  "of": "meter.json",
+  "set": {
+   "/settings/4/default": "0000"
+  }
+ },
+ {
+  "why": "a default outside its limits",
+  "says": "not in order",
+  "of": "meter.json",
+  "set": {
+   "/settings/0/default": 121
+  }
+ },
+ {
+  "why": "a default that is not one of the choices",
+  "says": "not one of the choices",
+  "of": "meter.json",
+  "set": {
+   "/settings/3/default": "m-3"
+  }
+ },
+ {
+  "why": "a default longer than allowed",
+  "says": "longer than max_length",
+  "of": "meter.json",
+  "set": {
+   "/settings/1/max_length": 5
+  }
+ },
+ {
+  "why": "a number setting without limits",
+  "says": "max",
+  "of": "meter.json",
+  "remove": [
+   "/settings/0/max"
+  ]
+ },
+ {
+  "why": "two settings for one variable",
+  "says": "sets MODEL twice",
+  "of": "meter.json",
+  "set": {
+   "/settings/1/sets": "MODEL"
+  }
+ },
+ {
+  "why": "an add-on that needs itself",
+  "says": "cannot need itself",
+  "of": "meter.json",
+  "set": {
+   "/needs/parts/0/0": "example-meter"
+  }
+ },
+ {
+  "why": "recorded under its own name",
+  "says": "its own name",
+  "of": "second-machine.json",
+  "set": {
+   "/recorded_as": "example-meter-2"
+  }
+ }
+]

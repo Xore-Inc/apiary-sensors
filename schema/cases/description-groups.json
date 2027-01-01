@@ -1,0 +1,184 @@
+{
+ "of": "meter.json",
+ "records": [
+  {
+   "why": "one value",
+   "record": {
+    "event": "login"
+   },
+   "groups": [
+    "sign_ins"
+   ]
+  },
+  {
+   "why": "case counts",
+   "record": {
+    "event": "Login"
+   },
+   "groups": []
+  },
+  {
+   "why": "the whole value, not a part of it",
+   "record": {
+    "event": "login2"
+   },
+   "groups": []
+  },
+  {
+   "why": "is_not also holds when the value is missing",
+   "record": {
+    "event": "read"
+   },
+   "groups": [
+    "reads"
+   ]
+  },
+  {
+   "why": "every condition has to hold",
+   "record": {
+    "event": "read",
+    "answer": "denied"
+   },
+   "groups": []
+  },
+  {
+   "why": "10 is 10",
+   "record": {
+    "temperature": 10
+   },
+   "groups": [
+    "large_answers"
+   ]
+  },
+  {
+   "why": "2 is not 10, and no order of letters makes it so",
+   "record": {
+    "temperature": 2
+   },
+   "groups": []
+  },
+  {
+   "why": "100 only begins like 10",
+   "record": {
+    "temperature": 100
+   },
+   "groups": []
+  },
+  {
+   "why": "a number a sensor wrote as text",
+   "record": {
+    "temperature": "10"
+   },
+   "groups": [
+    "large_answers"
+   ]
+  },
+  {
+   "why": "10.0 is the whole number 10",
+   "record": {
+    "temperature": 10.0
+   },
+   "groups": [
+    "large_answers"
+   ]
+  },
+  {
+   "why": "10.5 is not",
+   "record": {
+    "temperature": 10.5
+   },
+   "groups": []
+  },
+  {
+   "why": "any one value of a list",
+   "record": {
+    "event": [
+     "hello",
+     "login"
+    ]
+   },
+   "groups": [
+    "sign_ins"
+   ]
+  },
+  {
+   "why": "is_not fails when one value of a list is named",
+   "record": {
+    "event": "read",
+    "answer": [
+     "ok",
+     "denied"
+    ]
+   },
+   "groups": []
+  },
+  {
+   "why": "an empty text is not there",
+   "record": {
+    "firmware_sha256": ""
+   },
+   "groups": []
+  },
+  {
+   "why": "an empty list is not there",
+   "record": {
+    "firmware_sha256": []
+   },
+   "groups": []
+  },
+  {
+   "why": "nothing is not there",
+   "record": {
+    "firmware_sha256": null
+   },
+   "groups": []
+  },
+  {
+   "why": "zero is there",
+   "record": {
+    "firmware_sha256": 0
+   },
+   "groups": [
+    "firmware_sent"
+   ]
+  },
+  {
+   "why": "false is there",
+   "record": {
+    "firmware_sha256": false
+   },
+   "groups": [
+    "firmware_sent"
+   ]
+  },
+  {
+   "why": "a part of the text",
+   "record": {
+    "event": "cold restart done"
+   },
+   "groups": [
+    "restarts"
+   ]
+  },
+  {
+   "why": "a record may belong to several groups",
+   "record": {
+    "event": "login",
+    "temperature": 10,
+    "firmware_sha256": "ab"
+   },
+   "groups": [
+    "sign_ins",
+    "large_answers",
+    "firmware_sent"
+   ]
+  },
+  {
+   "why": "nothing known in it",
+   "record": {
+    "other": "login"
+   },
+   "groups": []
+  }
+ ]
+}

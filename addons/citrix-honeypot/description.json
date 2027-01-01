@@ -1,0 +1,161 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "citrix-honeypot",
+  "kind": "sensor",
+  "title": "Citrix ADC",
+  "summary": "HTTP requests against an emulated Citrix ADC gateway, including CVE-2019-19781 path traversal scans",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "https"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "url",
+        "path": "url",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers",
+        "path": "headers",
+        "label": "Headers",
+        "kind": "raw",
+        "meaning": "headers",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "canonical_fingerprint",
+        "path": "canonical_fingerprint",
+        "label": "JA4 fingerprints",
+        "kind": "fingerprint",
+        "meaning": "client_fingerprint",
+        "seen_by": "viewer",
+        "method_path": "canonical_fingerprint_kind"
+      }
+    ],
+    "events": [
+      {
+        "id": "requests",
+        "label": "requests",
+        "when": [
+          {
+            "field": "path",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "cve_2019_19781_scans",
+        "label": "CVE-2019-19781 scans",
+        "when": [
+          {
+            "field": "path",
+            "contains": "/vpns/"
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path",
+              "url"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "requests",
+          "cve_2019_19781_scans"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "canonical_fingerprint"
+            ],
+            "label": "JA4 fingerprints"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "headers"
+            ],
+            "label": "Headers"
+          }
+        ]
+      }
+    ]
+  }
+}

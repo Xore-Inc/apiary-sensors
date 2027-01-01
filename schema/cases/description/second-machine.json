@@ -1,0 +1,8 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "example-meter-2",
+  "kind": "sensor",
+  "title": "Example meter, second house",
+  "summary": "The same meter at another address.",
+  "recorded_as": "example-meter"
+}

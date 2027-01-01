@@ -1,0 +1,218 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "coap",
+  "kind": "sensor",
+  "title": "CoAP sensor",
+  "summary": "CoAP: the resources asked for and the readings taken",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "coap"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "method",
+        "path": "method",
+        "label": "method",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "path",
+        "path": "path",
+        "label": "path",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "response",
+        "path": "response",
+        "label": "response",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "req_bytes",
+        "path": "req_bytes",
+        "label": "request bytes",
+        "kind": "number",
+        "meaning": "bytes_in",
+        "seen_by": "viewer",
+        "unit": "bytes",
+        "adds_up": true
+      },
+      {
+        "id": "resp_bytes",
+        "path": "resp_bytes",
+        "label": "reply bytes",
+        "kind": "number",
+        "meaning": "bytes_out",
+        "seen_by": "viewer",
+        "unit": "bytes",
+        "adds_up": true
+      }
+    ],
+    "events": [
+      {
+        "id": "resource_discoveries",
+        "label": "resource discoveries",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "discovery"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "read"
+      },
+      {
+        "id": "successful_reads",
+        "label": "successful reads",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "read"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "read"
+      },
+      {
+        "id": "missing_resources",
+        "label": "missing resources",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "not_found"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "repeated_datagrams",
+        "label": "repeated datagrams",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "duplicate"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "write_attempts",
+        "label": "write attempts",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "write_attempt"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "write"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "method"
+            ],
+            "label": "method"
+          },
+          {
+            "of": [
+              "path"
+            ],
+            "label": "path"
+          },
+          {
+            "of": [
+              "response"
+            ],
+            "label": "response"
+          },
+          {
+            "of": [
+              "req_bytes"
+            ],
+            "label": "request bytes"
+          },
+          {
+            "of": [
+              "resp_bytes"
+            ],
+            "label": "reply bytes"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "resource_discoveries",
+          "successful_reads",
+          "missing_resources",
+          "repeated_datagrams",
+          "write_attempts"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths asked for"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "method"
+            ],
+            "label": "methods"
+          }
+        ]
+      }
+    ]
+  }
+}

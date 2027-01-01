@@ -1,0 +1,150 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "beelzebub",
+  "kind": "sensor",
+  "title": "Beelzebub",
+  "summary": "Multi-protocol deception: what the emulated service was asked for",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "ssh",
+    "ldap",
+    "http",
+    "mcp"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "protocol",
+        "path": "protocol",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "status",
+        "path": "status",
+        "label": "status",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event",
+        "path": "event",
+        "label": "What the sensor recorded",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "http_requests",
+        "label": "HTTP requests",
+        "when": [
+          {
+            "field": "protocol",
+            "is": [
+              "HTTP"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "ssh_commands",
+        "label": "SSH commands",
+        "when": [
+          {
+            "field": "protocol",
+            "is": [
+              "SSH"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocol"
+          },
+          {
+            "of": [
+              "path"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "status"
+            ],
+            "label": "status"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "http_requests",
+          "ssh_commands"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocols"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "requests"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "What the sensor recorded"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -642,6 +642,18 @@
         }
       }
     },
+    "ingress": {
+      "description": "How visitors reach it. Only next to a description.json written by hand; otherwise it stands in dashboard.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "portbridge",
+          "traefik",
+          "direct"
+        ]
+      }
+    },
     "dashboard": {
       "description": "The sensor's catalog entry, with measures as data. Rendered into platform/catalog.json and served by the backend (sensor_catalog.rs) to the sensor and event pages.",
       "type": "object",

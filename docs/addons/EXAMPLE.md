@@ -6,6 +6,8 @@ An add-on is one folder that holds everything about one sensor:
 addons/<name>/
   addon.yaml            the manifest (schema/addon.schema.json)
   stack.yml             the Swarm stack Arcane deploys; generated, never edited
+  description.json      what its data means, for every reader (DESCRIPTION.md); generated, or
+                        written by hand
   README.md             what the sensor is, and what to check after a deploy
   images/<image>/       build context: Dockerfile, code and its tests
   golden/               sample log lines and the documents they must become
@@ -16,8 +18,8 @@ A normal change needs one pull request here and one Arcane sync. The worked exam
 [`addons/example-banner`](../../addons/example-banner/addon.yaml), is a made-up TCP banner decoy
 with `status: example`: CI validates and renders it, and nothing ever deploys it.
 
-`tools/apiary addon render` writes three things from the manifests: each `stack.yml`,
-[INVENTORY.md](INVENTORY.md), and [`platform.json`](../../platform.json), which tells the
+`tools/apiary addon render` writes four things from the manifests: each `stack.yml`, each
+`description.json`, [INVENTORY.md](INVENTORY.md), and [`platform.json`](../../platform.json), which tells the
 platform about ports, subnets, images, Filebeat entries and the sensor catalog. CI fails when
 one of them is out of date.
 
@@ -47,7 +49,9 @@ so `validate` fails until they are filled in.
   adds the client's address first; a `tunnel-join` sensor needs this), or `none`.
 - `enrichment.roster`: `none` for `raw`, else the enrichment function in the backend. `enrich_line`
   needs no change there; any other function is code in the backend.
-- `dashboard`: the sensor's entry in the catalog the backend serves.
+- `dashboard`: the sensor's entry in the catalog the backend serves. Or leave it out and write
+  `description.json` by hand: it says more, and will replace this section
+  ([DESCRIPTION.md](DESCRIPTION.md)).
 
 A sensor made of several services carries its whole stack in `stack.compose`. A stack that must
 live apart from the sensor (a session store, for example) goes into `companions/<stack>/` and is

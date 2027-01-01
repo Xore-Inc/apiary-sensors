@@ -1,0 +1,207 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "tanner",
+  "kind": "sensor",
+  "title": "Snare/Tanner",
+  "summary": "Web application honeypot: requests classified by attack type (LFI, RFI, SQLi, XSS, command execution)",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "http"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "response_msg_response_message_detection_name",
+        "path": "response_msg.response.message.detection.name",
+        "label": "detection",
+        "kind": "text",
+        "meaning": "category",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "status",
+        "path": "status",
+        "label": "status",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers",
+        "path": "headers",
+        "label": "Headers",
+        "kind": "raw",
+        "meaning": "headers",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "post_data",
+        "path": "post_data",
+        "label": "POST data",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "cookies",
+        "path": "cookies",
+        "label": "Cookies",
+        "kind": "raw",
+        "meaning": "headers",
+        "seen_by": "admin"
+      },
+      {
+        "id": "response_msg_response_message_detection",
+        "path": "response_msg.response.message.detection",
+        "label": "Detection payload",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers_user_agent",
+        "path": "headers.user-agent",
+        "label": "user agents",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "requests",
+        "label": "requests",
+        "when": [
+          {
+            "field": "path",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "attacks_detected",
+        "label": "attacks detected",
+        "when": [
+          {
+            "field": "response_msg_response_message_detection_name",
+            "is_not": [
+              "index"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "response_msg_response_message_detection_name"
+            ],
+            "label": "detection"
+          },
+          {
+            "of": [
+              "status"
+            ],
+            "label": "status"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "requests",
+          "attacks_detected"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "response_msg_response_message_detection_name"
+            ],
+            "label": "detections"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "headers_user_agent"
+            ],
+            "label": "user agents"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "headers"
+            ],
+            "label": "Headers"
+          },
+          {
+            "of": [
+              "post_data"
+            ],
+            "label": "POST data"
+          },
+          {
+            "of": [
+              "cookies"
+            ],
+            "label": "Cookies"
+          },
+          {
+            "of": [
+              "response_msg_response_message_detection"
+            ],
+            "label": "Detection payload"
+          }
+        ]
+      }
+    ]
+  }
+}
