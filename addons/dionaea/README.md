@@ -3,8 +3,8 @@
 > `stack.yml` is generated from `addon.yaml`; see [docs/addons/EXAMPLE.md](../../docs/addons/EXAMPLE.md).
 
 The decoy `hp-dionaea` as a swarm stack pinned to the homeserver
-(`node.labels.sensor == true`), publishing its 14 host ports in `mode: host`:
-tcp 21, 135, 445, 1433, 1723, 1883, 3306, 5060, 9100, 11211, 27017 and udp 69,
+(`node.labels.sensor == true`), publishing its 13 host ports in `mode: host`:
+tcp 21, 135, 445, 1433, 1723, 1883, 3306, 5060, 9100, 27017 and udp 69,
 1900, 5060. The image is the GHCR build of `addons/dionaea/images/dionaea`.
 
 Privilege gate (APIARY-3593 audit, 2026-11-08): the image keeps Ubuntu's stock
