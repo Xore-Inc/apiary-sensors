@@ -154,10 +154,6 @@ stack:
             published: 9100
             protocol: tcp
             mode: host
-          - target: 11211
-            published: 11211
-            protocol: tcp
-            mode: host
           - target: 69
             published: 69
             protocol: udp
@@ -429,11 +425,6 @@ ports:
     host: 9100
     container: 9100
     attribution: tunnel-join
-  - proto: tcp
-    public: 11211
-    host: 11211
-    container: 11211
-    attribution: tunnel-join
   - proto: udp
     host: 69
     container: 69
@@ -469,7 +460,7 @@ enrichment:
 dashboard:
   kind: Dionaea
   what: "Service emulation: SMB, FTP, MSSQL, MySQL, SIP and PPTP exchanges, and the malware they drop"
-  protocols: [smb, sip, ftp, mssql, pptp, msrpc, mysql, mongodb, mqtt, memcached, printer, tftp, upnp]
+  protocols: [smb, sip, ftp, mssql, pptp, msrpc, mysql, mongodb, mqtt, printer, tftp, upnp]
   ingress: [portbridge]
   columns:
     - {header: what, field: origin, mono: true}

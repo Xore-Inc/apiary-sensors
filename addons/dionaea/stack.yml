@@ -104,10 +104,6 @@ services:
       published: 9100
       protocol: tcp
       mode: host
-    - target: 11211
-      published: 11211
-      protocol: tcp
-      mode: host
     - target: 69
       published: 69
       protocol: udp
