@@ -143,7 +143,8 @@ again.
      `present` tells nothing about the value and is not restricted.
 
    A reader leaves a note where it withheld something, so that nobody takes the value for missing.
-   `schema/cases/description-viewer.json` has records and what a viewer reads of them.
+   `schema/cases/description-viewer.json` has records and what a viewer reads of them,
+   `description-cases.json` what a field is in a record.
 6. **Numbers are numbers.** They are stored and ordered as such: 2 comes before 10. A `number` may
    have decimals. A code made of digits (a status, a port, a record type) is a `text`.
 7. **Conditions compare text:** whole and with their case. A flag is `true` or `false`, a whole

@@ -205,6 +205,15 @@ class Examples(unittest.TestCase):
             with self.subTest(c["why"]):
                 self.assertEqual(addon_v2.for_viewer(doc, c["record"]), c["viewer"])
 
+    def test_cases(self):
+        said = case("description-cases.json")
+        fields = {f["id"]: f for f in case(f"description/{said['of']}")["data"]["fields"]}
+        for c in said["fields"]:
+            with self.subTest(c["why"]):
+                found = addon_v2.in_record(fields[c["field"]], fields, c["record"])
+                known = ("meaning", "seen_by", "encoding", "arrives_on")
+                self.assertEqual({k: v for k, v in found.items() if k in known}, c["is"])
+
     def test_paths(self):
         for c in case("description-paths.json"):
             with self.subTest(c["why"]):
