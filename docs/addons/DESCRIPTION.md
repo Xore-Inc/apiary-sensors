@@ -141,7 +141,8 @@ again.
      total), the field is for administrators as soon as one case says so;
    - the words of a `message` for administrators are also in what the network sensors recorded at
      the services it `arrives_on`, and are withheld there as well. Without `arrives_on` that can be
-     any service of the add-on. Secrets in such records are left to the platform's own rules;
+     any service of the add-on. In `addon.yaml` an entry of `artefacts` says it with the same word.
+     Secrets in such records are left to the platform's own rules;
    - of several fields in `of`, the first one that is there *and that this person may see* counts;
    - a group that compares the value of an administrators' field is for administrators;
      `present` tells nothing about the value and is not restricted.

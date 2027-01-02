@@ -150,6 +150,40 @@
         "seen_by": "viewer"
       },
       {
+        "id": "data_sdp",
+        "path": "data.sdp",
+        "label": "SIP message body",
+        "kind": "raw",
+        "meaning": "message",
+        "seen_by": "admin",
+        "arrives_on": [
+          "tcp_5060",
+          "udp_5060"
+        ]
+      },
+      {
+        "id": "data_publishmessage",
+        "path": "data.publishmessage",
+        "label": "MQTT message",
+        "kind": "raw",
+        "meaning": "message",
+        "seen_by": "admin",
+        "arrives_on": [
+          "tcp_1883"
+        ]
+      },
+      {
+        "id": "data_willmessage",
+        "path": "data.willmessage",
+        "label": "MQTT message",
+        "kind": "raw",
+        "meaning": "message",
+        "seen_by": "admin",
+        "arrives_on": [
+          "tcp_1883"
+        ]
+      },
+      {
         "id": "canonical_user",
         "path": "canonical_user",
         "label": "usernames",
@@ -300,6 +334,19 @@
               "connection"
             ],
             "label": "Captured exchange"
+          },
+          {
+            "of": [
+              "data_sdp"
+            ],
+            "label": "SIP message body"
+          },
+          {
+            "of": [
+              "data_publishmessage",
+              "data_willmessage"
+            ],
+            "label": "MQTT message"
           }
         ]
       }
