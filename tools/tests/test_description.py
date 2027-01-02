@@ -199,10 +199,10 @@ class Examples(unittest.TestCase):
 
     def test_what_a_viewer_reads(self):
         said = case("description-viewer.json")
-        doc = case(f"description/{said['of']}")
         self.assertEqual(said["withheld"], addon_v2.WITHHELD)
         for c in said["records"]:
             with self.subTest(c["why"]):
+                doc = case(f"description/{c['of']}")
                 self.assertEqual(addon_v2.for_viewer(doc, c["record"]), c["viewer"])
 
     def test_cases(self):

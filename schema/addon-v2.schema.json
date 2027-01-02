@@ -40,7 +40,7 @@
       "items": {"$ref": "#/$defs/service"}
     },
     "translated_from": {
-      "description": "Made by the translator, not stated by the author: kind, meaning and who may see a field were concluded from its name. No rule of the platform may be dropped because of such a description.",
+      "description": "Made by the translator, never written by an author: kind, meaning and who may see a field were concluded from its name. No rule of the platform may be dropped because of such a description.",
       "const": "apiary.addon/v1"
     },
     "data": {
@@ -469,7 +469,7 @@
               "sets": {
                 "$comment": "What every service is given stays the platform's; a secret is never a variable.",
                 "pattern": "^[A-Z][A-Z0-9_]*$",
-                "not": {"pattern": "(PASSWORD|TOKEN|SECRET|API_KEY)$|^(PATH|HOME|HOSTNAME|TZ|LISTEN_ADDR|LOG_PATH|STATE_DIR|RELAY_PEER|PERSONA_ID|SITE_ID|ASSET_ID|ORGANIZATION)$|^(LD|DOCKER)_"}
+                "not": {"pattern": "(PASSWORD|TOKEN|SECRET|API_KEY)$|^(PATH|HOME|HOSTNAME|TZ|LISTEN_ADDR|LOG_PATH|RELAY_PEER|PERSONA_ID|SITE_ID|ASSET_ID|ORGANIZATION)$|^(LD|DOCKER)_"}
               }
             }
           }

@@ -1,9 +1,9 @@
 {
- "of": "meter.json",
  "withheld": "[for administrators]",
  "records": [
   {
    "why": "a field for viewers, and one for administrators",
+   "of": "meter.json",
    "record": {
     "user": "ada",
     "password": "12345"
@@ -15,6 +15,7 @@
   },
   {
    "why": "a field nobody described",
+   "of": "meter.json",
    "record": {
     "user": "ada",
     "door": "open"
@@ -26,6 +27,7 @@
   },
   {
    "why": "a list without the parts that are for administrators",
+   "of": "meter.json",
    "record": {
     "tries": [
      {
@@ -53,6 +55,7 @@
   },
   {
    "why": "a part nobody described follows the field it is in",
+   "of": "meter.json",
    "record": {
     "tries": [
      {
@@ -72,6 +75,7 @@
   },
   {
    "why": "one part for viewers of a field for administrators",
+   "of": "meter.json",
    "record": {
     "service": {
      "day": "Monday",
@@ -87,6 +91,7 @@
   },
   {
    "why": "a field inside something nobody described",
+   "of": "meter.json",
    "record": {
     "request": {
      "register": "1.8.0",
@@ -102,6 +107,7 @@
   },
   {
    "why": "names with a dot in them",
+   "of": "meter.json",
    "record": {
     "tries.code": "1",
     "bytes.sent": 7
@@ -113,6 +119,7 @@
   },
   {
    "why": "the case does not hold: the field's own word",
+   "of": "meter.json",
    "record": {
     "proto": "meter",
     "data": "read 1.8.0"
@@ -124,6 +131,7 @@
   },
   {
    "why": "the case holds",
+   "of": "meter.json",
    "record": {
     "proto": "display",
     "data": "see you at noon"
@@ -135,6 +143,7 @@
   },
   {
    "why": "two cases hold, and the one for administrators comes first",
+   "of": "meter.json",
    "record": {
     "proto": "display",
     "written_as": "base64",
@@ -148,6 +157,7 @@
   },
   {
    "why": "two cases hold, and the one for administrators comes last",
+   "of": "meter.json",
    "record": {
     "proto": "display",
     "event": "read",
@@ -161,6 +171,7 @@
   },
   {
    "why": "of two cases only the one for viewers holds",
+   "of": "meter.json",
    "record": {
     "event": "read",
     "spare": "1.8.0"
@@ -172,6 +183,7 @@
   },
   {
    "why": "no case holds: the field's own word",
+   "of": "meter.json",
    "record": {
     "spare": "1.8.0"
    },
@@ -181,6 +193,7 @@
   },
   {
    "why": "the field the case depends on is missing",
+   "of": "meter.json",
    "record": {
     "data": "read 1.8.0"
    },
@@ -190,6 +203,7 @@
   },
   {
    "why": "a structure for administrators goes as a whole, names included",
+   "of": "meter.json",
    "record": {
     "note": {
      "to": "ada"
@@ -201,6 +215,7 @@
   },
   {
    "why": "nothing, zero and false are withheld like any other value",
+   "of": "meter.json",
    "record": {
     "password": null,
     "note": 0,
@@ -210,6 +225,20 @@
     "password": "[for administrators]",
     "note": "[for administrators]",
     "door": "[for administrators]"
+   }
+  },
+  {
+   "why": "translated: a value nobody described stays as it is today",
+   "of": "translated.json",
+   "record": {
+    "event": "login",
+    "door": "open",
+    "password": "1"
+   },
+   "viewer": {
+    "event": "login",
+    "door": "open",
+    "password": "[for administrators]"
    }
   }
  ]

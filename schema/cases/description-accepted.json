@@ -1,5 +1,6 @@
 {
   "digests": {
+    "translated.json": "sha256:7e80af914ae4cfc4f16a82898adf698b1441de3a8d71a03b05c1490c989e0b4e",
     "meter.json": "sha256:02da810be6a1b8623534973c97f2004ab54b87a36f77bd382ce45c79a6209e31",
     "meter-reordered.json": "sha256:02da810be6a1b8623534973c97f2004ab54b87a36f77bd382ce45c79a6209e31",
     "second-machine.json": "sha256:693ac5a530f8876d2efb782bebf83485e97fd9e816c2e3da13dcba0bb9087b5a",

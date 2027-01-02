@@ -131,6 +131,9 @@ again.
      viewers;
    - a part nobody named follows the field it is in. A value nobody named at all is for
      administrators; in a translated description (below) it stays as it is today;
+   - all of this is about what the sensor recorded. What the platform adds to an event or needs in
+     every one (the sensor's name, its persona, the connection's addresses and ports, `canonical_*`)
+     is not the add-on's to describe, and follows the platform's rules;
    - a field's `cases` apply when their conditions hold in that record. If one that applies says
      `admin`, it is `admin`, in whatever order they stand; for everything else the first that says
      it counts. Without one, the field's own word counts. Where a reader cannot look at the single record (a ranking, a search, a
@@ -172,7 +175,9 @@ fields, never names of add-ons. Version 1 says nothing about kind, meaning or wh
 so kind and meaning are concluded from the name, and the translation withholds only what the
 platform withholds today. It does not name everything the platform withholds (a password inside a
 recorded request, for example). The description is marked `translated_from`: a reader must not drop any rule of its own
-because of it. A name that can mean two things gets the meaning
+because of it. The mark also makes two rules looser (time and address need not be named, and what is
+not named stays as it is today), so a reader takes it only from a repository that renders its
+descriptions, and never from an author. A name that can mean two things gets the meaning
 that allows less. A name the translator does not know becomes text for administrators only, and
 `validate` names it. It states no `roles`, because version 1 does not know who did what.
 

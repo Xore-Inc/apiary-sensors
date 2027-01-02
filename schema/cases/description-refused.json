@@ -207,6 +207,14 @@
   }
  },
  {
+  "why": "translated, and a password everybody sees",
+  "says": "data/fields/1/seen_by",
+  "of": "translated.json",
+  "set": {
+   "/data/fields/1/seen_by": "viewer"
+  }
+ },
+ {
   "why": "nobody says who may see a field",
   "says": "seen_by",
   "of": "meter.json",

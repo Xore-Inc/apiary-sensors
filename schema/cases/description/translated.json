@@ -1,0 +1,41 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "example-older",
+  "kind": "sensor",
+  "title": "Example older",
+  "summary": "Translated from version 1: no time, no address, and nobody stated a meaning.",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "telnet"
+  ],
+  "services": [
+    {
+      "id": "tcp_2323",
+      "transport": "tcp",
+      "port": 2323,
+      "protocol": "telnet"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "password",
+        "path": "password",
+        "label": "password",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [],
+    "views": []
+  }
+}

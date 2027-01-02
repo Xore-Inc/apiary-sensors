@@ -331,7 +331,8 @@ def in_record(field: dict, fields: dict[str, dict], record: dict) -> dict:
 
 
 def for_viewer(doc: dict, record: dict) -> dict:
-    """A record as the description lets a viewer read it. The platform's own rules come on top.
+    """What the sensor recorded, as the description lets a viewer read it. The platform's own rules
+    come on top, and decide alone about what the platform added to the event.
 
     Every field has its own word, also one inside another; what nobody named follows the field it
     is in, and at the top it is for administrators."""
