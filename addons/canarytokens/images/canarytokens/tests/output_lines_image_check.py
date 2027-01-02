@@ -12,6 +12,7 @@ import http.client
 import http.server
 import json
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -328,6 +329,31 @@ def missing_alerts() -> list[str]:
     ]
 
 
+# A handled error in a line of the service (both log systems) and a failure given to an errback.
+PROBE = """
+import logging
+import sys
+
+from canarytokens import output_lines
+from twisted.logger import Logger, globalLogBeginner, textFileLogObserver
+from twisted.python.failure import Failure
+
+output_lines.switchboard()
+globalLogBeginner.beginLoggingTo([textFileLogObserver(sys.stdout)], redirectStandardIO=False)
+try:
+    raise ValueError("zzprobe" + "value")
+except ValueError:
+    Logger("canarytokens.probe").error("a line of the service")
+    logging.getLogger("canarytokens.probe").error("a second line")
+    print(repr(Failure()))
+"""
+PROBE_LINES = {
+    "twisted": r"a line of the service \[ValueError at <string>:\d+\]$",
+    "logging": r"a second line \[ValueError at <string>:\d+\]$",
+    "failure": r"^<Failure ValueError at <string>:\d+>$",
+}
+
+
 def recorded_hits() -> None:
     for kind in RECORDED:
         pair = f"?token={MADE[kind]['token']}&auth={MADE[kind]['auth_token']}"
@@ -416,6 +442,18 @@ class Output(unittest.TestCase):
 
     def test_the_lines_still_say_what_happened(self):
         self.assertEqual(MISSING, [])
+
+    def test_a_handled_error_says_its_kind_and_place(self):
+        # In a process of its own: output_lines changes logging for the whole process.
+        done = subprocess.run(
+            [sys.executable, "-c", PROBE], cwd="/srv", capture_output=True, text=True, timeout=60
+        )
+        output = done.stdout + done.stderr
+        found = {
+            name: bool(re.search(line, output, re.MULTILINE)) for name, line in PROBE_LINES.items()
+        }
+        self.assertEqual(found, dict.fromkeys(PROBE_LINES, True))
+        self.assertNotIn("zzprobe", output)
 
     def test_hits_are_recorded_and_alerted_as_before(self):
         self.assertEqual(missing_alerts(), [])

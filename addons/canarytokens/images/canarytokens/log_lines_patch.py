@@ -51,7 +51,7 @@ PATCHES = [
     (
         SRV / "canarytokens/channel.py",
         '        log.error(f"Dispatch errored: {info}")\n',
-        '        log.error(f"Dispatch of an alert failed: {info.type.__name__}")\n',
+        '        log.error(f"Dispatch of an alert failed: {info!r}")\n',
     ),
     (
         SRV / "canarytokens/switchboard.py",
@@ -246,7 +246,7 @@ PATCHES = [
     (
         SRV / "canarytokens/channel_dns.py",
         '        log.error(f"Error dispatching MySQL alert: {result}")\n',
-        '        log.error(f"Error dispatching MySQL alert: {type(result).__name__}")\n',
+        '        log.error(f"Error dispatching MySQL alert: {result!r}")\n',
     ),
     (
         SRV / "canarytokens/channel_http.py",

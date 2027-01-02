@@ -68,6 +68,23 @@ def _frames(entries):
     return "".join(f"  {filename}:{line} in {name}\n" for filename, line, name in entries)
 
 
+def _where(entries):
+    """The line of the service an error came through, or else where it was raised."""
+    sites = [(filename, line) for filename, line, _ in entries]
+    own = [s for s in sites if s[0].startswith("/srv/") and "/.venv/" not in s[0]]
+    filename, line = (own or sites)[-1]
+    return f"{filename}:{line}"
+
+
+def _handled():
+    """For a line written while an error is handled: its kind and place."""
+    kind, _, trace = sys.exc_info()
+    if not trace:
+        return ""
+    entries = [(f.filename, f.lineno, f.name) for f in traceback.extract_tb(trace)]
+    return f" [{kind.__name__} at {_where(entries)}]"
+
+
 def _clean_records(make):
     def record_of(*args, **kwargs):
         record = make(*args, **kwargs)
@@ -79,6 +96,8 @@ def _clean_records(make):
             where = _frames((f.filename, f.lineno, f.name) for f in traceback.extract_tb(trace))
             record.msg = f"{record.getMessage().strip()}\n{kind.__name__} {LEFT_OUT}\n{where}"
             record.args, record.exc_info, record.exc_text = (), None, None
+        elif note := _handled():
+            record.msg = f"{record.msg}{note}"
         return record
 
     return record_of
@@ -103,17 +122,22 @@ def _clean_event(event, format_event):
     # The prefix of a connection names the peer.
     event.pop("log_system", None)
     event.pop("system", None)
+    if "fault_note" in event:  # an inner publisher has seen this event already
+        return
     # A module of the service itself: its lines are rewritten by log_lines_patch.py. A name
     # with a third part belongs to a class, which also carries its base classes' lines.
     namespace = str(event.get("log_namespace", ""))
-    if namespace.startswith("canarytokens.") and namespace.count(".") == 1:
-        return
-    if not FRAMEWORK_LINES.fullmatch(format_event(event)):
+    own = namespace.startswith("canarytokens.") and namespace.count(".") == 1
+    if not own and not FRAMEWORK_LINES.fullmatch(format_event(event)):
         event["log_format"] = f"a library reported something {LEFT_OUT}"
         # log.err() puts the traceback into the text; keep it as the failure it is.
         failure = event.get("log_failure") or event.get("failure")
         if failure is not None:
             event["log_failure"] = failure
+    note = _handled()
+    if note and isinstance(event.get("log_format"), str):
+        event["log_format"] += "{fault_note}"
+        event["fault_note"] = note
 
 
 def switchboard():
@@ -132,7 +156,13 @@ def switchboard():
         file.write(f"Traceback: {failure.type.__name__} {LEFT_OUT}\n{where}")
 
     Failure.printTraceback = print_traceback
-    Failure.__repr__ = lambda failure: f"<Failure {failure.type.__name__}>"
+
+    def represent(failure):
+        entries = [(entry[1], entry[2], entry[0]) for entry in failure.frames]
+        place = f" at {_where(entries)}" if entries else ""
+        return f"<Failure {failure.type.__name__}{place}>"
+
+    Failure.__repr__ = represent
     deliver = LogPublisher.__call__
 
     def publish(publisher, event):
