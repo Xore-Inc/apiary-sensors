@@ -5,10 +5,16 @@ Usage: mailoney/tests/test_smtp_dialogue.py
 """
 
 import base64
+import hashlib
 import importlib.util
+import os
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SOURCE = Path(__file__).resolve().parent.parent / "smtp_dialogue.py"
 spec = importlib.util.spec_from_file_location("smtp_dialogue", SOURCE)
@@ -196,16 +202,172 @@ class AccountDecision(unittest.TestCase):
             [here.accept(*p) for p in self.PAIRS], [there.accept(*p) for p in self.PAIRS]
         )
 
-    def test_an_unwritable_place_still_gives_stable_answers(self):
-        accounts = dialogue.Accounts("/proc/none/key", 8)
-        self.assertEqual(
-            [accounts.accept(*p) for p in self.PAIRS], [accounts.accept(*p) for p in self.PAIRS]
-        )
-
     def test_empty_logins_and_a_share_of_zero_are_refused(self):
         self.assertFalse(dialogue.Accounts(self.path, 1).accept("", ""))
         self.assertTrue(dialogue.Accounts(self.path, 1).accept("a", "b"))
         self.assertFalse(dialogue.Accounts(self.path, 0).accept("a", "b"))
+
+
+class KeyFile(unittest.TestCase):
+    """The key is made once and never replaced. Without a usable one every login is refused.
+
+    The checks compare decisions and digests, so that no key is printed when one fails.
+    """
+
+    PAIRS = [(f"user{n}", "password") for n in range(64)]
+    KEY = bytes(range(32))
+    ACCEPTED_WITH_KEY = [6, 28, 50]  # one in 8, decided before this change
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.folder = Path(directory.name)
+        self.path = self.folder / "key"
+
+    def decisions(self, accounts):
+        return [n for n, pair in enumerate(self.PAIRS) if accounts.accept(*pair)]
+
+    def state(self):
+        status = self.path.stat()
+        digest = hashlib.sha256(self.path.read_bytes()).hexdigest()
+        return status.st_ino, status.st_mode, status.st_mtime_ns, digest
+
+    def files(self):
+        return sorted(entry.name for entry in self.folder.iterdir())
+
+    def test_an_existing_key_decides_as_before(self):
+        self.path.write_bytes(self.KEY)
+        before = self.state()
+        self.assertEqual(self.decisions(dialogue.Accounts(self.path, 8)), self.ACCEPTED_WITH_KEY)
+        self.assertEqual(self.state(), before)
+
+    def test_a_new_key_is_private_and_leaves_nothing_beside_it(self):
+        dialogue.Accounts(self.path, 8)
+        self.assertEqual(self.files(), ["key"])
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+
+    def test_a_read_error_refuses_and_the_same_key_counts_again_afterwards(self):
+        self.path.write_bytes(self.KEY)
+        before = self.state()
+        failing = mock.patch.object(Path, "read_bytes", side_effect=PermissionError(13, "denied"))
+        with self.assertLogs(dialogue.logger) as log:
+            with failing:
+                accounts = dialogue.Accounts(self.path, 8)
+                self.assertEqual(self.decisions(accounts), [])
+            self.assertEqual(self.decisions(accounts), self.ACCEPTED_WITH_KEY)
+        self.assertEqual(self.state(), before)
+        self.assertEqual(len(log.records), 2)  # the fault once, the recovery once
+
+    def test_a_short_or_blank_file_is_left_alone_and_refuses(self):
+        for content in (b"", self.KEY[:31], bytes(32)):
+            with self.subTest(length=len(content)):
+                self.path.write_bytes(content)
+                before = self.state()
+                with self.assertLogs(dialogue.logger, "ERROR") as log:
+                    accounts = dialogue.Accounts(self.path, 1)
+                    self.assertEqual(self.decisions(accounts), [])
+                self.assertEqual(len(log.records), 1)
+                self.assertEqual((self.state(), self.files()), (before, ["key"]))
+                self.path.write_bytes(self.KEY)
+                with self.assertLogs(dialogue.logger, "WARNING"):
+                    self.assertEqual(len(self.decisions(accounts)), len(self.PAIRS))
+
+    def test_a_refused_login_is_still_handed_on_to_be_recorded(self):
+        self.path.write_bytes(b"short")
+        with self.assertLogs(dialogue.logger, "ERROR"):
+            accounts = dialogue.Accounts(self.path, 1)
+        sent = b64("\0User\0Secret1")
+        self.assertEqual(
+            dialogue.authenticate(f"AUTH PLAIN {sent}", Client(), accounts.accept),
+            ("User", "Secret1", sent, dialogue.REFUSED),
+        )
+
+    def test_a_missing_folder_refuses_until_a_key_can_be_made(self):
+        path = self.folder / "later" / "key"
+        with self.assertLogs(dialogue.logger, "ERROR"):
+            accounts = dialogue.Accounts(path, 1)
+            self.assertFalse(accounts.accept("a", "b"))
+        path.parent.mkdir()
+        with self.assertLogs(dialogue.logger, "WARNING"):
+            self.assertTrue(accounts.accept("a", "b"))
+        self.assertTrue(path.exists())
+
+    def test_a_folder_that_takes_no_file_gives_no_key_of_its_own(self):
+        failing = mock.patch.object(
+            dialogue.tempfile, "mkstemp", side_effect=PermissionError(13, "denied")
+        )
+        with failing, self.assertLogs(dialogue.logger, "ERROR"):
+            accounts = dialogue.Accounts(self.path, 1)
+            self.assertFalse(accounts.accept("a", "b"))
+        self.assertEqual(self.files(), [])
+
+    def test_an_interrupted_start_leaves_no_file_behind(self):
+        for broken in ("fsync", "link"):
+            with self.subTest(broken):
+                failing = mock.patch.object(dialogue.os, broken, side_effect=OSError(5, "broken"))
+                with failing, self.assertLogs(dialogue.logger, "ERROR"):
+                    accounts = dialogue.Accounts(self.path, 1)
+                self.assertEqual(self.files(), [])
+        with self.assertLogs(dialogue.logger, "WARNING"):
+            self.assertTrue(accounts.accept("a", "b"))
+
+    def test_the_loser_of_two_starts_takes_the_winners_key(self):
+        real, other = os.link, []
+
+        def second_start_first(source, target):
+            if not other:
+                other.append(None)
+                other[0] = dialogue.Accounts(self.path, 8)
+            real(source, target)
+
+        with mock.patch.object(dialogue.os, "link", second_start_first):
+            first = dialogue.Accounts(self.path, 8)
+        self.assertEqual(self.decisions(first), self.decisions(other[0]))
+        self.assertEqual(self.decisions(first), self.decisions(dialogue.Accounts(self.path, 8)))
+        self.assertEqual(self.files(), ["key"])
+
+    def test_starts_at_the_same_time_end_with_one_key(self):
+        program = (
+            "import importlib.util, pathlib, sys, time\n"
+            "source, path, go = sys.argv[1:]\n"
+            "spec = importlib.util.spec_from_file_location('smtp_dialogue', source)\n"
+            "dialogue = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(dialogue)\n"
+            "pathlib.Path(go + str(id(dialogue)) + str(time.monotonic_ns())).touch()\n"
+            "while not pathlib.Path(go).exists():\n"
+            "    time.sleep(0.001)\n"
+            "accounts = dialogue.Accounts(path, 8)\n"
+            "print([n for n in range(64) if accounts.accept(f'user{n}', 'password')])\n"
+        )
+        for turn in range(3):
+            with self.subTest(turn):
+                path, ready = self.folder / f"key{turn}", self.folder / f"ready{turn}"
+                ready.mkdir()
+                go = str(ready / "go")
+                command = [sys.executable, "-B", "-c", program, str(SOURCE), str(path), go]
+                starts = [subprocess.Popen(command, stdout=subprocess.PIPE) for _ in range(6)]
+                until = time.monotonic() + 30
+                while len(list(ready.iterdir())) < len(starts) and time.monotonic() < until:
+                    time.sleep(0.01)
+                Path(go).touch()
+                answers = {start.communicate(timeout=30)[0] for start in starts}
+                self.assertEqual([start.returncode for start in starts], [0] * len(starts))
+                self.assertEqual(len(answers), 1)
+                restarted = str(self.decisions(dialogue.Accounts(path, 8))).encode()
+                self.assertEqual(answers.pop().strip(), restarted)
+
+    def test_the_log_names_the_fault_and_no_key(self):
+        content = self.KEY[:31]
+        self.path.write_bytes(content)
+        with self.assertLogs(dialogue.logger) as log:
+            accounts = dialogue.Accounts(self.path, 1)
+            accounts.accept("a", "b")
+            self.path.write_bytes(self.KEY)
+            accounts.accept("a", "b")
+        text = "\n".join(log.output)
+        for value in (content, self.KEY):
+            for form in (value.hex(), repr(value)[2:-1], base64.b64encode(value).decode()[:40]):
+                self.assertFalse(form in text, "a key is in the log")
 
 
 class UnknownLines(unittest.TestCase):
