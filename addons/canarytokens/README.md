@@ -72,6 +72,16 @@ docker run --rm -v honeypot-canarytokens_canarytokens-uploads:/u busybox:1.38.0 
 Way back: the same command with `0:0`, then the previous revision (old image and old stack file
 together: the older image keeps its Python in root's home and does not start as 65534).
 
+## The output of frontend and switchboard
+
+A line says what kind of request it was and how it ended. Memos, alert addresses, data sent
+with a request or a visit, tokens and their keys are left out; so are addresses, and an error
+is named by its class with the places in the code, without its message. Lines that
+libraries report are replaced by a note. The records, the alerts and what the adapter writes
+are not affected. `log_lines_patch.py` and `output_lines.py` in the image do this, and a
+check in the image build runs both services with planted values and stops the build if one
+of them is written. To read an error's message, reproduce it against a throwaway store.
+
 ## Check after a deploy
 
 - all four tasks run on `supermicro`, `healthy`;

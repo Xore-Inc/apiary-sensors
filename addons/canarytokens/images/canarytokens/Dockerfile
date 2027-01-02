@@ -23,8 +23,8 @@
 #   - starlette_1_patch.py (#4575): frontend/app.py on FastAPI/Starlette 1.x
 #     (root_path= for the removed openapi_prefix=, request-first
 #     TemplateResponse).
-#   - log_lines_patch.py: the service's output names what happened, not the
-#     data (a leftover debug print and two messages).
+#   - log_lines_patch.py and output_lines.py: the service's output names what
+#     happened, not the data; checked on the running services further down.
 #   - kube_channel_patch.py (APIARY#4476): the kubeconfig channel takes its
 #     public name and port from the stack and the client address from the
 #     forwarder's PROXY header.
@@ -92,6 +92,7 @@ COPY dns_token_zone_patch.py /srv/dns_token_zone_patch.py
 RUN cd /srv && python3 dns_token_zone_patch.py && rm dns_token_zone_patch.py
 COPY starlette_1_patch.py /srv/starlette_1_patch.py
 RUN cd /srv && python3 starlette_1_patch.py && rm starlette_1_patch.py
+COPY output_lines.py /srv/canarytokens/output_lines.py
 COPY log_lines_patch.py /srv/log_lines_patch.py
 RUN cd /srv && python3 log_lines_patch.py && rm log_lines_patch.py
 # APIARY#4476: the kubeconfig token's mutual-TLS channel behind the port forwarder.
@@ -155,3 +156,20 @@ EXPOSE 8082 8083
 # vs switchboard), matching upstream's own canarytokens-docker shape exactly.
 USER 65534:65534
 CMD ["echo", "specify a command: in docker-compose.canarytokens.yml (frontend or switchboard)"]
+
+# Behaviour of the output lines, on the running frontend and switchboard with a
+# throwaway Redis and no network. This stage is not part of the image; the last
+# one needs it, so a value in the output stops the build.
+FROM canary-tokens AS output-check
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends redis-server && \
+    rm -rf /var/lib/apt/lists/*
+# The webhook receiver of the check is on the loopback address.
+RUN grep -qF '_ipaddress.ip_network("10.0.0.0/8"),' canarytokens/channel_output_webhook.py && \
+    sed -i 's#_ipaddress.ip_network("10.0.0.0/8"),#_ipaddress.ip_network("127.0.0.0/8"), &#' canarytokens/channel_output_webhook.py
+USER 65534:65534
+COPY tests/output_lines_image_check.py /tmp/output_lines_image_check.py
+RUN --network=none HOME=/tmp uv run --no-sync python /tmp/output_lines_image_check.py && touch /tmp/checked
+
+FROM canary-tokens
+RUN --mount=type=bind,from=output-check,source=/tmp/checked,target=/tmp/checked true
