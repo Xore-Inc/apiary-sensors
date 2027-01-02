@@ -742,6 +742,14 @@
   }
  },
  {
+  "why": "files listed by a name",
+  "says": "files are listed by",
+  "of": "meter.json",
+  "set": {
+   "/data/views/3/show": "files"
+  }
+ },
+ {
   "why": "two tables for one list",
   "says": "more than one list",
   "of": "meter.json",
@@ -796,6 +804,14 @@
   "of": "meter.json",
   "set": {
    "/settings/3/default": "m-3"
+  }
+ },
+ {
+  "why": "one choice twice",
+  "says": "choice m-2 twice",
+  "of": "meter.json",
+  "set": {
+   "/settings/3/choices/1/value": "m-2"
   }
  },
  {
