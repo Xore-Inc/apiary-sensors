@@ -3322,6 +3322,24 @@
             "file",
             "connection"
           ]
+        },
+        {
+          "label": "SIP message body",
+          "field": "data.sdp",
+          "arrives_on": [
+            "tcp_5060",
+            "udp_5060"
+          ]
+        },
+        {
+          "label": "MQTT message",
+          "field": [
+            "data.publishmessage",
+            "data.willmessage"
+          ],
+          "arrives_on": [
+            "tcp_1883"
+          ]
         }
       ],
       "tops": [
