@@ -70,7 +70,9 @@ class TmpfsTests(unittest.TestCase):
             for target in unsafe(service)
         ]
         self.assertEqual(
-            bad, [], "set `tmpfs: {mode: 1023}` on the mount, or make the folder with mode 1777 in the image"
+            bad,
+            [],
+            "set `tmpfs: {mode: 1023}` on the mount, or make the folder with mode 1777 in the image",
         )
 
     def test_a_tmpfs_without_a_mode_or_a_folder_is_refused(self):
@@ -80,7 +82,9 @@ class TmpfsTests(unittest.TestCase):
         self.assertEqual(unsafe({"volumes": [{**mount, "tmpfs": {"mode": 0o755}}]}), ["/data"])
         self.assertEqual(unsafe({"volumes": [{**mount, "tmpfs": {"mode": OPEN}}]}), [])
         cowrie = {"type": "tmpfs", "target": "/cowrie/cowrie-git/txtcmds"}
-        self.assertEqual(unsafe({"image": "ghcr.io/xore-inc/honeypot-cowrie@sha256:0", "volumes": [cowrie]}), [])
+        self.assertEqual(
+            unsafe({"image": "ghcr.io/xore-inc/honeypot-cowrie@sha256:0", "volumes": [cowrie]}), []
+        )
 
 
 if __name__ == "__main__":
