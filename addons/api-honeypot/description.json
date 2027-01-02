@@ -1,0 +1,200 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "api-honeypot",
+  "kind": "sensor",
+  "title": "API honeypot",
+  "summary": "Fake API surface: the calls made against it and the status each got",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "http"
+  ],
+  "services": [
+    {
+      "id": "tcp_8888",
+      "transport": "tcp",
+      "port": 8888,
+      "protocol": "http"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "method",
+        "path": "method",
+        "label": "method",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "status",
+        "path": "status",
+        "label": "status",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers",
+        "path": "headers",
+        "label": "Headers",
+        "kind": "raw",
+        "meaning": "headers",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers_authorization",
+        "path": "headers.Authorization",
+        "label": "headers Authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_cookie",
+        "path": "headers.Cookie",
+        "label": "headers Cookie",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_proxy_authorization",
+        "path": "headers.Proxy-Authorization",
+        "label": "headers Proxy-Authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_x_api_key",
+        "path": "headers.X-Api-Key",
+        "label": "headers X-Api-Key",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [
+      {
+        "id": "api_calls",
+        "label": "API calls",
+        "when": [
+          {
+            "field": "path",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "unauthorized_401_403",
+        "label": "unauthorized (401/403)",
+        "when": [
+          {
+            "field": "status",
+            "is": [
+              "401",
+              "403"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "method"
+            ],
+            "label": "method"
+          },
+          {
+            "of": [
+              "status"
+            ],
+            "label": "status"
+          },
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "api_calls",
+          "unauthorized_401_403"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "endpoints"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agents"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "headers"
+            ],
+            "label": "Headers"
+          }
+        ]
+      }
+    ]
+  }
+}

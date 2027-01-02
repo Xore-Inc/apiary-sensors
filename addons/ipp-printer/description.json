@@ -1,0 +1,291 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "ipp-printer",
+  "kind": "sensor",
+  "title": "IPP printer",
+  "summary": "IPP: the printer operations asked for, and the size and checksum of what was sent to print",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "ipp"
+  ],
+  "services": [
+    {
+      "id": "tcp_631",
+      "transport": "tcp",
+      "port": 631,
+      "protocol": "ipp"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "operation",
+        "path": "operation",
+        "label": "operation",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "ipp_status",
+        "path": "ipp_status",
+        "label": "status",
+        "kind": "text",
+        "meaning": "status",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "job_name",
+        "path": "job_name",
+        "label": "job name",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "requesting_user_name",
+        "path": "requesting_user_name",
+        "label": "user",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "document_format",
+        "path": "document_format",
+        "label": "format",
+        "kind": "text",
+        "meaning": "file_type",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "document_sha256",
+        "path": "document_sha256",
+        "label": "document checksum",
+        "kind": "checksum",
+        "meaning": "file_checksum",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "client programs",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "requests",
+        "label": "requests",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "ipp_request",
+              "ipp_malformed",
+              "aborted",
+              "handler_panic",
+              "rejected"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "succeeded",
+        "label": "succeeded",
+        "when": [
+          {
+            "field": "ipp_status",
+            "is": [
+              "successful-ok"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "succeeded_with_ignored_attributes",
+        "label": "succeeded with ignored attributes",
+        "when": [
+          {
+            "field": "ipp_status",
+            "is": [
+              "successful-ok-ignored-or-substituted-attributes"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "answered_with_an_error",
+        "label": "answered with an error",
+        "when": [
+          {
+            "field": "ipp_status",
+            "is": [
+              "client-error-bad-request",
+              "client-error-attributes-or-values-not-supported",
+              "client-error-not-possible",
+              "client-error-not-found",
+              "client-error-request-entity-too-large",
+              "client-error-document-format-not-supported",
+              "server-error-operation-not-supported",
+              "server-error-version-not-supported"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "no_reply_outcome_unknown",
+        "label": "no reply, outcome unknown",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "aborted"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "operation"
+            ],
+            "label": "operation"
+          },
+          {
+            "of": [
+              "ipp_status"
+            ],
+            "label": "status"
+          },
+          {
+            "of": [
+              "job_name"
+            ],
+            "label": "job name"
+          },
+          {
+            "of": [
+              "requesting_user_name"
+            ],
+            "label": "user"
+          },
+          {
+            "of": [
+              "document_format"
+            ],
+            "label": "format"
+          },
+          {
+            "of": [
+              "document_sha256"
+            ],
+            "label": "document checksum"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "requests",
+          "succeeded",
+          "succeeded_with_ignored_attributes",
+          "answered_with_an_error",
+          "no_reply_outcome_unknown"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "operation"
+            ],
+            "label": "operations asked for"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "client programs"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "requesting_user_name"
+            ],
+            "label": "user names"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "document_format"
+            ],
+            "label": "document formats"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "document_sha256"
+            ],
+            "label": "document checksums"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "sonicwall-sma-honeypot",
+  "kind": "sensor",
+  "title": "SonicWall SMA",
+  "summary": "HTTP requests against an emulated SonicWall SMA1000 appliance and its management console relay",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "https"
+  ],
+  "services": [
+    {
+      "id": "tcp_8543",
+      "transport": "tcp",
+      "port": 8543,
+      "protocol": "https"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers",
+        "path": "headers",
+        "label": "Headers",
+        "kind": "raw",
+        "meaning": "headers",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "headers_authorization",
+        "path": "headers.Authorization",
+        "label": "headers Authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_cookie",
+        "path": "headers.Cookie",
+        "label": "headers Cookie",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_proxy_authorization",
+        "path": "headers.Proxy-Authorization",
+        "label": "headers Proxy-Authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_x_api_key",
+        "path": "headers.X-Api-Key",
+        "label": "headers X-Api-Key",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [
+      {
+        "id": "requests",
+        "label": "requests",
+        "when": [
+          {
+            "field": "path",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "requests"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agents"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "headers"
+            ],
+            "label": "Headers"
+          }
+        ]
+      }
+    ]
+  }
+}

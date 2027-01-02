@@ -87,6 +87,11 @@ ingest:
     organization: Meridian Retail Systems Ltd.
 enrichment:
   roster: enrich_galah_line
+withheld:
+  - httpRequest.headers.Authorization
+  - httpRequest.headers.Cookie
+  - httpRequest.headers.Proxy-Authorization
+  - httpRequest.headers.X-Api-Key
 dashboard:
   kind: Galah
   what: "LLM-generated web responses: the full request received and the response served back"

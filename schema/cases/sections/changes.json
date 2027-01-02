@@ -1,0 +1,141 @@
+[
+ {
+  "why": "the file as it is",
+  "says": null
+ },
+ {
+  "why": "a new section",
+  "says": null,
+  "set": {
+   "/later": {
+    "x": 1
+   }
+  }
+ },
+ {
+  "why": "a new key in a row",
+  "says": null,
+  "set": {
+   "/sources/0/later": 1,
+   "/sensors/0/later": 1,
+   "/filebeat/later": 1
+  }
+ },
+ {
+  "why": "no source has a second log",
+  "says": null,
+  "remove": [
+   "/sources/2/streams"
+  ]
+ },
+ {
+  "why": "nothing is shipped: said with empty lists",
+  "says": null,
+  "set": {
+   "/filebeat": {
+    "paths": [],
+    "personas": []
+   },
+   "/sources": [],
+   "/sensors": []
+  }
+ },
+ {
+  "why": "a version this reader does not know",
+  "says": "schema 2 is not supported",
+  "set": {
+   "/schema": 2
+  }
+ },
+ {
+  "why": "no version",
+  "says": "schema None is not supported",
+  "remove": [
+   "/schema"
+  ]
+ },
+ {
+  "why": "the log shipping is missing",
+  "says": "'filebeat' is a required property",
+  "remove": [
+   "/filebeat"
+  ]
+ },
+ {
+  "why": "half of the log shipping is missing",
+  "says": "'personas' is a required property",
+  "remove": [
+   "/filebeat/personas"
+  ]
+ },
+ {
+  "why": "the sources are missing",
+  "says": "'sources' is a required property",
+  "remove": [
+   "/sources"
+  ]
+ },
+ {
+  "why": "the catalog is missing",
+  "says": "'sensors' is a required property",
+  "remove": [
+   "/sensors"
+  ]
+ },
+ {
+  "why": "a source that does not say where its log is",
+  "says": "'dir' is a required property",
+  "remove": [
+   "/sources/0/dir"
+  ]
+ },
+ {
+  "why": "a log outside of the logs",
+  "says": "filebeat/paths/0",
+  "set": {
+   "/filebeat/paths/0": "/etc/passwd"
+  }
+ },
+ {
+  "why": "a folder that leaves the logs",
+  "says": "sources/0/dir",
+  "set": {
+   "/sources/0/dir": "../state"
+  }
+ },
+ {
+  "why": "a list of further logs that is empty: then it is left out",
+  "says": "sources/2/streams",
+  "set": {
+   "/sources/2/streams": []
+  }
+ },
+ {
+  "why": "one source twice",
+  "says": "sources: meter twice",
+  "set": {
+   "/sources/1/sensor": "meter"
+  }
+ },
+ {
+  "why": "a further log with the name of a source",
+  "says": "sources: meter twice",
+  "set": {
+   "/sources/2/streams/0/name": "meter"
+  }
+ },
+ {
+  "why": "one catalog entry twice",
+  "says": "sensors: meter twice",
+  "set": {
+   "/sensors/1/id": "meter"
+  }
+ },
+ {
+  "why": "switched off and active at once",
+  "says": "sensors/2/status",
+  "set": {
+   "/sensors/2/active": true
+  }
+ }
+]

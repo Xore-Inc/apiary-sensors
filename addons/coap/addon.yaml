@@ -61,6 +61,7 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: enrich_line
+withheld: [token]
 dashboard:
   kind: CoAP sensor
   what: "CoAP: the resources asked for and the readings taken"

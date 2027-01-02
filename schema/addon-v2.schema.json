@@ -1,0 +1,502 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Xore-Inc/apiary-sensors/schema/addon-v2.schema.json",
+  "title": "Description of an APIARY add-on (apiary.addon/v2)",
+  "description": "What the platform has to know about an add-on and the data it records, so that it can store, show, count, enrich and protect that data without knowing the add-on by name. It travels as JSON. How the add-on is started is not part of it. docs/addons/DESCRIPTION.md explains every word and lists the rules a schema cannot express.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "name", "kind", "title", "summary"],
+  "properties": {
+    "apiVersion": {
+      "description": "The version of this format. A reader refuses every version it does not know.",
+      "const": "apiary.addon/v2"
+    },
+    "name": {
+      "description": "The add-on's name, and the sensor name in every event it records.",
+      "$ref": "#/$defs/name"
+    },
+    "kind": {
+      "description": "sensor: records what visitors do. block: any other part of the platform that can be switched on.",
+      "enum": ["sensor", "block"]
+    },
+    "title": {"description": "What it is, in a few words.", "$ref": "#/$defs/label"},
+    "summary": {"description": "What it records or does.", "$ref": "#/$defs/sentence"},
+    "version": {
+      "description": "The add-on's own version, for people. Nothing is decided by it.",
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+    },
+    "protocols": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/protocol"}
+    },
+    "services": {
+      "description": "What a visitor can connect to. The platform finds the same connection in the records of its network sensors by it.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {"$ref": "#/$defs/service"}
+    },
+    "translated_from": {
+      "description": "Made by the translator, never written by an author: kind, meaning and who may see a field were concluded from its name. No rule of the platform may be dropped because of such a description.",
+      "const": "apiary.addon/v1"
+    },
+    "data": {
+      "description": "What it records. A list that is empty is empty on purpose.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fields", "events", "views"],
+      "properties": {
+        "fields": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"$ref": "#/$defs/field"}},
+        "events": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/event"}},
+        "views": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/view"}}
+      }
+    },
+    "recorded_as": {
+      "description": "Its events carry the name of this other add-on and are described there: a second machine of the same sensor.",
+      "$ref": "#/$defs/name"
+    },
+    "records_nothing": {
+      "description": "It records nothing itself; another add-on does.",
+      "const": true
+    },
+    "settings": {"type": "array", "maxItems": 40, "items": {"$ref": "#/$defs/setting"}},
+    "needs": {
+      "description": "What has to be there before it can be switched on. Memory, processor time and ports are not repeated here: they are in the file that starts it.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "parts": {
+          "description": "Other add-ons. Each entry is met by any one of its names.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/name"}
+          }
+        },
+        "disk_mib": {"type": "integer", "minimum": 1, "maximum": 1073741824},
+        "hardware": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {"enum": ["nvidia_gpu", "virtualisation"]}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"kind": {"const": "sensor"}}},
+      "then": {
+        "$comment": "Exactly one of the three: recording nothing is said, never concluded from silence.",
+        "oneOf": [
+          {"required": ["data"]},
+          {"required": ["recorded_as"]},
+          {"required": ["records_nothing"]}
+        ]
+      },
+      "else": {"properties": {"recorded_as": false, "records_nothing": false}}
+    },
+    {
+      "$comment": "A sensor says where time and visitor stand. For a translated one the platform finds them by name, as before.",
+      "if": {"properties": {"kind": {"const": "sensor"}}, "not": {"required": ["translated_from"]}},
+      "then": {
+        "properties": {
+          "data": {
+            "properties": {
+              "fields": {
+                "allOf": [
+                  {"contains": {"required": ["meaning"], "properties": {"meaning": {"const": "event_time"}}}},
+                  {"contains": {"required": ["meaning"], "properties": {"meaning": {"const": "source_address"}}}}
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "name": {"type": "string", "maxLength": 41, "pattern": "^[a-z][a-z0-9-]{1,40}$"},
+    "id": {"type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9_]{0,63}$"},
+    "label": {
+      "description": "Plain text on one line: no markup, no address to open, no invisible characters.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[^ <>\\x00-\\x1f\\x7f-\\xa0\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]([^<>\\x00-\\x1f\\x7f-\\xa0\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]*[^ <>\\x00-\\x1f\\x7f-\\xa0\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff])?$",
+      "not": {"pattern": "://"}
+    },
+    "sentence": {
+      "description": "As a label, and longer.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "^[^ <>\\x00-\\x1f\\x7f-\\xa0\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]([^<>\\x00-\\x1f\\x7f-\\xa0\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]*[^ <>\\x00-\\x1f\\x7f-\\xa0\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff])?$",
+      "not": {"pattern": "://"}
+    },
+    "path": {
+      "description": "Where the value stands in the sensor's record: names joined by dots. A list on the way is passed through. A name that itself has a dot in it is found as well.",
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_@-]+(\\.[A-Za-z0-9_@-]+){0,7}$"
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "transport", "port"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "transport": {"enum": ["tcp", "udp"]},
+        "port": {"description": "The public one: where the visitor connects to.", "type": "integer", "minimum": 1, "maximum": 65535},
+        "protocol": {"description": "What is spoken there, one of protocols. Left out when it is not known.", "$ref": "#/$defs/protocol"}
+      }
+    },
+    "protocol": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9][a-z0-9_.+-]*$"},
+    "unit": {
+      "description": "none: a plain count. other: unit_label says it, and the platform only repeats it.",
+      "enum": ["none", "bytes", "microseconds", "milliseconds", "seconds", "percent", "other"]
+    },
+    "unitLabel": {"type": "string", "maxLength": 16, "pattern": "^[A-Za-z0-9%/.\u00b0\u00b2\u00b3\u00b5\u03a9-]{1,16}$"},
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "label", "kind", "meaning", "seen_by"],
+      "properties": {
+        "id": {"description": "Its name on the platform. It stays when label or path change.", "$ref": "#/$defs/id"},
+        "path": {"$ref": "#/$defs/path"},
+        "label": {"$ref": "#/$defs/label"},
+        "kind": {
+          "description": "How the platform stores the value and what it calculates from it.",
+          "enum": ["text", "number", "flag", "time", "address", "domain", "link", "checksum", "file", "fingerprint", "secret", "raw"]
+        },
+        "meaning": {"$ref": "#/$defs/meaning"},
+        "seen_by": {"$ref": "#/$defs/seenBy"},
+        "arrives_on": {"$ref": "#/$defs/serviceIds"},
+        "cases": {
+          "description": "For a field that stands for different things in different records. Every case whose conditions all hold applies; where two of them say the same thing, the first counts, except for seen_by: there admin counts. What no case says stays as it is.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when"],
+            "minProperties": 2,
+            "properties": {
+              "when": {"$ref": "#/$defs/when"},
+              "meaning": {"$ref": "#/$defs/meaning"},
+              "seen_by": {"$ref": "#/$defs/seenBy"},
+              "encoding": {"$ref": "#/$defs/encoding"},
+              "arrives_on": {"$ref": "#/$defs/serviceIds"}
+            }
+          }
+        },
+        "unit": {"$ref": "#/$defs/unit"},
+        "unit_label": {"$ref": "#/$defs/unitLabel"},
+        "adds_up": {"description": "Whether the sum over several events means something: bytes do, a temperature does not.", "type": "boolean"},
+        "encoding": {"$ref": "#/$defs/encoding"},
+        "method": {"description": "How a fingerprint was made. Only values of one method are compared.", "enum": ["ja3", "ja4", "ja4h", "hassh", "ssh_key"]},
+        "method_path": {"description": "The record names the method itself, there.", "$ref": "#/$defs/path"},
+        "outside_lookup": {"description": "Never ask an outside service about this value. Without it the platform's own rules decide.", "const": false}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "text"}}},
+          "then": {"properties": {"meaning": {"enum": ["event_name", "session", "protocol", "source_port", "target_port", "account", "claimed_name", "command", "operation", "object", "status", "category", "reason", "client_program", "file_name", "file_type", "other"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "number"}}},
+          "then": {"required": ["unit", "adds_up"], "properties": {"meaning": {"enum": ["bytes_in", "bytes_out", "file_size", "duration", "other"]}}},
+          "else": {"properties": {"unit": false, "adds_up": false}}
+        },
+        {
+          "if": {"required": ["unit"], "properties": {"unit": {"const": "other"}}},
+          "then": {"required": ["unit_label"]},
+          "else": {"properties": {"unit_label": false}}
+        },
+        {
+          "if": {"required": ["unit"], "properties": {"unit": {"const": "percent"}}},
+          "then": {"properties": {"adds_up": {"const": false}}}
+        },
+        {
+          "if": {"properties": {"meaning": {"enum": ["bytes_in", "bytes_out", "file_size"]}}},
+          "then": {"properties": {"unit": {"const": "bytes"}}}
+        },
+        {
+          "if": {"properties": {"meaning": {"const": "duration"}}},
+          "then": {"properties": {"unit": {"enum": ["microseconds", "milliseconds", "seconds"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "flag"}}},
+          "then": {"properties": {"meaning": {"const": "other"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "time"}}},
+          "then": {"properties": {"meaning": {"enum": ["event_time", "other"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "address"}}},
+          "then": {"properties": {"meaning": {"enum": ["source_address", "target_address", "other"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "domain"}}},
+          "then": {"properties": {"meaning": {"enum": ["target_name", "requested_name", "other"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "link"}}},
+          "then": {"properties": {"meaning": {"enum": ["object", "other"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "checksum"}}},
+          "then": {"properties": {"meaning": {"enum": ["file_checksum", "other"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "file"}}},
+          "then": {"properties": {"meaning": {"enum": ["received_file", "recording"]}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "fingerprint"}}},
+          "then": {
+            "properties": {"meaning": {"const": "client_fingerprint"}},
+            "oneOf": [{"required": ["method"]}, {"required": ["method_path"]}]
+          },
+          "else": {"properties": {"method": false, "method_path": false}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "secret"}}},
+          "then": {"properties": {"meaning": {"enum": ["password", "access_key"]}, "seen_by": {"const": "admin"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "raw"}}},
+          "then": {"properties": {"meaning": {"enum": ["request", "response", "headers", "message", "other"]}}},
+          "else": {"properties": {"encoding": false}}
+        },
+        {
+          "if": {"properties": {"kind": {"enum": ["address", "domain", "link", "checksum"]}}},
+          "else": {"properties": {"outside_lookup": false}}
+        }
+      ]
+    },
+    "meaning": {
+      "description": "What the value stands for. other: only the label says it.",
+      "enum": [
+        "event_time", "event_name", "session", "protocol",
+        "source_address", "source_port", "target_address", "target_port", "target_name",
+        "account", "claimed_name", "password", "access_key",
+        "command", "operation", "object", "requested_name", "status", "category", "reason",
+        "client_program", "client_fingerprint",
+        "file_checksum", "file_name", "file_type", "file_size", "received_file", "recording",
+        "bytes_in", "bytes_out", "duration",
+        "request", "response", "headers", "message",
+        "other"
+      ]
+    },
+    "seenBy": {
+      "description": "admin: administrators only. viewer: the add-on has no objection, and the platform's own rules still apply. It can narrow those rules, never widen them.",
+      "enum": ["viewer", "admin"]
+    },
+    "when": {
+      "description": "All of these hold.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {"$ref": "#/$defs/condition"}
+    },
+    "encoding": {"description": "How bytes are written in a raw value. Without it the value is shown as recorded.", "enum": ["hex", "base64", "escaped"]},
+    "serviceIds": {
+      "description": "Over which services a visitor sends this value: what the network sensors recorded there holds it as well. Left out: it can be any of them.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/id"}
+    },
+    "fieldIds": {
+      "description": "The first of them that is present counts.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/id"}
+    },
+    "event": {
+      "description": "A group of events with a name of its own: which ones they are, and who did what to what in them. An event may belong to several groups, or to none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "when", "by", "action"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "when": {"$ref": "#/$defs/when"},
+        "by": {"description": "Who did it. What the sensor says about itself is not counted as a visitor's.", "enum": ["visitor", "sensor"]},
+        "action": {
+          "description": "What was done. observation: none of the others.",
+          "enum": ["connection", "end", "request", "sign_in", "command", "read", "write", "upload", "download", "tunnel", "message", "exploit_attempt", "observation"]
+        },
+        "outcome": {"description": "How it ended, where the group itself says so.", "enum": ["succeeded", "failed", "refused", "interrupted", "unknown"]},
+        "roles": {
+          "description": "To what: which field plays which part in these events.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "account": {"description": "the name that signed in", "$ref": "#/$defs/id"},
+            "secret": {"description": "what it was proven with", "$ref": "#/$defs/id"},
+            "command": {"description": "what was to be run", "$ref": "#/$defs/id"},
+            "object": {"description": "what was asked for or changed", "$ref": "#/$defs/id"},
+            "file": {"description": "the file that moved: its checksum, or the file itself", "$ref": "#/$defs/id"},
+            "from": {"description": "where it came from", "$ref": "#/$defs/id"},
+            "to": {"description": "where it was to go", "$ref": "#/$defs/id"}
+          }
+        }
+      }
+    },
+    "condition": {
+      "description": "One field and one comparison. Values are compared as text, whole and with their case; of a list, any one value.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "minProperties": 2,
+      "maxProperties": 2,
+      "properties": {
+        "field": {"$ref": "#/$defs/id"},
+        "is": {"description": "It is one of these.", "$ref": "#/$defs/values"},
+        "is_not": {"description": "It is none of these, or not there.", "$ref": "#/$defs/values"},
+        "contains": {"type": "string", "minLength": 3, "maxLength": 100},
+        "present": {"description": "It is there and not empty. Zero and false are there.", "const": true}
+      }
+    },
+    "values": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1, "maxLength": 200}
+    },
+    "view": {
+      "description": "What matters most, in this order. The platform draws it, and adds what it always shows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["place", "show"],
+      "properties": {
+        "place": {"description": "list: the add-on's events. overview: its summary. event: the page of one event. page: a page of its own.", "enum": ["list", "overview", "event", "page"]},
+        "show": {"enum": ["figures", "table", "top", "lines", "map", "timeline", "transcript", "files", "raw"]},
+        "label": {"$ref": "#/$defs/label"},
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["of", "label"],
+            "properties": {"of": {"$ref": "#/$defs/fieldIds"}, "label": {"$ref": "#/$defs/label"}}
+          }
+        },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/id"}
+        }
+      },
+      "oneOf": [{"required": ["columns"]}, {"required": ["events"]}],
+      "allOf": [
+        {
+          "if": {"properties": {"show": {"enum": ["table", "top", "map", "transcript", "files", "raw"]}}},
+          "then": {"required": ["columns"]}
+        },
+        {"if": {"properties": {"show": {"const": "timeline"}}}, "then": {"required": ["events"]}},
+        {"if": {"properties": {"show": {"enum": ["top", "map"]}}}, "then": {"properties": {"columns": {"maxItems": 1}}}},
+        {"if": {"properties": {"place": {"const": "list"}}}, "then": {"properties": {"show": {"const": "table"}}}}
+      ]
+    },
+    "setting": {
+      "description": "Something an administrator can change. It is a variable of the add-on's own service, so a change restarts the add-on and nothing else.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "effect", "kind", "sets"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/label"},
+        "effect": {"description": "What changes, in a sentence.", "$ref": "#/$defs/sentence"},
+        "kind": {"enum": ["text", "number", "flag", "choice", "secret"]},
+        "sets": {
+          "description": "The variable. For a secret: the Swarm secret, which is never a variable.",
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "default": {"type": ["string", "integer", "boolean"], "maxLength": 200, "minimum": -9007199254740991, "maximum": 9007199254740991},
+        "unit": {"$ref": "#/$defs/unit"},
+        "unit_label": {"$ref": "#/$defs/unitLabel"},
+        "min": {"$ref": "#/$defs/whole"},
+        "max": {"$ref": "#/$defs/whole"},
+        "max_length": {"type": "integer", "minimum": 1, "maximum": 200},
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "label"],
+            "properties": {
+              "value": {"type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]+$"},
+              "label": {"$ref": "#/$defs/label"}
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "secret"}}},
+          "then": {"properties": {"default": false}},
+          "else": {
+            "required": ["default"],
+            "properties": {
+              "sets": {
+                "$comment": "What every service is given stays the platform's; a secret is never a variable.",
+                "pattern": "^[A-Z][A-Z0-9_]*$",
+                "not": {"pattern": "(PASSWORD|TOKEN|SECRET|API_KEY)$|^(PATH|HOME|HOSTNAME|TZ|LISTEN_ADDR|LOG_PATH|RELAY_PEER|PERSONA_ID|SITE_ID|ASSET_ID|ORGANIZATION)$|^(LD|DOCKER)_"}
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "number"}}},
+          "then": {"required": ["unit", "min", "max"], "properties": {"default": {"type": "integer"}}},
+          "else": {"properties": {"unit": false, "min": false, "max": false}}
+        },
+        {
+          "if": {"required": ["unit"], "properties": {"unit": {"const": "other"}}},
+          "then": {"required": ["unit_label"]},
+          "else": {"properties": {"unit_label": false}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "text"}}},
+          "then": {"required": ["max_length"], "properties": {"default": {"type": "string"}}},
+          "else": {"properties": {"max_length": false}}
+        },
+        {"if": {"properties": {"kind": {"const": "flag"}}}, "then": {"properties": {"default": {"type": "boolean"}}}},
+        {
+          "if": {"properties": {"kind": {"const": "choice"}}},
+          "then": {"required": ["choices"], "properties": {"default": {"type": "string"}}},
+          "else": {"properties": {"choices": false}}
+        }
+      ]
+    },
+    "whole": {"type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991}
+  }
+}

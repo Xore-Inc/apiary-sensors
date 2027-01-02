@@ -1,0 +1,201 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "galah",
+  "kind": "sensor",
+  "title": "Galah",
+  "summary": "LLM-generated web responses: the full request received and the response served back",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "http"
+  ],
+  "services": [
+    {
+      "id": "tcp_8889",
+      "transport": "tcp",
+      "port": 8889,
+      "protocol": "http"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "path",
+        "path": "path",
+        "label": "request",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "responsemetadata_generationsource",
+        "path": "responseMetadata.generationSource",
+        "label": "source",
+        "kind": "text",
+        "meaning": "category",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "httprequest",
+        "path": "httpRequest",
+        "label": "Request",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "httpresponse",
+        "path": "httpResponse",
+        "label": "Response served",
+        "kind": "raw",
+        "meaning": "response",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "httprequest_headers_authorization",
+        "path": "httpRequest.headers.Authorization",
+        "label": "httpRequest headers Authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "httprequest_headers_cookie",
+        "path": "httpRequest.headers.Cookie",
+        "label": "httpRequest headers Cookie",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "httprequest_headers_proxy_authorization",
+        "path": "httpRequest.headers.Proxy-Authorization",
+        "label": "httpRequest headers Proxy-Authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "httprequest_headers_x_api_key",
+        "path": "httpRequest.headers.X-Api-Key",
+        "label": "httpRequest headers X-Api-Key",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [
+      {
+        "id": "responses_generated",
+        "label": "responses generated",
+        "when": [
+          {
+            "field": "responsemetadata_generationsource",
+            "is": [
+              "llm"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "served_from_cache",
+        "label": "served from cache",
+        "when": [
+          {
+            "field": "responsemetadata_generationsource",
+            "is": [
+              "cache"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "request"
+          },
+          {
+            "of": [
+              "responsemetadata_generationsource"
+            ],
+            "label": "source"
+          },
+          {
+            "of": [
+              "user_agent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "responses_generated",
+          "served_from_cache"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "path"
+            ],
+            "label": "paths"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "responsemetadata_generationsource"
+            ],
+            "label": "response source"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "httprequest"
+            ],
+            "label": "Request"
+          },
+          {
+            "of": [
+              "httpresponse"
+            ],
+            "label": "Response served"
+          }
+        ]
+      }
+    ]
+  }
+}

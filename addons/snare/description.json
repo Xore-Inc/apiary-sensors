@@ -1,0 +1,10 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "snare",
+  "kind": "sensor",
+  "title": "snare",
+  "summary": "Web front end of the tanner group (vendored snare).",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [],
+  "records_nothing": true
+}

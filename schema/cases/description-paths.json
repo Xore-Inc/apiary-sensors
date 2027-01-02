@@ -1,0 +1,81 @@
+[
+ {
+  "why": "one name after the other",
+  "path": "a.b",
+  "record": {
+   "a": {
+    "b": "x"
+   }
+  },
+  "values": [
+   "x"
+  ]
+ },
+ {
+  "why": "a name with a dot in it",
+  "path": "a.b",
+  "record": {
+   "a.b": "x"
+  },
+  "values": [
+   "x"
+  ]
+ },
+ {
+  "why": "both",
+  "path": "a.b.c",
+  "record": {
+   "a": {
+    "b.c": "x"
+   },
+   "a.b": {
+    "c": "y"
+   }
+  },
+  "values": [
+   "x",
+   "y"
+  ]
+ },
+ {
+  "why": "through a list",
+  "path": "a.b",
+  "record": {
+   "a": [
+    {
+     "b": "x"
+    },
+    {
+     "c": "y"
+    },
+    {
+     "b": [
+      "z",
+      "w"
+     ]
+    }
+   ]
+  },
+  "values": [
+   "x",
+   "z",
+   "w"
+  ]
+ },
+ {
+  "why": "something else stands there",
+  "path": "a.b",
+  "record": {
+   "a": "x"
+  },
+  "values": []
+ },
+ {
+  "why": "case counts",
+  "path": "URL",
+  "record": {
+   "url": "x"
+  },
+  "values": []
+ }
+]

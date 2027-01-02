@@ -78,6 +78,7 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: enrich_line
+withheld: [password]
 dashboard:
   kind: Mailoney
   what: "SMTP: the envelopes and messages spammers and relay testers send"

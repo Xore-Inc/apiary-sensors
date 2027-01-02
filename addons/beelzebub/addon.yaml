@@ -92,6 +92,7 @@ ingest:
     organization: NexusAI Research GmbH
 enrichment:
   roster: enrich_beelzebub_line
+withheld: [event.Cookies, event.Password]
 dashboard:
   kind: Beelzebub
   what: "Multi-protocol deception: what the emulated service was asked for"

@@ -1,0 +1,127 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "endlessh",
+  "kind": "sensor",
+  "title": "Endlessh",
+  "summary": "SSH tarpit: how long a client was held on a banner that never ends",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "ssh"
+  ],
+  "services": [
+    {
+      "id": "tcp_2022",
+      "transport": "tcp",
+      "port": 2022,
+      "protocol": "ssh"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "held_ms",
+        "path": "held_ms",
+        "label": "held for",
+        "kind": "number",
+        "meaning": "duration",
+        "seen_by": "viewer",
+        "unit": "milliseconds",
+        "adds_up": true
+      },
+      {
+        "id": "lines",
+        "path": "lines",
+        "label": "banner lines",
+        "kind": "number",
+        "meaning": "other",
+        "seen_by": "viewer",
+        "unit": "none",
+        "adds_up": true
+      }
+    ],
+    "events": [
+      {
+        "id": "clients_trapped",
+        "label": "clients trapped",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "connect"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "clients_released",
+        "label": "clients released",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "disconnect"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "end"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "held_ms"
+            ],
+            "label": "held for"
+          },
+          {
+            "of": [
+              "lines"
+            ],
+            "label": "banner lines"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "clients_trapped",
+          "clients_released"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "events"
+          }
+        ]
+      }
+    ]
+  }
+}

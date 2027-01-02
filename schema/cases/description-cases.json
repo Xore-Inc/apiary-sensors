@@ -1,0 +1,70 @@
+{
+ "of": "meter.json",
+ "fields": [
+  {
+   "why": "no case holds",
+   "field": "data",
+   "record": {
+    "proto": "meter"
+   },
+   "is": {
+    "meaning": "request",
+    "seen_by": "viewer"
+   }
+  },
+  {
+   "why": "one case holds",
+   "field": "data",
+   "record": {
+    "proto": "display"
+   },
+   "is": {
+    "meaning": "message",
+    "seen_by": "admin",
+    "arrives_on": [
+     "display"
+    ]
+   }
+  },
+  {
+   "why": "what a case does not say stays as it is",
+   "field": "data",
+   "record": {
+    "written_as": "base64"
+   },
+   "is": {
+    "meaning": "request",
+    "seen_by": "viewer",
+    "encoding": "base64"
+   }
+  },
+  {
+   "why": "two cases that say different things",
+   "field": "data",
+   "record": {
+    "proto": "display",
+    "written_as": "base64"
+   },
+   "is": {
+    "meaning": "message",
+    "seen_by": "admin",
+    "arrives_on": [
+     "display"
+    ],
+    "encoding": "base64"
+   }
+  },
+  {
+   "why": "two cases that say the same thing: the first counts, except for who may see it",
+   "field": "spare",
+   "record": {
+    "proto": "display",
+    "event": "read"
+   },
+   "is": {
+    "meaning": "response",
+    "seen_by": "admin"
+   }
+  }
+ ]
+}

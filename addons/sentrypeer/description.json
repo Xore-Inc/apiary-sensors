@@ -1,0 +1,180 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "sentrypeer",
+  "kind": "sensor",
+  "title": "SentryPeer",
+  "summary": "SIP / VoIP fraud probing: the SIP request exactly as it arrived",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "sip"
+  ],
+  "services": [
+    {
+      "id": "tcp_5070",
+      "transport": "tcp",
+      "port": 5070,
+      "protocol": "sip"
+    },
+    {
+      "id": "udp_5070",
+      "transport": "udp",
+      "port": 5070,
+      "protocol": "sip"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "sip_method",
+        "path": "sip_method",
+        "label": "method",
+        "kind": "text",
+        "meaning": "operation",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "called_number",
+        "path": "called_number",
+        "label": "called number",
+        "kind": "text",
+        "meaning": "object",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "sip_user_agent",
+        "path": "sip_user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "user_agent",
+        "path": "user_agent",
+        "label": "user agent",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "sip_message",
+        "path": "sip_message",
+        "label": "SIP message",
+        "kind": "raw",
+        "meaning": "message",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [
+      {
+        "id": "sip_requests",
+        "label": "SIP requests",
+        "when": [
+          {
+            "field": "sip_method",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      },
+      {
+        "id": "call_attempts_invite",
+        "label": "call attempts (INVITE)",
+        "when": [
+          {
+            "field": "sip_method",
+            "is": [
+              "INVITE"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "sip_method"
+            ],
+            "label": "method"
+          },
+          {
+            "of": [
+              "called_number"
+            ],
+            "label": "called number"
+          },
+          {
+            "of": [
+              "sip_user_agent",
+              "user_agent"
+            ],
+            "label": "user agent"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "sip_requests",
+          "call_attempts_invite"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "sip_method"
+            ],
+            "label": "methods"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "called_number"
+            ],
+            "label": "called numbers"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "sip_user_agent"
+            ],
+            "label": "user agents"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "sip_message"
+            ],
+            "label": "SIP message"
+          }
+        ]
+      }
+    ]
+  }
+}

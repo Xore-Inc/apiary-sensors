@@ -1,0 +1,158 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "conpot-s7-1500",
+  "kind": "sensor",
+  "title": "Conpot",
+  "summary": "Siemens S7-1500 PLC emulation: S7comm and Modbus against a large controller",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "modbus",
+    "s7comm"
+  ],
+  "services": [
+    {
+      "id": "tcp_2102",
+      "transport": "tcp",
+      "port": 2102
+    },
+    {
+      "id": "tcp_2502",
+      "transport": "tcp",
+      "port": 2502
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "protocol",
+        "path": "protocol",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event_type",
+        "path": "event_type",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "request",
+        "path": "request",
+        "label": "Request",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "response",
+        "path": "response",
+        "label": "Response served",
+        "kind": "raw",
+        "meaning": "response",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "connections",
+        "label": "connections",
+        "when": [
+          {
+            "field": "event_type",
+            "is": [
+              "NEW_CONNECTION"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "requests_answered",
+        "label": "requests answered",
+        "when": [
+          {
+            "field": "request",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocol"
+          },
+          {
+            "of": [
+              "event_type"
+            ],
+            "label": "event"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "connections",
+          "requests_answered"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocols"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "event_type"
+            ],
+            "label": "requests"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "request"
+            ],
+            "label": "Request"
+          },
+          {
+            "of": [
+              "response"
+            ],
+            "label": "Response served"
+          }
+        ]
+      }
+    ]
+  }
+}

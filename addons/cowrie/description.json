@@ -1,0 +1,242 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "cowrie",
+  "kind": "sensor",
+  "title": "Cowrie",
+  "summary": "SSH and telnet sessions: the credentials tried and the commands run",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "ssh",
+    "telnet"
+  ],
+  "services": [
+    {
+      "id": "tcp_22",
+      "transport": "tcp",
+      "port": 22,
+      "protocol": "ssh"
+    },
+    {
+      "id": "tcp_23",
+      "transport": "tcp",
+      "port": 23,
+      "protocol": "telnet"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "eventid",
+        "path": "eventid",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "protocol",
+        "path": "protocol",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "message",
+        "path": "message",
+        "label": "what happened",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "username",
+        "path": "username",
+        "label": "usernames",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "password",
+        "path": "password",
+        "label": "passwords",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
+      },
+      {
+        "id": "input",
+        "path": "input",
+        "label": "commands",
+        "kind": "text",
+        "meaning": "command",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "version",
+        "path": "version",
+        "label": "client versions",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "login_attempts",
+        "label": "login attempts",
+        "when": [
+          {
+            "field": "eventid",
+            "is": [
+              "cowrie.login.failed",
+              "cowrie.login.success"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "sign_in"
+      },
+      {
+        "id": "successful_logins",
+        "label": "successful logins",
+        "when": [
+          {
+            "field": "eventid",
+            "is": [
+              "cowrie.login.success"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "sign_in",
+        "outcome": "succeeded"
+      },
+      {
+        "id": "commands_run",
+        "label": "commands run",
+        "when": [
+          {
+            "field": "eventid",
+            "is": [
+              "cowrie.command.input"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "command"
+      },
+      {
+        "id": "files_downloaded",
+        "label": "files downloaded",
+        "when": [
+          {
+            "field": "eventid",
+            "is": [
+              "cowrie.session.file_download"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "download"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "eventid"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocol"
+          },
+          {
+            "of": [
+              "message"
+            ],
+            "label": "what happened"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "login_attempts",
+          "successful_logins",
+          "commands_run",
+          "files_downloaded"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "username"
+            ],
+            "label": "usernames"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "password"
+            ],
+            "label": "passwords"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "input"
+            ],
+            "label": "commands"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "version"
+            ],
+            "label": "client versions"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "message"
+            ],
+            "label": "Session line"
+          }
+        ]
+      }
+    ]
+  }
+}

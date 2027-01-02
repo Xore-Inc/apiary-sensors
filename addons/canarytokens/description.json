@@ -1,0 +1,158 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "canarytokens",
+  "kind": "sensor",
+  "title": "Canarytokens",
+  "summary": "Canarytokens: which planted token fired, and what the trigger carried",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "http",
+    "https",
+    "dns"
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "token_type",
+        "path": "token_type",
+        "label": "token type",
+        "kind": "text",
+        "meaning": "category",
+        "seen_by": "admin"
+      },
+      {
+        "id": "channel",
+        "path": "channel",
+        "label": "channel",
+        "kind": "text",
+        "meaning": "category",
+        "seen_by": "admin"
+      },
+      {
+        "id": "memo",
+        "path": "memo",
+        "label": "memo",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "src_data",
+        "path": "src_data",
+        "label": "Trigger data",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "additional_data",
+        "path": "additional_data",
+        "label": "Additional data",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "public_domain",
+        "path": "public_domain",
+        "label": "public domain",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "self_test",
+        "path": "self_test",
+        "label": "self test",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "token",
+        "path": "token",
+        "label": "token",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [
+      {
+        "id": "tokens_fired",
+        "label": "tokens fired",
+        "when": [
+          {
+            "field": "token_type",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "token_type"
+            ],
+            "label": "token type"
+          },
+          {
+            "of": [
+              "channel"
+            ],
+            "label": "channel"
+          },
+          {
+            "of": [
+              "memo"
+            ],
+            "label": "memo"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "tokens_fired"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "token_type"
+            ],
+            "label": "token types"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "src_data"
+            ],
+            "label": "Trigger data"
+          },
+          {
+            "of": [
+              "additional_data"
+            ],
+            "label": "Additional data"
+          }
+        ]
+      }
+    ]
+  }
+}

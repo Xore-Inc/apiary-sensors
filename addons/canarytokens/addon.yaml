@@ -355,6 +355,7 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: none
+withheld: [public_domain, self_test, token]
 dashboard:
   kind: Canarytokens
   what: "Canarytokens: which planted token fired, and what the trigger carried"

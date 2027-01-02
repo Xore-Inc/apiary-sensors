@@ -1,0 +1,29 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "example-small",
+  "kind": "sensor",
+  "title": "Kleinste Beschreibung – größer wird’s von selbst",
+  "summary": "The least a sensor can say & still be read: empty lists are empty on purpose.",
+  "data": {
+    "fields": [
+      {
+        "id": "time",
+        "path": "time",
+        "label": "time",
+        "kind": "time",
+        "meaning": "event_time",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "src_ip",
+        "path": "src_ip",
+        "label": "visitor",
+        "kind": "address",
+        "meaning": "source_address",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [],
+    "views": []
+  }
+}

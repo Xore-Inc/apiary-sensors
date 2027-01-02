@@ -1,0 +1,285 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "multipot",
+  "kind": "sensor",
+  "title": "Multipot",
+  "summary": "Low-interaction catch-all: the bytes a client sent before anything answered",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "vnc",
+    "pop3",
+    "imap",
+    "docker",
+    "elasticsearch",
+    "socks5",
+    "postgresql",
+    "redis",
+    "hl7",
+    "adb"
+  ],
+  "services": [
+    {
+      "id": "tcp_9200",
+      "transport": "tcp",
+      "port": 9200,
+      "protocol": "elasticsearch"
+    },
+    {
+      "id": "tcp_5432",
+      "transport": "tcp",
+      "port": 5432,
+      "protocol": "postgresql"
+    },
+    {
+      "id": "tcp_6379",
+      "transport": "tcp",
+      "port": 6379,
+      "protocol": "redis"
+    },
+    {
+      "id": "tcp_5900",
+      "transport": "tcp",
+      "port": 5900,
+      "protocol": "vnc"
+    },
+    {
+      "id": "tcp_2375",
+      "transport": "tcp",
+      "port": 2375,
+      "protocol": "docker"
+    },
+    {
+      "id": "tcp_110",
+      "transport": "tcp",
+      "port": 110,
+      "protocol": "pop3"
+    },
+    {
+      "id": "tcp_143",
+      "transport": "tcp",
+      "port": 143,
+      "protocol": "imap"
+    },
+    {
+      "id": "tcp_1080",
+      "transport": "tcp",
+      "port": 1080,
+      "protocol": "socks5"
+    },
+    {
+      "id": "tcp_2575",
+      "transport": "tcp",
+      "port": 2575,
+      "protocol": "hl7"
+    },
+    {
+      "id": "tcp_5555",
+      "transport": "tcp",
+      "port": 5555,
+      "protocol": "adb"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "event",
+        "path": "event",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "proto",
+        "path": "proto",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "client",
+        "path": "client",
+        "label": "client",
+        "kind": "text",
+        "meaning": "client_program",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "data",
+        "path": "data",
+        "label": "Captured bytes",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer",
+        "cases": [
+          {
+            "when": [
+              {
+                "field": "proto",
+                "is": [
+                  "hl7"
+                ]
+              }
+            ],
+            "meaning": "message",
+            "seen_by": "admin",
+            "arrives_on": [
+              "tcp_2575"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "shasum",
+        "path": "shasum",
+        "label": "Kept file (SHA-256)",
+        "kind": "checksum",
+        "meaning": "file_checksum",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "password",
+        "path": "password",
+        "label": "passwords",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
+      }
+    ],
+    "events": [
+      {
+        "id": "handshakes",
+        "label": "handshakes",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "handshake"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "auth_attempts",
+        "label": "auth attempts",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "auth_attempt"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "sign_in"
+      },
+      {
+        "id": "commands",
+        "label": "commands",
+        "when": [
+          {
+            "field": "event",
+            "is": [
+              "command",
+              "http_request"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "event"
+            ],
+            "label": "event"
+          },
+          {
+            "of": [
+              "proto"
+            ],
+            "label": "protocol"
+          },
+          {
+            "of": [
+              "client"
+            ],
+            "label": "client"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "handshakes",
+          "auth_attempts",
+          "commands"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "proto"
+            ],
+            "label": "protocols"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "client"
+            ],
+            "label": "client banners"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "password"
+            ],
+            "label": "passwords"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "data"
+            ],
+            "label": "Captured bytes"
+          },
+          {
+            "of": [
+              "shasum"
+            ],
+            "label": "Kept file (SHA-256)"
+          }
+        ]
+      }
+    ]
+  }
+}

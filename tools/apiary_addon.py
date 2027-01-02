@@ -6,6 +6,9 @@ the sensor; this tool renders what follows from it:
 
   addons/<name>/stack.yml   the Swarm stack Arcane deploys (addons/<name>/companions/*/stack.yml
                             are written by hand)
+  addons/<name>/description.json
+                            what the add-on's data means, in version 2 of the format
+                            (docs/addons/DESCRIPTION.md); left alone when a person wrote it
   docs/addons/INVENTORY.md  a table of the add-ons
   platform.json             everything the platform needs from all add-ons: host and public
                             ports, subnets, images, Filebeat entries, the sensor catalog.
@@ -51,6 +54,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import addon_v2
 import yaml
 
 HERE = Path(__file__).resolve().parent.parent
@@ -58,6 +62,8 @@ ADDONS = "addons"
 SCHEMA = HERE / "schema" / "addon.schema.json"
 TEMPLATE = HERE / ADDONS / "_template" / "addon.yaml"
 PLATFORM = "platform.json"
+SECTIONS = HERE / "schema" / "platform-sections.schema.json"
+DESCRIPTION = "description.json"
 INVENTORY = "docs/addons/INVENTORY.md"
 LOG_ROOT = "/opt/stacks/apiary/logs"
 MARKERS = "/opt/stacks/apiary/state/init-markers"
@@ -204,6 +210,7 @@ def load(tree: Tree, names: list[str] | None = None) -> list[dict]:
             raise Problem(f"{rel}: not a mapping")
         doc["_file"] = rel
         doc["_dir"] = rel.removesuffix("addon.yaml")
+        describe(tree, doc)
         out.append(doc)
     if names:
         known = {a.get("name") for a in out}
@@ -212,6 +219,41 @@ def load(tree: Tree, names: list[str] | None = None) -> list[dict]:
             raise Problem(f"no such add-on: {', '.join(missing)}")
         out = [a for a in out if a.get("name") in names]
     return out
+
+
+def describe(tree: Tree, doc: dict) -> None:
+    """Take the description next to a manifest, when a person wrote it (docs/addons/DESCRIPTION.md).
+
+    What the translator wrote is never read: the manifest says it, and render writes it again."""
+    where = doc["_dir"] + DESCRIPTION
+    try:
+        text = tree.read(where)
+        if text is None:
+            return
+        own = addon_v2.read(text.encode())
+    except UnicodeDecodeError as e:
+        raise Problem(f"{where}: not UTF-8") from e
+    except addon_v2.Refused as e:
+        raise Problem(f"{where}: {e} (render writes it again once it is deleted)") from e
+    if "translated_from" in own:
+        return
+    found = addon_v2.problems(own)
+    if own.get("name") != doc.get("name"):
+        found.append(f"name: {own.get('name')} is described next to {doc.get('name')}")
+    if "dashboard" in doc:
+        found.append("the manifest has a dashboard section as well: keep one of the two")
+    if found:
+        raise Problem("\n".join(f"{where}: {p}" for p in found))
+    doc["_description"] = own
+    if board := addon_v2.dashboard(own):
+        doc["dashboard"] = board | {"ingress": doc.get("ingress", [])}
+
+
+def description(a: dict) -> dict:
+    try:
+        return a.get("_description") or addon_v2.translate(public(a))
+    except addon_v2.Refused as e:
+        raise Problem(str(e)) from e
 
 
 def public(addon: dict) -> dict:
@@ -225,18 +267,39 @@ def enabled(addons: list[dict]) -> list[dict]:
 # ----------------------------------------------------------------------------- schema
 
 
-def schema_problems(addon: dict) -> list[str]:
+def against(schema: Path, doc: dict, where: str) -> list[str]:
     try:
         import jsonschema
     except ImportError as e:  # pragma: no cover - CI installs it
         raise Problem("jsonschema is not installed (pip install jsonschema)") from e
-    validator = jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
-    where = addon["_file"]
+    validator = jsonschema.Draft202012Validator(json.loads(schema.read_text(encoding="utf-8")))
     return [
         f"{where}: {'/'.join(str(p) for p in e.absolute_path) or '<root>'}: {e.message}"
-        for e in sorted(
-            validator.iter_errors(public(addon)), key=lambda e: list(map(str, e.absolute_path))
-        )
+        for e in sorted(validator.iter_errors(doc), key=lambda e: list(map(str, e.absolute_path)))
+    ]
+
+
+def schema_problems(addon: dict) -> list[str]:
+    return against(SCHEMA, public(addon), addon["_file"])
+
+
+def section_problems(doc: dict) -> list[str]:
+    """What makes platform.json useless to its readers although every manifest is fine."""
+    if doc.get("schema") != 1:
+        return [f"{PLATFORM}: schema {doc.get('schema')!r} is not supported, only 1"]
+    if found := against(SECTIONS, doc, PLATFORM):
+        return found
+    sources = doc["sources"]
+    rows = {
+        "sources": [s["sensor"] for s in sources]
+        + [x["name"] for s in sources for x in s.get("streams", [])],
+        "sensors": [s["id"] for s in doc["sensors"]],
+        "filebeat/personas": [p["path"] for p in doc["filebeat"]["personas"]],
+    }
+    return [
+        f"{PLATFORM}: {section}: {x} twice"
+        for section, names in rows.items()
+        for x in sorted({n for n in names if names.count(n) > 1})
     ]
 
 
@@ -769,6 +832,8 @@ def filebeat_with(text: str, addons: list[dict]) -> str:
 
 def render_all(tree: Tree, addons: list[dict]) -> None:
     for a in addons:
+        if "_description" not in a:
+            tree.write(a["_dir"] + DESCRIPTION, addon_v2.text(description(a)))
         # Only examples keep a generated/ directory.
         for f in sorted((tree.root / a["_dir"] / "generated").glob("*")):
             tree.write(f.relative_to(tree.root).as_posix(), None)
@@ -807,6 +872,9 @@ def cmd_render(tree: Tree, check: bool) -> int:
         print("\n".join(problems), file=sys.stderr)
         return 1
     render_all(tree, addons)
+    if problems := section_problems(json.loads(tree.need(PLATFORM))):
+        print("\n".join(problems), file=sys.stderr)
+        return 1
     if check:
         return out_of_sync(tree)
     written = tree.flush()
@@ -931,6 +999,40 @@ def manifest_problems(a: dict) -> list[str]:
     own_name = a["ingest"]["read_from"] != "none" and events_name(a) == n
     if own_name and "dashboard" not in a:
         out.append(f"{n}: a sensor that ships events needs a dashboard entry")
+    if "_description" in a:
+        said = a["_description"]
+        if said["kind"] != "sensor":
+            out.append(f"{n}: described as a {said['kind']}, and its manifest starts a sensor")
+        if ("records_nothing" in said) != (a["ingest"]["read_from"] == "none"):
+            out.append(f"{n}: records_nothing and ingest.read_from none go together")
+        elif not own_name and "records_nothing" not in said:
+            if said.get("recorded_as") != events_name(a):
+                out.append(f"{n}: recorded_as has to be {events_name(a)}, as in ingest.persona")
+        elif own_name and "recorded_as" in said:
+            out.append(f"{n}: recorded_as {said['recorded_as']}, but its events say {n}")
+        if "data" in said and not a.get("ingress"):
+            out.append(f"{n}: ingress is missing: how visitors reach it")
+        ports = {f"{p['proto']} {p['public']}" for p in public_ports(a)}
+        named = {f"{s['transport']} {s['port']}" for s in said.get("services", [])}
+        out += [f"{n}: services has to name {x}, as in ports" for x in sorted(ports - named)]
+        out += [f"{n}: service {x} is none of its public ports" for x in sorted(named - ports)]
+        stack = stack_doc(a)
+        here = set(stack.get("secrets") or {}) | {
+            v.split("=", 1)[0]
+            for s in stack["services"].values()
+            for v in s.get("environment") or ()
+        }
+        out += [
+            f"{n}: setting {s['id']}: the stack does not set {s['sets']}"
+            for s in said.get("settings", [])
+            if s["sets"] not in here
+        ]
+        if "withheld" in a:
+            out.append(f"{n}: withheld: {DESCRIPTION} was written by hand and names them itself")
+    elif "ingress" in a:
+        out.append(f"{n}: ingress stands in the dashboard section")
+    if "withheld" in a and "dashboard" not in a:
+        out.append(f"{n}: withheld belongs to a dashboard section")
     if a["ingest"]["read_from"] == "enriched" and a["enrichment"]["roster"] == "none":
         out.append(f"{n}: read_from enriched needs an enrichment.roster function")
     if a["ingest"]["read_from"] == "raw" and a["enrichment"]["roster"] != "none":
@@ -967,7 +1069,10 @@ def validate(tree: Tree, names: list[str] | None = None) -> list[str]:
         return problems
     problems = uniqueness_problems(tree, everything)
     for a in load(tree, names or None):
-        problems += manifest_problems(a) + source_problems(tree, a)
+        found = manifest_problems(a) + source_problems(tree, a)
+        if not found and "_description" not in a:  # the translator's own work, checked like any
+            found = [f"{a['name']}: {DESCRIPTION}: {p}" for p in addon_v2.problems(description(a))]
+        problems += found
     return problems
 
 
@@ -977,6 +1082,12 @@ def cmd_validate(tree: Tree, names: list[str]) -> int:
         print("\n".join(problems), file=sys.stderr)
         return 1
     chosen = load(tree, names or None)
+    for a in chosen:
+        if "_description" not in a and (fields := addon_v2.unknown(public(a))):
+            print(
+                f"{a['name']}: nothing is known about {', '.join(fields)}: text for administrators "
+                f"only, until a person writes {DESCRIPTION} (docs/addons/DESCRIPTION.md)"
+            )
     print(f"{len(chosen)} add-on(s) valid: {', '.join(a['name'] for a in chosen)}")
     return 0
 

@@ -1,0 +1,8 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "example-front",
+  "kind": "sensor",
+  "title": "Example front",
+  "summary": "Passes visitors on to the example meter, which records them.",
+  "records_nothing": true
+}

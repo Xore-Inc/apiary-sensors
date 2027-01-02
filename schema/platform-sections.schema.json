@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Xore-Inc/apiary-sensors/schema/platform-sections.schema.json",
+  "title": "The sensor sections of platform.json",
+  "description": "filebeat, sources and sensors: what the platform reads beyond the sections every repository has (those are checked by Xore-Inc/apiary-build). The sections are always there; one that is empty is empty on purpose. New keys may appear at any time and are not an error. Anything a reader could get wrong raises the number in schema, and a reader refuses a number it does not know and keeps the file it has. Unique besides: sources.sensor, the names of all streams and sources together, sensors.id, filebeat.paths and filebeat.personas.path. Not promised: that every source has a catalog entry (a sensor whose events another one records has none), or the other way round (a sensor that is switched off keeps its entry, for the events it left).",
+  "type": "object",
+  "required": ["schema", "filebeat", "sources", "sensors"],
+  "properties": {
+    "schema": {"const": 1},
+    "filebeat": {
+      "type": "object",
+      "required": ["paths", "personas"],
+      "properties": {
+        "paths": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^/logs/[A-Za-z0-9_./*-]+$"}},
+        "personas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "fields"],
+            "properties": {
+              "path": {"type": "string", "pattern": "^[A-Za-z0-9_./*-]+$"},
+              "fields": {
+                "type": "object",
+                "required": ["persona_id", "site_id", "asset_id", "organization"],
+                "additionalProperties": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "description": "One row per sensor that is switched on.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["sensor", "read_from", "roster", "dir", "file"],
+        "properties": {
+          "sensor": {"$ref": "#/$defs/name"},
+          "read_from": {"enum": ["raw", "enriched", "none"]},
+          "roster": {"$ref": "#/$defs/roster"},
+          "dir": {"type": "string", "pattern": "^[a-z0-9-]+$"},
+          "file": {"$ref": "#/$defs/file"},
+          "streams": {
+            "description": "Further logs of the same sensor. Left out when there are none.",
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["name", "file", "roster", "filebeat_input"],
+              "properties": {
+                "name": {"$ref": "#/$defs/name"},
+                "file": {"$ref": "#/$defs/file"},
+                "roster": {"$ref": "#/$defs/roster"},
+                "filebeat_input": {"type": "string", "minLength": 1}
+              }
+            }
+          }
+        }
+      }
+    },
+    "sensors": {
+      "description": "One row per sensor with events of its own, switched on or not.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "status", "active", "kind", "what", "protocols", "ports", "ingress", "attribution", "ingest", "columns", "artefacts", "tops", "measures"],
+        "properties": {
+          "id": {"$ref": "#/$defs/name"},
+          "status": {"enum": ["enabled", "disabled"]},
+          "active": {"type": "boolean"},
+          "kind": {"type": "string", "minLength": 1},
+          "what": {"type": "string", "minLength": 1},
+          "nameLabel": {"description": "Left out where the recorded name is a login's.", "type": "string", "minLength": 1},
+          "protocols": {"type": "array", "items": {"type": "string"}},
+          "ports": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["proto", "port"],
+              "properties": {"proto": {"enum": ["tcp", "udp"]}, "port": {"type": "integer", "minimum": 1, "maximum": 65535}}
+            }
+          },
+          "ingress": {"type": "array", "items": {"enum": ["portbridge", "traefik", "direct"]}},
+          "attribution": {"type": "array", "items": {"type": "string"}},
+          "ingest": {"type": "object", "required": ["index", "default_pipeline"]},
+          "enrichment": {
+            "description": "Left out when the log needs no work before it is shipped.",
+            "type": "object",
+            "required": ["roster", "dir", "file", "dials"]
+          },
+          "columns": {"type": "array", "items": {"type": "object", "required": ["header", "field"]}},
+          "artefacts": {"$ref": "#/$defs/labelled"},
+          "tops": {"$ref": "#/$defs/labelled"},
+          "measures": {"type": "array", "items": {"type": "object", "required": ["label", "match"]}}
+        },
+        "allOf": [
+          {
+            "if": {"properties": {"active": {"const": true}}},
+            "then": {"properties": {"status": {"const": "enabled"}}},
+            "else": {"properties": {"status": {"const": "disabled"}}}
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$"},
+    "file": {"type": "string", "pattern": "^[A-Za-z0-9_.-]+$"},
+    "roster": {"type": "string", "pattern": "^(none|enrich_[a-z_]+)$"},
+    "labelled": {"type": "array", "items": {"type": "object", "required": ["label", "field"]}}
+  }
+}

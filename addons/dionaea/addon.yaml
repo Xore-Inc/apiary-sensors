@@ -457,6 +457,7 @@ ingest:
       filebeat_input: dionaea-incidents-raw-v1
 enrichment:
   roster: enrich_line
+withheld: [data.password]
 dashboard:
   kind: Dionaea
   what: "Service emulation: SMB, FTP, MSSQL, MySQL, SIP and PPTP exchanges, and the malware they drop"

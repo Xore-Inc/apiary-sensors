@@ -1,0 +1,188 @@
+{
+  "apiVersion": "apiary.addon/v2",
+  "name": "conpot",
+  "kind": "sensor",
+  "title": "Conpot",
+  "summary": "Industrial control protocol: the request an attacker sent and the response the emulated device served",
+  "translated_from": "apiary.addon/v1",
+  "protocols": [
+    "snmp",
+    "modbus",
+    "s7comm",
+    "enip",
+    "bacnet",
+    "ipmi"
+  ],
+  "services": [
+    {
+      "id": "tcp_102",
+      "transport": "tcp",
+      "port": 102,
+      "protocol": "s7comm"
+    },
+    {
+      "id": "tcp_502",
+      "transport": "tcp",
+      "port": 502,
+      "protocol": "modbus"
+    },
+    {
+      "id": "tcp_44818",
+      "transport": "tcp",
+      "port": 44818,
+      "protocol": "enip"
+    },
+    {
+      "id": "udp_161",
+      "transport": "udp",
+      "port": 161,
+      "protocol": "snmp"
+    },
+    {
+      "id": "udp_47808",
+      "transport": "udp",
+      "port": 47808,
+      "protocol": "bacnet"
+    },
+    {
+      "id": "udp_623",
+      "transport": "udp",
+      "port": 623,
+      "protocol": "ipmi"
+    }
+  ],
+  "data": {
+    "fields": [
+      {
+        "id": "protocol",
+        "path": "protocol",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "event_type",
+        "path": "event_type",
+        "label": "event",
+        "kind": "text",
+        "meaning": "event_name",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "request",
+        "path": "request",
+        "label": "Request",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "response",
+        "path": "response",
+        "label": "Response served",
+        "kind": "raw",
+        "meaning": "response",
+        "seen_by": "viewer"
+      }
+    ],
+    "events": [
+      {
+        "id": "connections",
+        "label": "connections",
+        "when": [
+          {
+            "field": "event_type",
+            "is": [
+              "NEW_CONNECTION"
+            ]
+          }
+        ],
+        "by": "visitor",
+        "action": "connection"
+      },
+      {
+        "id": "requests_answered",
+        "label": "requests answered",
+        "when": [
+          {
+            "field": "request",
+            "present": true
+          }
+        ],
+        "by": "visitor",
+        "action": "observation"
+      }
+    ],
+    "views": [
+      {
+        "place": "list",
+        "show": "table",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocol"
+          },
+          {
+            "of": [
+              "event_type"
+            ],
+            "label": "event"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "figures",
+        "events": [
+          "connections",
+          "requests_answered"
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "protocol"
+            ],
+            "label": "protocols"
+          }
+        ]
+      },
+      {
+        "place": "overview",
+        "show": "top",
+        "columns": [
+          {
+            "of": [
+              "event_type"
+            ],
+            "label": "requests"
+          }
+        ]
+      },
+      {
+        "place": "event",
+        "show": "raw",
+        "columns": [
+          {
+            "of": [
+              "request"
+            ],
+            "label": "Request"
+          },
+          {
+            "of": [
+              "response"
+            ],
+            "label": "Response served"
+          }
+        ]
+      }
+    ]
+  }
+}
