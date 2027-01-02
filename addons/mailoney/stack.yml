@@ -14,10 +14,9 @@
 #   them (APIARY-3593 audit, 2026-11-08). Non-root (65534), cap_drop ALL, no file
 #   capability.
 # - /data (mailoney's disposable SQLite session DB) is a tmpfs without
-#   uid/gid (a stack cannot set them); /data is absent from the image, so the
-#   mount is 1777 and uid 65534 writes it. Every task is a fresh container,
-#   so the reused-container case behind the Compose mode=1770 fix does not
-#   arise.
+#   uid/gid (a stack cannot set them), so the stack sets mode 1777 (1023).
+#   /data is absent from the image: without a mode, a second start of the same
+#   container (Swarm can do that) leaves the mount at 0755.
 # - autoheal is replaced by swarm's own unhealthy-task replacement. Host-mode
 #   port: updates and rollbacks are stop-first, so two tasks never contend
 #   for 25.
@@ -42,6 +41,8 @@ services:
       read_only: true
     - type: tmpfs
       target: /data
+      tmpfs:
+        mode: 1023
     environment:
       TZ: Europe/Berlin
       MAILONEY_MAIL_DIR: /var/log/honeypot/mail
