@@ -20,6 +20,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import apiary_addon as addon  # noqa: E402
 
 OPEN = 0o1777
+# Folders that the base of an image brings with mode 1777, measured by starting a container twice.
+IN_BASE = {("ghcr.io/xore-inc/honeypot-tanner-phpox", "/tmp")}
 
 
 def stacks() -> dict[str, dict]:
@@ -56,9 +58,10 @@ def unsafe(service: dict) -> list[str]:
     ]
     short = service.get("tmpfs", [])
     mounts += [(t.split(":")[0], None) for t in ([short] if isinstance(short, str) else short)]
-    folders = image_folders(service.get("image", ""))
-    # /tmp is 1777 in every base image we build on.
-    return [t for t, mode in mounts if mode != OPEN and t != "/tmp" and t not in folders]
+    image = service.get("image", "")
+    folders = image_folders(image)
+    base = {t for name, t in IN_BASE if image.split("@")[0] == name}
+    return [t for t, mode in mounts if mode != OPEN and t not in folders | base]
 
 
 class TmpfsTests(unittest.TestCase):
@@ -81,6 +84,7 @@ class TmpfsTests(unittest.TestCase):
         self.assertEqual(unsafe({"tmpfs": ["/data:size=1m"]}), ["/data"])
         self.assertEqual(unsafe({"volumes": [{**mount, "tmpfs": {"mode": 0o755}}]}), ["/data"])
         self.assertEqual(unsafe({"volumes": [{**mount, "tmpfs": {"mode": OPEN}}]}), [])
+        self.assertEqual(unsafe({"volumes": [{**mount, "target": "/tmp"}]}), ["/tmp"])
         cowrie = {"type": "tmpfs", "target": "/cowrie/cowrie-git/txtcmds"}
         self.assertEqual(
             unsafe({"image": "ghcr.io/xore-inc/honeypot-cowrie@sha256:0", "volumes": [cowrie]}), []
