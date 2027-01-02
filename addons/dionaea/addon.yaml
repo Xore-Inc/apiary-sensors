@@ -473,6 +473,8 @@ dashboard:
     - {header: protocol, field: [connection.protocol], badge: info}
   artefacts:
     - {label: Captured exchange, field: [ftp, credentials, file, connection]}
+    - {label: SIP message body, field: data.sdp, arrives_on: [tcp_5060, udp_5060]}
+    - {label: MQTT message, field: [data.publishmessage, data.willmessage], arrives_on: [tcp_1883]}
   tops:
     - {label: services, field: connection.protocol}
     - {label: usernames, field: canonical_user}

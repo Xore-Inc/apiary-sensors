@@ -402,7 +402,7 @@ FIELDS = _names("""
     headers cookies: raw headers
     request httpRequest post_data frame_hex: raw request
     httpResponse: raw response
-    body_preview sip_message: raw message
+    body_preview sip_message data.sdp data.publishmessage data.willmessage: raw message
     data src_data additional_data ftp file connection credentials: raw other
     response_msg.response.message.detection: raw other
 """)
@@ -411,7 +411,7 @@ ENCODINGS = {"frame_hex": "hex"}
 METHOD_PATHS = {"canonical_fingerprint": "canonical_fingerprint_kind"}
 # Who may see a translated field is what the platform does today: everybody, except for secrets
 # and these, and for a record that says a token was used.
-ADMIN = {"cookies", "sip_message"}
+ADMIN = {"cookies", "sip_message", "data.sdp", "data.publishmessage", "data.willmessage"}
 FIRING = {"token_type", "channel", "memo", "src_data", "additional_data"}
 # Parts of a list that version 1 names as one field.
 PARTS = {"credentials": {"username": "user name", "password": "password"}}
@@ -519,6 +519,9 @@ def _field(path: str, label: str, board: dict) -> dict:
         field["encoding"] = ENCODINGS[path]
     if kind == "fingerprint":
         field["method_path"] = METHOD_PATHS[path]
+    for row in board["artefacts"]:
+        if "arrives_on" in row and path in _listed(row["field"]):
+            field["arrives_on"] = row["arrives_on"]
     return field
 
 
@@ -684,7 +687,12 @@ def dashboard(doc: dict) -> dict | None:
             for c in v.get("columns", [])
         ):
             paths = [fields[x]["path"] for x in c["of"]]
-            out.append({label: c["label"], "field": paths if len(paths) > 1 else paths[0]})
+            row = {label: c["label"], "field": paths if len(paths) > 1 else paths[0]}
+            # Only where every field says it: what one leaves open can arrive anywhere.
+            on = [fields[x].get("arrives_on") for x in c["of"]]
+            if show == "raw" and all(on):
+                row["arrives_on"] = sorted({s for named in on for s in named})
+            out.append(row)
         return out[:16]  # what those readers take
 
     def older(c: dict) -> dict:
