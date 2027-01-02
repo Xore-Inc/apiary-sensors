@@ -24,7 +24,7 @@ and until the last one has, `platform.json` keeps its `sensors` section unchange
 - **`data.fields`:** every value worth knowing, each with its place in the record (`path`), a
   `label`, a `kind`, a `meaning`, who may see it (`seen_by`), and for a number its `unit` and
   whether it `adds_up`. `arrives_on` names the services over which a visitor sends it. `cases` is
-  for a field that stands for different things in different records.
+  for a field that stands for different things in different records, or is written in different ways.
 - **`data.events`:** groups of events with a name: which ones belong to it (`when`), who did it
   (`by`), what was done (`action`), how it ended (`outcome`), and which field plays which part
   (`roles`: account, secret, command, object, file, from, to).

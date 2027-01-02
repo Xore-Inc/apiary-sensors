@@ -212,6 +212,17 @@
             "arrives_on": [
               "display"
             ]
+          },
+          {
+            "when": [
+              {
+                "field": "written_as",
+                "is": [
+                  "base64"
+                ]
+              }
+            ],
+            "encoding": "base64"
           }
         ]
       },
@@ -251,6 +262,14 @@
         "id": "service_day",
         "path": "service.day",
         "label": "day of the visit",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "written_as",
+        "path": "written_as",
+        "label": "written as",
         "kind": "text",
         "meaning": "other",
         "seen_by": "viewer"

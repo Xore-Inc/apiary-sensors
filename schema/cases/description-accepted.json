@@ -1,7 +1,7 @@
 {
   "digests": {
-    "meter.json": "sha256:a15d47bbe9e3d8f5775c2985751cd5b2625cb41fd719a01dac1cc09297d83263",
-    "meter-reordered.json": "sha256:a15d47bbe9e3d8f5775c2985751cd5b2625cb41fd719a01dac1cc09297d83263",
+    "meter.json": "sha256:348f97241dfefbe12fddd10a96cde999110a51902a3e0c924d226bbf19bb09d7",
+    "meter-reordered.json": "sha256:348f97241dfefbe12fddd10a96cde999110a51902a3e0c924d226bbf19bb09d7",
     "second-machine.json": "sha256:693ac5a530f8876d2efb782bebf83485e97fd9e816c2e3da13dcba0bb9087b5a",
     "records-nothing.json": "sha256:9052f5208aceaa117d2cce0edf7e00cef96293dacb94f95c94ee3b97e50c7ff2",
     "block.json": "sha256:08519b7fe281f97d2ec7116c2a1b09cc53099304c85dd015b0e83e71cfb0bd23",

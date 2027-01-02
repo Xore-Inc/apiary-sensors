@@ -444,6 +444,26 @@
   }
  },
  {
+  "why": "a case that gives a word an encoding",
+  "says": "case 1",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/1/cases": [
+    {
+     "when": [
+      {
+       "field": "spoken",
+       "is": [
+        "display"
+       ]
+      }
+     ],
+     "encoding": "hex"
+    }
+   ]
+  }
+ },
+ {
   "why": "a case that changes the kind",
   "says": "unexpected",
   "of": "meter.json",

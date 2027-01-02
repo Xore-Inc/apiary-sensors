@@ -196,6 +196,7 @@
               "when": {"$ref": "#/$defs/when"},
               "meaning": {"$ref": "#/$defs/meaning"},
               "seen_by": {"$ref": "#/$defs/seenBy"},
+              "encoding": {"$ref": "#/$defs/encoding"},
               "arrives_on": {"$ref": "#/$defs/serviceIds"}
             }
           }
@@ -203,7 +204,7 @@
         "unit": {"$ref": "#/$defs/unit"},
         "unit_label": {"$ref": "#/$defs/unitLabel"},
         "adds_up": {"description": "Whether the sum over several events means something: bytes do, a temperature does not.", "type": "boolean"},
-        "encoding": {"description": "How bytes are written in a raw value. Without it the value is shown as recorded.", "enum": ["hex", "base64", "escaped"]},
+        "encoding": {"$ref": "#/$defs/encoding"},
         "method": {"description": "How a fingerprint was made. Only values of one method are compared.", "enum": ["ja3", "ja4", "ja4h", "hassh", "ssh_key"]},
         "method_path": {"description": "The record names the method itself, there.", "$ref": "#/$defs/path"},
         "outside_lookup": {"description": "Never ask an outside service about this value. Without it the platform's own rules decide.", "const": false}
@@ -311,6 +312,7 @@
       "maxItems": 4,
       "items": {"$ref": "#/$defs/condition"}
     },
+    "encoding": {"description": "How bytes are written in a raw value. Without it the value is shown as recorded.", "enum": ["hex", "base64", "escaped"]},
     "serviceIds": {
       "description": "Over which services a visitor sends this value: what the network sensors recorded there holds it as well. Left out: it can be any of them.",
       "type": "array",
