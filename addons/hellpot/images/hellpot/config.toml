@@ -9,6 +9,11 @@
   [http.router]
     catchall = true
 
+# Connections at the same time are bounded; the number is private and comes from
+# start.sh. The relay and the proxy in front allow fewer and decide who gets one.
+[performance]
+  restrict_concurrency = true
+
 [logger]
   debug = false
   trace = false

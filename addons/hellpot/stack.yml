@@ -42,6 +42,9 @@ services:
       source: /opt/stacks/apiary/state/init-markers
       target: /markers
       read_only: true
+    - type: bind
+      source: /opt/stacks/apiary/state/hellpot
+      target: /settings
     environment:
       TZ: Europe/Berlin
     read_only: true
