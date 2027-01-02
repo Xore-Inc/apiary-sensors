@@ -8,6 +8,14 @@
   "protocols": [
     "dns"
   ],
+  "services": [
+    {
+      "id": "udp_53",
+      "transport": "udp",
+      "port": 53,
+      "protocol": "dns"
+    }
+  ],
   "data": {
     "fields": [
       {

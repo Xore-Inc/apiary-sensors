@@ -19,6 +19,86 @@
     "tftp",
     "upnp"
   ],
+  "services": [
+    {
+      "id": "tcp_21",
+      "transport": "tcp",
+      "port": 21,
+      "protocol": "ftp"
+    },
+    {
+      "id": "tcp_445",
+      "transport": "tcp",
+      "port": 445,
+      "protocol": "smb"
+    },
+    {
+      "id": "tcp_1433",
+      "transport": "tcp",
+      "port": 1433,
+      "protocol": "mssql"
+    },
+    {
+      "id": "tcp_3306",
+      "transport": "tcp",
+      "port": 3306,
+      "protocol": "mysql"
+    },
+    {
+      "id": "tcp_27017",
+      "transport": "tcp",
+      "port": 27017,
+      "protocol": "mongodb"
+    },
+    {
+      "id": "tcp_1723",
+      "transport": "tcp",
+      "port": 1723,
+      "protocol": "pptp"
+    },
+    {
+      "id": "tcp_5060",
+      "transport": "tcp",
+      "port": 5060,
+      "protocol": "sip"
+    },
+    {
+      "id": "udp_5060",
+      "transport": "udp",
+      "port": 5060,
+      "protocol": "sip"
+    },
+    {
+      "id": "tcp_135",
+      "transport": "tcp",
+      "port": 135,
+      "protocol": "msrpc"
+    },
+    {
+      "id": "tcp_1883",
+      "transport": "tcp",
+      "port": 1883,
+      "protocol": "mqtt"
+    },
+    {
+      "id": "tcp_9100",
+      "transport": "tcp",
+      "port": 9100,
+      "protocol": "printer"
+    },
+    {
+      "id": "udp_1900",
+      "transport": "udp",
+      "port": 1900,
+      "protocol": "upnp"
+    },
+    {
+      "id": "udp_69",
+      "transport": "udp",
+      "port": 69,
+      "protocol": "tftp"
+    }
+  ],
   "data": {
     "fields": [
       {
@@ -49,9 +129,9 @@
         "id": "credentials",
         "path": "credentials",
         "label": "Captured exchange",
-        "kind": "secret",
-        "meaning": "password",
-        "seen_by": "admin"
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
       },
       {
         "id": "file",
@@ -76,6 +156,22 @@
         "kind": "text",
         "meaning": "account",
         "seen_by": "viewer"
+      },
+      {
+        "id": "credentials_username",
+        "path": "credentials.username",
+        "label": "user name",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "credentials_password",
+        "path": "credentials.password",
+        "label": "password",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
       }
     ],
     "events": [

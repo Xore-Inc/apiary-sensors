@@ -8,6 +8,14 @@
   "protocols": [
     "ipp"
   ],
+  "services": [
+    {
+      "id": "tcp_631",
+      "transport": "tcp",
+      "port": 631,
+      "protocol": "ipp"
+    }
+  ],
   "data": {
     "fields": [
       {

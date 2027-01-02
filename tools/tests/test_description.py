@@ -20,6 +20,7 @@ from test_addons import EXAMPLE, ROOT, Scratch, addon, edit, platform, run  # no
 CASES = ROOT / "schema" / "cases"
 ADDONS = addon.load(addon.Tree(ROOT))
 TEMPLATE = addon.load_yaml(addon.TEMPLATE.read_text().replace("__NAME__", "from-template"))
+TEMPLATE["ports"][0]["public"] = 4000  # 0 there, for its author to fill in
 
 
 def case(name: str):
@@ -189,9 +190,19 @@ class Examples(unittest.TestCase):
         for c in said["records"]:
             with self.subTest(c["why"]):
                 found = [
-                    e["id"] for e in data["events"] if addon_v2.matches(e, fields, c["record"])
+                    e["id"]
+                    for e in data["events"]
+                    if addon_v2.holds(e["when"], fields, c["record"])
                 ]
                 self.assertEqual(found, c["groups"])
+
+    def test_what_a_viewer_reads(self):
+        said = case("description-viewer.json")
+        doc = case(f"description/{said['of']}")
+        self.assertEqual(said["withheld"], addon_v2.WITHHELD)
+        for c in said["records"]:
+            with self.subTest(c["why"]):
+                self.assertEqual(addon_v2.for_viewer(doc, c["record"]), c["viewer"])
 
     def test_paths(self):
         for c in case("description-paths.json"):
@@ -280,7 +291,7 @@ class Translation(unittest.TestCase):
             measures = a["dashboard"]["measures"]
             for record in golden(a):
                 for event, m in zip(data["events"], measures, strict=True):
-                    now = addon_v2.matches(event, fields, record)
+                    now = addon_v2.holds(event["when"], fields, record)
                     with self.subTest(addon=a["name"], group=event["id"]):
                         self.assertEqual(now, older(m["match"], a["name"], record))
                     compared += 1
@@ -320,15 +331,66 @@ class Translation(unittest.TestCase):
             said = json.dumps(renamed.get("data")).replace('"somebody-else.', f'"{a["name"]}.')
             self.assertEqual(json.loads(said), doc.get("data"), a["name"])
 
-    def test_secrets_and_messages_are_for_administrators(self):
-        seen = set()
+    def test_who_sees_what_is_what_the_platform_does_today(self):
+        """Every field that is not for viewers, or not always. A new one here is a decision."""
+        withheld, cases = set(), set()
         for a in ADDONS:
             data = addon_v2.translate(addon.public(a)).get("data", {"fields": []})
             for f in data["fields"]:
-                if f["kind"] == "secret" or f["meaning"] == "message":
-                    self.assertEqual(f["seen_by"], "admin", (a["name"], f["id"]))
-                    seen.add(f["path"])
-        self.assertLessEqual({"password", "credentials", "sip_message"}, seen)
+                if f["seen_by"] == "admin":
+                    withheld.add((a["name"], f["path"]))
+                cases |= {(a["name"], f["path"], c["seen_by"]) for c in f.get("cases", [])}
+        firing = ("token_type", "channel", "memo", "src_data", "additional_data")
+        self.assertEqual(
+            withheld,
+            {
+                ("cowrie", "password"),
+                ("multipot", "password"),
+                ("dionaea", "credentials.password"),
+                ("sentrypeer", "sip_message"),
+                ("tanner", "cookies"),
+                *(("canarytokens", x) for x in firing),
+            },
+        )
+        self.assertEqual(cases, {("multipot", "data", "admin")})
+
+    def viewer(self, name: str, record: dict) -> dict:
+        a = next(x for x in ADDONS if x["name"] == name)
+        return addon_v2.for_viewer(addon_v2.translate(addon.public(a)), record)
+
+    def test_a_viewer_reads_who_tried_to_sign_in_and_not_with_what(self):
+        tried = [{"username": "ada", "password": "12345"}]
+        self.assertEqual(
+            self.viewer("dionaea", {"credentials": tried, "dst_port": 21}),
+            {
+                "credentials": [{"username": "ada", "password": addon_v2.WITHHELD}],
+                "dst_port": 21,  # not described: a translation leaves it as it is today
+            },
+        )
+        (record,) = (r for r in golden(next(a for a in ADDONS if a["name"] == "dionaea"))
+                     if "credentials" in r)  # fmt: skip
+        read = self.viewer("dionaea", record)
+        for now, before in zip(read["credentials"], record["credentials"], strict=True):
+            self.assertEqual(now, before | {"password": addon_v2.WITHHELD})
+
+    def test_a_viewer_reads_a_mail(self):
+        mail = {"event": "mail-body", "body_preview": "See you at noon"}
+        self.assertEqual(self.viewer("mailoney", mail), mail)
+
+    def test_the_same_field_is_a_message_in_one_protocol_only(self):
+        for proto, seen in (("redis", "PING"), ("hl7", addon_v2.WITHHELD)):
+            read = self.viewer("multipot", {"proto": proto, "data": "PING"})
+            self.assertEqual(read, {"proto": proto, "data": seen})
+
+    def test_ports_are_the_public_ones(self):
+        for a in ADDONS:
+            doc = addon_v2.translate(addon.public(a))
+            said = [(s["transport"], s["port"]) for s in doc.get("services", [])]
+            self.assertEqual(said, [(p["proto"], p["public"]) for p in addon.public_ports(a)])
+            protocols = doc["protocols"]
+            if len(protocols) == 1:
+                for s in doc.get("services", []):
+                    self.assertEqual(s["protocol"], protocols[0])
 
     def board(self, **more) -> dict:
         a = copy.deepcopy(addon.public(next(x for x in ADDONS if x["name"] == EXAMPLE)))
@@ -461,6 +523,14 @@ class Files(Scratch):
 
         self.own(nothing)
         self.rejected("records_nothing and ingest.read_from none go together")
+
+    def test_it_has_to_name_every_port(self):
+        self.own(lambda d: d.pop("services"))
+        self.rejected("services has to name tcp 8023, as in ports")
+
+    def test_it_cannot_name_another_port(self):
+        self.own(lambda d: d["services"].append({"id": "x", "transport": "udp", "port": 8023}))
+        self.rejected("service udp 8023 is none of its public ports")
 
     def test_a_setting_has_to_be_one_of_the_stack(self):
         setting = {

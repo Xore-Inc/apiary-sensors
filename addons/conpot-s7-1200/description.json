@@ -9,6 +9,18 @@
     "modbus",
     "s7comm"
   ],
+  "services": [
+    {
+      "id": "tcp_1102",
+      "transport": "tcp",
+      "port": 1102
+    },
+    {
+      "id": "tcp_1502",
+      "transport": "tcp",
+      "port": 1502
+    }
+  ],
   "data": {
     "fields": [
       {

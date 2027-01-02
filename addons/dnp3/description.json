@@ -8,6 +8,14 @@
   "protocols": [
     "dnp3"
   ],
+  "services": [
+    {
+      "id": "tcp_20000",
+      "transport": "tcp",
+      "port": 20000,
+      "protocol": "dnp3"
+    }
+  ],
   "data": {
     "fields": [
       {

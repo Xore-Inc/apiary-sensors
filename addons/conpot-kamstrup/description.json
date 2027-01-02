@@ -9,6 +9,18 @@
     "kamstrup_protocol",
     "kamstrup_management_protocol"
   ],
+  "services": [
+    {
+      "id": "tcp_1025",
+      "transport": "tcp",
+      "port": 1025
+    },
+    {
+      "id": "tcp_50100",
+      "transport": "tcp",
+      "port": 50100
+    }
+  ],
   "data": {
     "fields": [
       {

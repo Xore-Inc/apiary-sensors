@@ -8,6 +8,14 @@
   "protocols": [
     "coap"
   ],
+  "services": [
+    {
+      "id": "udp_5683",
+      "transport": "udp",
+      "port": 5683,
+      "protocol": "coap"
+    }
+  ],
   "data": {
     "fields": [
       {

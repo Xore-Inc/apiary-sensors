@@ -13,6 +13,44 @@
     "bacnet",
     "ipmi"
   ],
+  "services": [
+    {
+      "id": "tcp_102",
+      "transport": "tcp",
+      "port": 102,
+      "protocol": "s7comm"
+    },
+    {
+      "id": "tcp_502",
+      "transport": "tcp",
+      "port": 502,
+      "protocol": "modbus"
+    },
+    {
+      "id": "tcp_44818",
+      "transport": "tcp",
+      "port": 44818,
+      "protocol": "enip"
+    },
+    {
+      "id": "udp_161",
+      "transport": "udp",
+      "port": 161,
+      "protocol": "snmp"
+    },
+    {
+      "id": "udp_47808",
+      "transport": "udp",
+      "port": 47808,
+      "protocol": "bacnet"
+    },
+    {
+      "id": "udp_623",
+      "transport": "udp",
+      "port": 623,
+      "protocol": "ipmi"
+    }
+  ],
   "data": {
     "fields": [
       {

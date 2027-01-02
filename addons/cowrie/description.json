@@ -9,6 +9,20 @@
     "ssh",
     "telnet"
   ],
+  "services": [
+    {
+      "id": "tcp_22",
+      "transport": "tcp",
+      "port": 22,
+      "protocol": "ssh"
+    },
+    {
+      "id": "tcp_23",
+      "transport": "tcp",
+      "port": 23,
+      "protocol": "telnet"
+    }
+  ],
   "data": {
     "fields": [
       {

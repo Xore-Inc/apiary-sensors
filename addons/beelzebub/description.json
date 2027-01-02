@@ -11,6 +11,29 @@
     "http",
     "mcp"
   ],
+  "services": [
+    {
+      "id": "tcp_2200",
+      "transport": "tcp",
+      "port": 2200
+    },
+    {
+      "id": "tcp_389",
+      "transport": "tcp",
+      "port": 389,
+      "protocol": "ldap"
+    },
+    {
+      "id": "tcp_8000",
+      "transport": "tcp",
+      "port": 8000
+    },
+    {
+      "id": "tcp_8880",
+      "transport": "tcp",
+      "port": 8880
+    }
+  ],
   "data": {
     "fields": [
       {

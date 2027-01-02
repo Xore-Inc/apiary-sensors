@@ -5,5 +5,13 @@
   "title": "cowrie-2",
   "summary": "Telnet decoy: a second machine from cowrie's image, described by a private folder of the installation.",
   "translated_from": "apiary.addon/v1",
+  "protocols": [],
+  "services": [
+    {
+      "id": "tcp_23",
+      "transport": "tcp",
+      "port": 23
+    }
+  ],
   "recorded_as": "cowrie"
 }

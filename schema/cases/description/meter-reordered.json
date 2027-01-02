@@ -372,6 +372,9 @@
 				"id": "frame"
 			},
 			{
+				"arrives_on": [
+					"display"
+				],
 				"seen_by": "admin",
 				"meaning": "message",
 				"kind": "raw",
@@ -404,11 +407,99 @@
 				"label": "client fingerprint",
 				"path": "client",
 				"id": "client"
+			},
+			{
+				"seen_by": "viewer",
+				"meaning": "protocol",
+				"kind": "text",
+				"label": "protocol",
+				"path": "proto",
+				"id": "spoken"
+			},
+			{
+				"cases": [
+					{
+						"arrives_on": [
+							"display"
+						],
+						"seen_by": "admin",
+						"meaning": "message",
+						"when": [
+							{
+								"is": [
+									"display"
+								],
+								"field": "spoken"
+							}
+						]
+					}
+				],
+				"seen_by": "viewer",
+				"meaning": "request",
+				"kind": "raw",
+				"label": "bytes received",
+				"path": "data",
+				"id": "data"
+			},
+			{
+				"seen_by": "viewer",
+				"meaning": "other",
+				"kind": "raw",
+				"label": "codes tried",
+				"path": "tries",
+				"id": "tries"
+			},
+			{
+				"seen_by": "viewer",
+				"meaning": "account",
+				"kind": "text",
+				"label": "user name",
+				"path": "tries.user",
+				"id": "tried_by"
+			},
+			{
+				"seen_by": "admin",
+				"meaning": "password",
+				"kind": "secret",
+				"label": "code",
+				"path": "tries.code",
+				"id": "tried_code"
+			},
+			{
+				"seen_by": "admin",
+				"meaning": "other",
+				"kind": "raw",
+				"label": "service visit",
+				"path": "service",
+				"id": "service_visit"
+			},
+			{
+				"seen_by": "viewer",
+				"meaning": "other",
+				"kind": "text",
+				"label": "day of the visit",
+				"path": "service.day",
+				"id": "service_day"
 			}
 		]
 	},
+	"services": [
+		{
+			"protocol": "example-meter",
+			"port": 4059,
+			"transport": "tcp",
+			"id": "meter"
+		},
+		{
+			"protocol": "example-display",
+			"port": 4060,
+			"transport": "udp",
+			"id": "display"
+		}
+	],
 	"protocols": [
-		"example-meter"
+		"example-meter",
+		"example-display"
 	],
 	"version": "1.0",
 	"summary": "An invented heat meter: who read it, who changed it, and what it answered",

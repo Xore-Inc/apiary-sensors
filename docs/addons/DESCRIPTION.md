@@ -19,9 +19,12 @@ and until the last one has, `platform.json` keeps its `sensors` section unchange
 
 - **Who it is:** `name`, `title`, `summary`, `protocols`, and `kind`: a `sensor`, or a `block` (any
   other part of the platform that can be switched on).
+- **`services`:** what a visitor can connect to: transport, public port, and the protocol spoken
+  there. With it the platform finds the same connection in the records of its network sensors.
 - **`data.fields`:** every value worth knowing, each with its place in the record (`path`), a
   `label`, a `kind`, a `meaning`, who may see it (`seen_by`), and for a number its `unit` and
-  whether it `adds_up`.
+  whether it `adds_up`. `arrives_on` names the services over which a visitor sends it. `cases` is
+  for a field that stands for different things in different records.
 - **`data.events`:** groups of events with a name: which ones belong to it (`when`), who did it
   (`by`), what was done (`action`), how it ended (`outcome`), and which field plays which part
   (`roles`: account, secret, command, object, file, from, to).
@@ -33,7 +36,24 @@ and until the last one has, `platform.json` keeps its `sensors` section unchange
 A sensor without `data` says why: `recorded_as` (a second machine of a sensor described elsewhere)
 or `records_nothing` (another add-on records its visitors).
 
-How the add-on is started (image, ports, networks, logs) is not in it. That stays in `addon.yaml`.
+How the add-on is started (image, networks, logs, limits) is not in it. That stays in `addon.yaml`.
+
+Parts of a list are fields of their own, each with its own `seen_by`. Here a viewer reads which
+names were tried, and not the codes:
+
+```json
+{"id": "tries", "path": "tries", "label": "codes tried", "kind": "raw", "meaning": "other", "seen_by": "viewer"},
+{"id": "tried_by", "path": "tries.user", "label": "user name", "kind": "text", "meaning": "account", "seen_by": "viewer"},
+{"id": "tried_code", "path": "tries.code", "label": "code", "kind": "secret", "meaning": "password", "seen_by": "admin"}
+```
+
+And here the received bytes are a message only when they came over one of two protocols:
+
+```json
+{"id": "data", "path": "data", "label": "bytes received", "kind": "raw", "meaning": "request", "seen_by": "viewer",
+ "cases": [{"when": [{"field": "spoken", "is": ["display"]}],
+            "meaning": "message", "seen_by": "admin", "arrives_on": ["display"]}]}
+```
 
 ### Kinds
 
@@ -69,7 +89,8 @@ easily confused:
   question, such as a DNS query.
 - `received_file`: brought by the visitor. `recording`: made by the add-on. A checksum with the
   meaning `file_checksum` is always that of a received file.
-- `message`: words meant for a reader, such as a mail. For administrators only.
+- `message`: words meant for a reader, such as a mail. Who may read them is up to `seen_by`, as
+  for any field.
 - `other`: nothing of the above. Only the label explains it.
 
 ### Views
@@ -105,12 +126,23 @@ again.
    platform's own rules about what a viewer sees still apply, and the same holds for look-ups at
    outside services: a field can forbid one (`outside_lookup: false`) and never ask for one.
 5. **Who may see what follows from the fields:**
-   - a field inside another one (`a` and `a.b`) is shown to viewers only when both allow it;
+   - every field has its own word, also one inside another. A viewer gets a list without the parts
+     that are for administrators, and of a field for administrators those parts that are for
+     viewers;
+   - a part nobody named follows the field it is in. A value nobody named at all is for
+     administrators; in a translated description (below) it stays as it is today;
+   - the first of a field's `cases` whose conditions hold in that record counts, and without one the
+     field's own word. Where a reader cannot look at the single record (a ranking, a search, a
+     total), the field is for administrators as soon as one case says so;
+   - the words of a `message` for administrators are also in what the network sensors recorded at
+     the services it `arrives_on`, and are withheld there as well. Without `arrives_on` that can be
+     any service of the add-on. Secrets in such records are left to the platform's own rules;
    - of several fields in `of`, the first one that is there *and that this person may see* counts;
    - a group that compares the value of an administrators' field is for administrators;
-     `present` tells nothing about the value and is not restricted;
-   - a value the description does not name is for administrators. In a translated description
-     (below) it stays as it is today.
+     `present` tells nothing about the value and is not restricted.
+
+   A reader leaves a note where it withheld something, so that nobody takes the value for missing.
+   `schema/cases/description-viewer.json` has records and what a viewer reads of them.
 6. **Numbers are numbers.** They are stored and ordered as such: 2 comes before 10. A `number` may
    have decimals. A code made of digits (a status, a port, a record type) is a `text`.
 7. **Conditions compare text:** whole and with their case. A flag is `true` or `false`, a whole
@@ -125,8 +157,8 @@ again.
 Two files say the same if their digests are equal: SHA-256 over the description as JSON with sorted
 keys, no spaces and nothing escaped that need not be
 ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785); all keys are ASCII and all numbers whole). The
-order of keys and the spelling do not matter, the order of a list does. An image, a port or any
-other change of `addon.yaml` leaves it as it is. `schema/cases/description-accepted.json` has the
+order of keys and the spelling do not matter, the order of a list does. A new image leaves it as it
+is. `schema/cases/description-accepted.json` has the
 digest of every example and one canonical text. Go and some other languages escape `&`, `<`
 and `>` unless told not to.
 
@@ -135,15 +167,18 @@ and `>` unless told not to.
 **Translated.** For an `addon.yaml` with a `dashboard` section, `tools/apiary addon render` writes
 the description next to it, and CI fails when it is out of date. The translator knows names of
 fields, never names of add-ons. Version 1 says nothing about kind, meaning or who may see a value,
-so these are concluded from the name, and the description is marked `translated_from`: a reader
-must not drop any rule of its own because of it. A name that can mean two things gets the meaning
+so kind and meaning are concluded from the name, and who may see a value is what the platform does
+today. The description is marked `translated_from`: a reader must not drop any rule of its own
+because of it. A name that can mean two things gets the meaning
 that allows less. A name the translator does not know becomes text for administrators only, and
 `validate` names it. It states no `roles`, because version 1 does not know who did what.
 
 **Written by a person.** Delete the `dashboard` section from `addon.yaml`, put `ingress` in its
 place, and write `description.json` without `translated_from`. Then `render` leaves the file alone,
-checks it, and derives the older catalog entry in `platform.json` from it. An add-on is described
-once, in one of the two ways; both together are refused.
+checks it (its services against the ports of `addon.yaml`, its settings against the stack), and
+derives the older catalog entry in `platform.json` from it. An add-on is described once, in one of
+the two ways; both together are refused. Until a reader follows, it knows only that older entry, and
+the platform's present rules decide alone who sees what.
 
 Two things of version 1 are not carried over: `mono` and `badge` in a column. Typeface and colour
 follow from a field's kind and meaning, so that the same thing looks the same for every add-on.
@@ -172,6 +207,10 @@ and a reader that does not know the number keeps the file it has.
 | Colours, typefaces, icons, HTML | The platform decides how things look. An add-on says what matters and in which order. |
 | `seen_by` with a default | Forgetting it must not decide who sees a value. It has to be written, for each field. |
 | Letting an add-on widen the platform's rules | One wrong word would then publish a password. It can only narrow them. |
+| The port inside the container under `services` | Network sensors see the public one, and a reader would need `addon.yaml` to translate. `validate` keeps both in step. |
+| Ports or protocols written directly at a field | The same port would be written at every field it carries, and could differ. A field names a service. |
+| Two fields for one path instead of `cases` | Two rules for one value need a third that says which one wins. A case changes the one field, and the first that holds counts. |
+| Withholding a whole list because of one part | Who tried to sign in is evidence. Parts have their own word. |
 | A rule for who may see a group or a view | It would repeat what the fields say and could contradict them. |
 | Own storage mappings or pipelines | They belong to one version of one database. The platform derives them from kinds. |
 | A number for every later idea: tables of readings, ordered lists, files with parts | No reader needs them yet. Each can come as an addition with a new version. |

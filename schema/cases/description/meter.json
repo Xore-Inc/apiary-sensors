@@ -6,7 +6,22 @@
   "summary": "An invented heat meter: who read it, who changed it, and what it answered",
   "version": "1.0",
   "protocols": [
-    "example-meter"
+    "example-meter",
+    "example-display"
+  ],
+  "services": [
+    {
+      "id": "meter",
+      "transport": "tcp",
+      "port": 4059,
+      "protocol": "example-meter"
+    },
+    {
+      "id": "display",
+      "transport": "udp",
+      "port": 4060,
+      "protocol": "example-display"
+    }
   ],
   "data": {
     "fields": [
@@ -136,7 +151,10 @@
         "label": "note left on the display",
         "kind": "raw",
         "meaning": "message",
-        "seen_by": "admin"
+        "seen_by": "admin",
+        "arrives_on": [
+          "display"
+        ]
       },
       {
         "id": "firmware",
@@ -163,6 +181,79 @@
         "meaning": "client_fingerprint",
         "seen_by": "viewer",
         "method": "ja4"
+      },
+      {
+        "id": "spoken",
+        "path": "proto",
+        "label": "protocol",
+        "kind": "text",
+        "meaning": "protocol",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "data",
+        "path": "data",
+        "label": "bytes received",
+        "kind": "raw",
+        "meaning": "request",
+        "seen_by": "viewer",
+        "cases": [
+          {
+            "when": [
+              {
+                "field": "spoken",
+                "is": [
+                  "display"
+                ]
+              }
+            ],
+            "meaning": "message",
+            "seen_by": "admin",
+            "arrives_on": [
+              "display"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "tries",
+        "path": "tries",
+        "label": "codes tried",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "tried_by",
+        "path": "tries.user",
+        "label": "user name",
+        "kind": "text",
+        "meaning": "account",
+        "seen_by": "viewer"
+      },
+      {
+        "id": "tried_code",
+        "path": "tries.code",
+        "label": "code",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
+      },
+      {
+        "id": "service_visit",
+        "path": "service",
+        "label": "service visit",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "service_day",
+        "path": "service.day",
+        "label": "day of the visit",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
       }
     ],
     "events": [

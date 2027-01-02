@@ -8,6 +8,14 @@
   "protocols": [
     "telnet"
   ],
+  "services": [
+    {
+      "id": "tcp_8023",
+      "transport": "tcp",
+      "port": 8023,
+      "protocol": "telnet"
+    }
+  ],
   "data": {
     "fields": [
       {

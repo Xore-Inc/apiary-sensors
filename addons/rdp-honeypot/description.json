@@ -8,6 +8,14 @@
   "protocols": [
     "rdp"
   ],
+  "services": [
+    {
+      "id": "tcp_3389",
+      "transport": "tcp",
+      "port": 3389,
+      "protocol": "rdp"
+    }
+  ],
   "data": {
     "fields": [
       {

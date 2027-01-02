@@ -231,14 +231,6 @@
   }
  },
  {
-  "why": "a message everybody sees",
-  "says": "data/fields/14/seen_by",
-  "of": "meter.json",
-  "set": {
-   "/data/fields/14/seen_by": "viewer"
-  }
- },
- {
   "why": "a password called plain text",
   "says": "data/fields/6/meaning",
   "of": "meter.json",
@@ -366,6 +358,150 @@
   "set": {
    "/data/fields/16/kind": "address",
    "/data/fields/16/meaning": "source_address"
+  }
+ },
+ {
+  "why": "a case without a condition",
+  "says": "when",
+  "of": "meter.json",
+  "remove": [
+   "/data/fields/19/cases/0/when"
+  ]
+ },
+ {
+  "why": "a case that changes nothing",
+  "says": "data/fields/19/cases/0",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/19/cases/0": {
+    "when": [
+     {
+      "field": "spoken",
+      "is": [
+       "display"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "why": "a case that depends on a field nobody described",
+  "says": "no field door",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/19/cases/0/when/0/field": "door"
+  }
+ },
+ {
+  "why": "a case in which a password is for everybody",
+  "says": "case 1",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/6/cases": [
+    {
+     "when": [
+      {
+       "field": "event",
+       "is": [
+        "login"
+       ]
+      }
+     ],
+     "seen_by": "viewer"
+    }
+   ]
+  }
+ },
+ {
+  "why": "a case with a meaning that does not go with the kind",
+  "says": "case 1",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/19/cases/0/meaning": "account"
+  }
+ },
+ {
+  "why": "a case in which a field becomes the visitor's address",
+  "says": "the same field in every record",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/16/kind": "address",
+   "/data/fields/16/meaning": "other",
+   "/data/fields/16/cases": [
+    {
+     "when": [
+      {
+       "field": "event",
+       "is": [
+        "login"
+       ]
+      }
+     ],
+     "meaning": "source_address"
+    }
+   ]
+  }
+ },
+ {
+  "why": "a case that changes the kind",
+  "says": "unexpected",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/19/cases/0/kind": "text"
+  }
+ },
+ {
+  "why": "a field that arrives at a service nobody described",
+  "says": "no service door",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/14/arrives_on": [
+    "door"
+   ]
+  }
+ },
+ {
+  "why": "a case that arrives at a service nobody described",
+  "says": "no service door",
+  "of": "meter.json",
+  "set": {
+   "/data/fields/19/cases/0/arrives_on": [
+    "door"
+   ]
+  }
+ },
+ {
+  "why": "two services with one id",
+  "says": "services: id meter twice",
+  "of": "meter.json",
+  "set": {
+   "/services/1/id": "meter"
+  }
+ },
+ {
+  "why": "two services at one port",
+  "says": "services: tcp 4059 twice",
+  "of": "meter.json",
+  "set": {
+   "/services/1/transport": "tcp",
+   "/services/1/port": 4059
+  }
+ },
+ {
+  "why": "a service that speaks a protocol the add-on does not name",
+  "says": "is not one of protocols",
+  "of": "meter.json",
+  "set": {
+   "/services/1/protocol": "http"
+  }
+ },
+ {
+  "why": "a port that does not exist",
+  "says": "services/0/port",
+  "of": "meter.json",
+  "set": {
+   "/services/0/port": 65536
   }
  },
  {

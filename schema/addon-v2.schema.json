@@ -31,7 +31,13 @@
       "type": "array",
       "maxItems": 16,
       "uniqueItems": true,
-      "items": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9][a-z0-9_.+-]*$"}
+      "items": {"$ref": "#/$defs/protocol"}
+    },
+    "services": {
+      "description": "What a visitor can connect to. The platform finds the same connection in the records of its network sensors by it.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {"$ref": "#/$defs/service"}
     },
     "translated_from": {
       "description": "Made by the translator, not stated by the author: kind, meaning and who may see a field were concluded from its name. No rule of the platform may be dropped because of such a description.",
@@ -144,6 +150,18 @@
       "maxLength": 64,
       "pattern": "^[A-Za-z0-9_@-]+(\\.[A-Za-z0-9_@-]+){0,7}$"
     },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "transport", "port"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "transport": {"enum": ["tcp", "udp"]},
+        "port": {"description": "The public one: where the visitor connects to.", "type": "integer", "minimum": 1, "maximum": 65535},
+        "protocol": {"description": "What is spoken there, one of protocols. Left out when it is not known.", "$ref": "#/$defs/protocol"}
+      }
+    },
+    "protocol": {"type": "string", "maxLength": 40, "pattern": "^[a-z0-9][a-z0-9_.+-]*$"},
     "unit": {
       "description": "none: a plain count. other: unit_label says it, and the platform only repeats it.",
       "enum": ["none", "bytes", "microseconds", "milliseconds", "seconds", "percent", "other"]
@@ -161,23 +179,26 @@
           "description": "How the platform stores the value and what it calculates from it.",
           "enum": ["text", "number", "flag", "time", "address", "domain", "link", "checksum", "file", "fingerprint", "secret", "raw"]
         },
-        "meaning": {
-          "description": "What the value stands for. other: only the label says it.",
-          "enum": [
-            "event_time", "event_name", "session", "protocol",
-            "source_address", "source_port", "target_address", "target_port", "target_name",
-            "account", "claimed_name", "password", "access_key",
-            "command", "operation", "object", "requested_name", "status", "category", "reason",
-            "client_program", "client_fingerprint",
-            "file_checksum", "file_name", "file_type", "file_size", "received_file", "recording",
-            "bytes_in", "bytes_out", "duration",
-            "request", "response", "headers", "message",
-            "other"
-          ]
-        },
-        "seen_by": {
-          "description": "admin: administrators only. viewer: the add-on has no objection, and the platform's own rules still apply. It can narrow those rules, never widen them.",
-          "enum": ["viewer", "admin"]
+        "meaning": {"$ref": "#/$defs/meaning"},
+        "seen_by": {"$ref": "#/$defs/seenBy"},
+        "arrives_on": {"$ref": "#/$defs/serviceIds"},
+        "cases": {
+          "description": "For a field that stands for different things in different records. The first case whose conditions all hold counts; what it does not say stays as it is.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when"],
+            "minProperties": 2,
+            "properties": {
+              "when": {"$ref": "#/$defs/when"},
+              "meaning": {"$ref": "#/$defs/meaning"},
+              "seen_by": {"$ref": "#/$defs/seenBy"},
+              "arrives_on": {"$ref": "#/$defs/serviceIds"}
+            }
+          }
         },
         "unit": {"$ref": "#/$defs/unit"},
         "unit_label": {"$ref": "#/$defs/unitLabel"},
@@ -260,14 +281,43 @@
           "else": {"properties": {"encoding": false}}
         },
         {
-          "if": {"properties": {"meaning": {"const": "message"}}},
-          "then": {"properties": {"seen_by": {"const": "admin"}}}
-        },
-        {
           "if": {"properties": {"kind": {"enum": ["address", "domain", "link", "checksum"]}}},
           "else": {"properties": {"outside_lookup": false}}
         }
       ]
+    },
+    "meaning": {
+      "description": "What the value stands for. other: only the label says it.",
+      "enum": [
+        "event_time", "event_name", "session", "protocol",
+        "source_address", "source_port", "target_address", "target_port", "target_name",
+        "account", "claimed_name", "password", "access_key",
+        "command", "operation", "object", "requested_name", "status", "category", "reason",
+        "client_program", "client_fingerprint",
+        "file_checksum", "file_name", "file_type", "file_size", "received_file", "recording",
+        "bytes_in", "bytes_out", "duration",
+        "request", "response", "headers", "message",
+        "other"
+      ]
+    },
+    "seenBy": {
+      "description": "admin: administrators only. viewer: the add-on has no objection, and the platform's own rules still apply. It can narrow those rules, never widen them.",
+      "enum": ["viewer", "admin"]
+    },
+    "when": {
+      "description": "All of these hold.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {"$ref": "#/$defs/condition"}
+    },
+    "serviceIds": {
+      "description": "Over which services a visitor sends this value: what the network sensors recorded there holds it as well. Left out: it can be any of them.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/id"}
     },
     "fieldIds": {
       "description": "The first of them that is present counts.",
@@ -285,13 +335,7 @@
       "properties": {
         "id": {"$ref": "#/$defs/id"},
         "label": {"$ref": "#/$defs/label"},
-        "when": {
-          "description": "All of these hold.",
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 4,
-          "items": {"$ref": "#/$defs/condition"}
-        },
+        "when": {"$ref": "#/$defs/when"},
         "by": {"description": "Who did it. What the sensor says about itself is not counted as a visitor's.", "enum": ["visitor", "sensor"]},
         "action": {
           "description": "What was done. observation: none of the others.",

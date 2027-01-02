@@ -112,6 +112,7 @@ ONCE = {"event_time", "event_name", "session", "protocol"} | {
 }
 COMPARED = {"text", "flag", "number", "time", "address", "domain", "link", "checksum"}
 SEARCHED = {"text", "domain", "link"}
+WITHHELD = "[for administrators]"
 ROLES = {
     "account": {"text"},
     "secret": {"secret"},
@@ -124,10 +125,13 @@ ROLES = {
 
 
 @cache
-def _validator():
+def _validator(part: str | None = None):
     import jsonschema
 
-    return jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    if part:
+        schema = {"$ref": f"#/$defs/{part}", "$defs": schema["$defs"]}
+    return jsonschema.Draft202012Validator(schema)
 
 
 def problems(doc: dict) -> list[str]:
@@ -137,11 +141,50 @@ def problems(doc: dict) -> list[str]:
         for e in _validator().iter_errors(doc)
     )
     # The rules below may rely on the shape.
-    return found or [*_data_problems(doc), *_other_problems(doc)]
+    return found or [*_data_problems(doc), *_service_problems(doc), *_other_problems(doc)]
 
 
 def _twice(values: list) -> list:
     return sorted({v for v in values if values.count(v) > 1})
+
+
+def _service_problems(doc: dict) -> list[str]:
+    services = doc.get("services", [])
+    ids = [s["id"] for s in services]
+    out = [f"services: id {x} twice" for x in _twice(ids)]
+    at = _twice([f"{s['transport']} {s['port']}" for s in services])
+    out += [f"services: {x} twice" for x in at]
+    for s in services:
+        if "protocol" in s and s["protocol"] not in doc.get("protocols", []):
+            out.append(f"service {s['id']}: {s['protocol']} is not one of protocols")
+    for f in doc.get("data", {}).get("fields", []):
+        for x in (x for part in (f, *f.get("cases", [])) for x in part.get("arrives_on", [])):
+            if x not in ids:
+                out.append(f"field {f['id']}: no service {x}")
+    return out
+
+
+def _case_problems(field: dict, fields: dict[str, dict]) -> list[str]:
+    out = []
+    for n, case in enumerate(field.get("cases", []), 1):
+        where = f"field {field['id']}: case {n}"
+        out += _when_problems(case["when"], fields, where)
+        if case.get("meaning") in ONCE:
+            out.append(f"{where}: {case['meaning']} is the same field in every record")
+        # With the case applied it is a field like any other.
+        applied = {k: v for k, v in {**field, **case}.items() if k not in ("cases", "when")}
+        out += [f"{where}: {e.message[:200]}" for e in _validator("field").iter_errors(applied)]
+    return out
+
+
+def _when_problems(when: list[dict], fields: dict[str, dict], where: str) -> list[str]:
+    out = []
+    for c in when:
+        if c["field"] not in fields:
+            out.append(f"{where}: no field {c['field']}")
+        else:
+            out += [f"{where}: {p}" for p in _condition_problems(c, fields[c["field"]])]
+    return out
 
 
 def _data_problems(doc: dict) -> list[str]:
@@ -155,14 +198,11 @@ def _data_problems(doc: dict) -> list[str]:
     out += [f"fields: more than one field means {x}" for x in _twice(meanings)]
     out += [f"events: id {x} twice" for x in _twice([e["id"] for e in data["events"]])]
 
+    for f in data["fields"]:
+        out += _case_problems(f, fields)
     for e in data["events"]:
         where = f"event {e['id']}"
-        for c in e["when"]:
-            f = fields.get(c["field"])
-            if f is None:
-                out.append(f"{where}: no field {c['field']}")
-            else:
-                out += [f"{where}: {p}" for p in _condition_problems(c, f)]
+        out += _when_problems(e["when"], fields, where)
         for role, x in e.get("roles", {}).items():
             if x not in fields:
                 out.append(f"{where}: no field {x}")
@@ -228,7 +268,7 @@ def _other_problems(doc: dict) -> list[str]:
     return out
 
 
-# ----------------------------------------------------------------------------- what a group matches
+# ----------------------------------------------------------------------------- reading a record
 
 
 def values(record: object, path: str) -> list:
@@ -260,10 +300,11 @@ def _as_text(value: object) -> str | None:
     return str(value) if isinstance(value, (str, int, float)) else None
 
 
-def matches(event: dict, fields: dict[str, dict], record: dict) -> bool:
-    """Whether a record belongs to a group of events. The reference for every other reader."""
+def holds(when: list[dict], fields: dict[str, dict], record: dict) -> bool:
+    """Whether all of these conditions are met: an event's place in a group, a field's case.
+    The reference for every other reader, as is `for_viewer`."""
 
-    def holds(c: dict) -> bool:
+    def one(c: dict) -> bool:
         found = [v for v in values(record, fields[c["field"]]["path"]) if _there(v)]
         texts = [t for v in found if (t := _as_text(v)) is not None]
         if "is" in c:
@@ -274,7 +315,34 @@ def matches(event: dict, fields: dict[str, dict], record: dict) -> bool:
             return any(c["contains"] in t for t in texts)
         return bool(found)
 
-    return all(holds(c) for c in event["when"])
+    return all(one(c) for c in when)
+
+
+def for_viewer(doc: dict, record: dict) -> dict:
+    """A record as the description lets a viewer read it. The platform's own rules come on top.
+
+    Every field has its own word, also one inside another; what nobody named follows the field it
+    is in, and at the top it is for administrators."""
+    fields = {f["id"]: f for f in doc["data"]["fields"]}
+    words = {}
+    for f in fields.values():
+        case = next((c for c in f.get("cases", []) if holds(c["when"], fields, record)), {})
+        words[f["path"]] = case.get("seen_by", f["seen_by"])
+
+    def part(node: object, path: str, word: str) -> object:
+        if isinstance(node, list):
+            return [part(item, path, word) for item in node]
+        inside = not path or any(p.startswith(f"{path}.") for p in words)
+        if isinstance(node, dict) and (inside or word == "viewer"):
+            out = {}
+            for key, value in node.items():
+                below = f"{path}.{key}" if path else key
+                out[key] = part(value, below, words.get(below, word))
+            return out
+        return node if word == "viewer" else WITHHELD
+
+    # Of a translated description nobody knows what it does not name: as before.
+    return part(record, "", "viewer" if "translated_from" in doc else "admin")
 
 
 # ----------------------------------------------------------------------------- translator
@@ -308,8 +376,8 @@ FIELDS = _names("""
     message line host memo calling_ae called_ae requested_protocols: text other
     document_sha256 shasum: checksum file_checksum
     canonical_fingerprint: fingerprint client_fingerprint
-    password: secret password
-    credentials: secret password
+    password credentials.password: secret password
+    credentials.username: text account
     rd tarpitted: flag other
     BYTES media_bytes resp_bytes: number bytes_out
     req_bytes: number bytes_in
@@ -319,13 +387,34 @@ FIELDS = _names("""
     request httpRequest post_data frame_hex: raw request
     httpResponse: raw response
     body_preview sip_message: raw message
-    data src_data additional_data ftp file connection: raw other
+    data src_data additional_data ftp file connection credentials: raw other
     response_msg.response.message.detection: raw other
 """)
 UNITS = {"DURATION": "seconds", "held_ms": "milliseconds", "size": "bytes"}
 ENCODINGS = {"frame_hex": "hex"}
 METHOD_PATHS = {"canonical_fingerprint": "canonical_fingerprint_kind"}
-ADMIN = {"cookies", "token_type", "channel", "memo", "src_data", "additional_data"}
+# Who may see a translated field is what the platform does today: everybody, except for secrets
+# and these, and for a record that says a token was used.
+ADMIN = {"cookies", "sip_message"}
+FIRING = {"token_type", "channel", "memo", "src_data", "additional_data"}
+# Parts of a list that version 1 names as one field.
+PARTS = {"credentials": {"username": "user name", "password": "password"}}
+# `data` holds the bytes of any protocol, and for this one they are a message.
+MESSAGE_PROTOCOLS = ["hl7"]
+# The registered ports of protocols sensors speak, to tell which of its ports speaks which.
+PORTS = {
+    "tcp": {
+        21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 102: "s7comm", 110: "pop3", 143: "imap",
+        389: "ldap", 445: "smb", 502: "modbus", 554: "rtsp", 1080: "socks5", 1433: "mssql",
+        1723: "pptp", 1883: "mqtt", 2375: "docker", 2575: "hl7", 3306: "mysql", 5060: "sip",
+        5432: "postgresql", 5555: "adb", 5900: "vnc", 6379: "redis", 9100: "printer",
+        9200: "elasticsearch", 27017: "mongodb", 44818: "enip", 135: "msrpc",
+    },
+    "udp": {
+        69: "tftp", 161: "snmp", 500: "ike", 623: "ipmi", 1900: "upnp", 5060: "sip",
+        47808: "bacnet",
+    },
+}  # fmt: skip
 # The same name as an answer's code in a column, and as the whole answer among the artefacts.
 ARTEFACT_ONLY = {"event": ("raw", "other"), "response": ("raw", "response")}
 ELSEWHERE = {"response": ("text", "status")}
@@ -399,7 +488,8 @@ def _field(path: str, label: str, board: dict) -> dict:
         meaning = "event_name"
     if meaning == "account" and "nameLabel" in board:
         meaning, label = "claimed_name", board["nameLabel"]
-    private = kind == "secret" or meaning == "message" or path in ADMIN
+    firing = {"token_type", "memo"} <= set(_paths(board))
+    private = kind == "secret" or path in ADMIN or (firing and path in FIRING)
     field = {"id": _id(path), "path": path, "label": label, "kind": kind, "meaning": meaning}
     field["seen_by"] = "admin" if private or path not in FIELDS | ELSEWHERE else "viewer"
     if kind == "number":
@@ -410,6 +500,33 @@ def _field(path: str, label: str, board: dict) -> dict:
     if kind == "fingerprint":
         field["method_path"] = METHOD_PATHS[path]
     return field
+
+
+def _message_case(field: dict, doc: dict, ids: dict[str, str]) -> None:
+    """Say of `data` in which records it is a message, and where that arrives."""
+    spoken = [p for p in MESSAGE_PROTOCOLS if p in doc["protocols"]]
+    if field["path"] == "data" and "proto" in ids and spoken:
+        case = {"when": [{"field": ids["proto"], "is": spoken}], "meaning": "message"}
+        case["seen_by"] = "admin"
+        if on := [s["id"] for s in doc.get("services", []) if s.get("protocol") in spoken]:
+            case["arrives_on"] = on
+        field["cases"] = [case]
+
+
+def _services(addon: dict, protocols: list[str]) -> list[dict]:
+    out = []
+    for p in addon["ports"]:
+        if "public" not in p:
+            continue
+        service = {"id": f"{p['proto']}_{p['public']}", "transport": p["proto"]}
+        service["port"] = p["public"]
+        known = PORTS[p["proto"]].get(p["public"])
+        if len(protocols) == 1:
+            service["protocol"] = protocols[0]
+        elif known in protocols:
+            service["protocol"] = known
+        out.append(service)
+    return out
 
 
 def _condition(match: dict, name: str, ids: dict[str, str]) -> dict:
@@ -449,7 +566,7 @@ def _event(measure: dict, name: str, fields: dict[str, dict]) -> dict:
             event["action"] = action
         if len(known) == 1 and known[0] in OUTCOMES:
             event["outcome"] = OUTCOMES[known[0]]
-    elif "has" in match and fields[match["has"]]["kind"] == "secret":
+    elif match.get("has") in PARTS:
         event["action"] = "sign_in"
     return event
 
@@ -464,7 +581,10 @@ def translate(addon: dict) -> dict:
         "title": board["kind"] if board else name,
         "summary": board["what"] if board else _first_sentence(addon["description"]),
         "translated_from": addon["apiVersion"],
+        "protocols": board["protocols"] if board else [],
     }
+    if services := _services(addon, doc["protocols"]):
+        doc["services"] = services
     ingest = addon["ingest"]
     if ingest["read_from"] == "none":
         return doc | {"records_nothing": True}
@@ -494,7 +614,11 @@ def translate(addon: dict) -> dict:
     views += [{"place": "overview", "show": "top", "columns": [c]} for c in columns(board["tops"])]
     if board["artefacts"]:
         views.append({"place": "event", "show": "raw", "columns": columns(board["artefacts"])})
-    doc["protocols"] = board["protocols"]
+    for path in PARTS.keys() & fields.keys():
+        for part, label in PARTS[path].items():
+            fields[f"{path}.{part}"] = _field(f"{path}.{part}", label, board)
+    for field in fields.values():
+        _message_case(field, doc, ids)
     doc["data"] = {"fields": list(fields.values()), "events": events, "views": views}
     return doc
 

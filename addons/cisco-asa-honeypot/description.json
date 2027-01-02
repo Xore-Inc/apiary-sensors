@@ -9,6 +9,19 @@
     "https",
     "ike"
   ],
+  "services": [
+    {
+      "id": "tcp_8443",
+      "transport": "tcp",
+      "port": 8443
+    },
+    {
+      "id": "udp_500",
+      "transport": "udp",
+      "port": 500,
+      "protocol": "ike"
+    }
+  ],
   "data": {
     "fields": [
       {

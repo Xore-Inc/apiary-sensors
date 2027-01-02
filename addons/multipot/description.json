@@ -17,6 +17,68 @@
     "hl7",
     "adb"
   ],
+  "services": [
+    {
+      "id": "tcp_9200",
+      "transport": "tcp",
+      "port": 9200,
+      "protocol": "elasticsearch"
+    },
+    {
+      "id": "tcp_5432",
+      "transport": "tcp",
+      "port": 5432,
+      "protocol": "postgresql"
+    },
+    {
+      "id": "tcp_6379",
+      "transport": "tcp",
+      "port": 6379,
+      "protocol": "redis"
+    },
+    {
+      "id": "tcp_5900",
+      "transport": "tcp",
+      "port": 5900,
+      "protocol": "vnc"
+    },
+    {
+      "id": "tcp_2375",
+      "transport": "tcp",
+      "port": 2375,
+      "protocol": "docker"
+    },
+    {
+      "id": "tcp_110",
+      "transport": "tcp",
+      "port": 110,
+      "protocol": "pop3"
+    },
+    {
+      "id": "tcp_143",
+      "transport": "tcp",
+      "port": 143,
+      "protocol": "imap"
+    },
+    {
+      "id": "tcp_1080",
+      "transport": "tcp",
+      "port": 1080,
+      "protocol": "socks5"
+    },
+    {
+      "id": "tcp_2575",
+      "transport": "tcp",
+      "port": 2575,
+      "protocol": "hl7"
+    },
+    {
+      "id": "tcp_5555",
+      "transport": "tcp",
+      "port": 5555,
+      "protocol": "adb"
+    }
+  ],
   "data": {
     "fields": [
       {
@@ -49,7 +111,24 @@
         "label": "Captured bytes",
         "kind": "raw",
         "meaning": "other",
-        "seen_by": "viewer"
+        "seen_by": "viewer",
+        "cases": [
+          {
+            "when": [
+              {
+                "field": "proto",
+                "is": [
+                  "hl7"
+                ]
+              }
+            ],
+            "meaning": "message",
+            "seen_by": "admin",
+            "arrives_on": [
+              "tcp_2575"
+            ]
+          }
+        ]
       },
       {
         "id": "shasum",

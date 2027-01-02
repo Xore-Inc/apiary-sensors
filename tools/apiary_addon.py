@@ -1012,6 +1012,10 @@ def manifest_problems(a: dict) -> list[str]:
             out.append(f"{n}: recorded_as {said['recorded_as']}, but its events say {n}")
         if "data" in said and not a.get("ingress"):
             out.append(f"{n}: ingress is missing: how visitors reach it")
+        ports = {f"{p['proto']} {p['public']}" for p in public_ports(a)}
+        named = {f"{s['transport']} {s['port']}" for s in said.get("services", [])}
+        out += [f"{n}: services has to name {x}, as in ports" for x in sorted(ports - named)]
+        out += [f"{n}: service {x} is none of its public ports" for x in sorted(named - ports)]
         stack = stack_doc(a)
         here = set(stack.get("secrets") or {}) | {
             v.split("=", 1)[0]

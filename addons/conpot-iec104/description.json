@@ -8,6 +8,14 @@
   "protocols": [
     "iec104"
   ],
+  "services": [
+    {
+      "id": "tcp_2404",
+      "transport": "tcp",
+      "port": 2404,
+      "protocol": "iec104"
+    }
+  ],
   "data": {
     "fields": [
       {

@@ -9,6 +9,19 @@
     "rtsp",
     "onvif"
   ],
+  "services": [
+    {
+      "id": "tcp_554",
+      "transport": "tcp",
+      "port": 554,
+      "protocol": "rtsp"
+    },
+    {
+      "id": "tcp_8899",
+      "transport": "tcp",
+      "port": 8899
+    }
+  ],
   "data": {
     "fields": [
       {

@@ -8,6 +8,14 @@
   "protocols": [
     "ssh"
   ],
+  "services": [
+    {
+      "id": "tcp_2022",
+      "transport": "tcp",
+      "port": 2022,
+      "protocol": "ssh"
+    }
+  ],
   "data": {
     "fields": [
       {

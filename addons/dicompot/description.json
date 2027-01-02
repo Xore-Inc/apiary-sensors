@@ -8,6 +8,14 @@
   "protocols": [
     "dicom"
   ],
+  "services": [
+    {
+      "id": "tcp_11112",
+      "transport": "tcp",
+      "port": 11112,
+      "protocol": "dicom"
+    }
+  ],
   "data": {
     "fields": [
       {

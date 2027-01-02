@@ -8,6 +8,14 @@
   "protocols": [
     "http"
   ],
+  "services": [
+    {
+      "id": "tcp_8080",
+      "transport": "tcp",
+      "port": 8080,
+      "protocol": "http"
+    }
+  ],
   "data": {
     "fields": [
       {

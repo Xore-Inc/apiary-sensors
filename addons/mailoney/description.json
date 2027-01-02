@@ -8,6 +8,14 @@
   "protocols": [
     "smtp"
   ],
+  "services": [
+    {
+      "id": "tcp_25",
+      "transport": "tcp",
+      "port": 25,
+      "protocol": "smtp"
+    }
+  ],
   "data": {
     "fields": [
       {
@@ -40,7 +48,7 @@
         "label": "command or message",
         "kind": "raw",
         "meaning": "message",
-        "seen_by": "admin"
+        "seen_by": "viewer"
       },
       {
         "id": "size",

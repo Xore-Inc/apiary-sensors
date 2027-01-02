@@ -1,0 +1,170 @@
+{
+ "of": "meter.json",
+ "withheld": "[for administrators]",
+ "records": [
+  {
+   "why": "a field for viewers, and one for administrators",
+   "record": {
+    "user": "ada",
+    "password": "12345"
+   },
+   "viewer": {
+    "user": "ada",
+    "password": "[for administrators]"
+   }
+  },
+  {
+   "why": "a field nobody described",
+   "record": {
+    "user": "ada",
+    "door": "open"
+   },
+   "viewer": {
+    "user": "ada",
+    "door": "[for administrators]"
+   }
+  },
+  {
+   "why": "a list without the parts that are for administrators",
+   "record": {
+    "tries": [
+     {
+      "user": "ada",
+      "code": "1"
+     },
+     {
+      "user": "bob",
+      "code": "2"
+     }
+    ]
+   },
+   "viewer": {
+    "tries": [
+     {
+      "user": "ada",
+      "code": "[for administrators]"
+     },
+     {
+      "user": "bob",
+      "code": "[for administrators]"
+     }
+    ]
+   }
+  },
+  {
+   "why": "a part nobody described follows the field it is in",
+   "record": {
+    "tries": [
+     {
+      "user": "ada",
+      "at": "noon"
+     }
+    ]
+   },
+   "viewer": {
+    "tries": [
+     {
+      "user": "ada",
+      "at": "noon"
+     }
+    ]
+   }
+  },
+  {
+   "why": "one part for viewers of a field for administrators",
+   "record": {
+    "service": {
+     "day": "Monday",
+     "by": "ada"
+    }
+   },
+   "viewer": {
+    "service": {
+     "day": "Monday",
+     "by": "[for administrators]"
+    }
+   }
+  },
+  {
+   "why": "a field inside something nobody described",
+   "record": {
+    "request": {
+     "register": "1.8.0",
+     "rest": "x"
+    }
+   },
+   "viewer": {
+    "request": {
+     "register": "1.8.0",
+     "rest": "[for administrators]"
+    }
+   }
+  },
+  {
+   "why": "names with a dot in them",
+   "record": {
+    "tries.code": "1",
+    "bytes.sent": 7
+   },
+   "viewer": {
+    "tries.code": "[for administrators]",
+    "bytes.sent": 7
+   }
+  },
+  {
+   "why": "the case does not hold: the field's own word",
+   "record": {
+    "proto": "meter",
+    "data": "read 1.8.0"
+   },
+   "viewer": {
+    "proto": "meter",
+    "data": "read 1.8.0"
+   }
+  },
+  {
+   "why": "the case holds",
+   "record": {
+    "proto": "display",
+    "data": "see you at noon"
+   },
+   "viewer": {
+    "proto": "display",
+    "data": "[for administrators]"
+   }
+  },
+  {
+   "why": "the field the case depends on is missing",
+   "record": {
+    "data": "read 1.8.0"
+   },
+   "viewer": {
+    "data": "read 1.8.0"
+   }
+  },
+  {
+   "why": "a structure for administrators goes as a whole, names included",
+   "record": {
+    "note": {
+     "to": "ada"
+    }
+   },
+   "viewer": {
+    "note": "[for administrators]"
+   }
+  },
+  {
+   "why": "nothing, zero and false are withheld like any other value",
+   "record": {
+    "password": null,
+    "note": 0,
+    "door": false
+   },
+   "viewer": {
+    "password": "[for administrators]",
+    "note": "[for administrators]",
+    "door": "[for administrators]"
+   }
+  }
+ ]
+}
