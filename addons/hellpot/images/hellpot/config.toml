@@ -9,12 +9,10 @@
   [http.router]
     catchall = true
 
-# Connections at the same time, for both doors together; max_workers is read only
-# when restrict_concurrency is on. The relay and the proxy in front allow fewer and
-# decide who gets one. This is the last bound, for the memory of this container.
+# Connections at the same time are bounded; the number is private and comes from
+# start.sh. The relay and the proxy in front allow fewer and decide who gets one.
 [performance]
   restrict_concurrency = true
-  max_workers = 128
 
 [logger]
   debug = false

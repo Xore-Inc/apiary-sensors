@@ -11,8 +11,9 @@ refused the next clients before HellPot logged a request (246 refusals from
 MaxConnsPerIP=10").
 
 `Concurrency: config.MaxWorkers` stays the limit, so one constant bounds the
-sensor: `max_workers` in config.toml, read with `restrict_concurrency` on. What one visitor may hold is decided where his address is known, in
-the relay and the proxy in front of this sensor.
+sensor: the one start.sh sets, read with `restrict_concurrency` on. What one visitor
+may hold is decided where his address is known, in the relay and the proxy in front
+of this sensor.
 
 Same shape as router_patch.py: an exact-match replacement at image build time
 that fails the build when upstream's line changes.

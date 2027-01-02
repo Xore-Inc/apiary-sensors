@@ -17,11 +17,21 @@ The answer has no end, so it is bounded in three places:
 | Where | What | Setting |
 |---|---|---|
 | in front, on the public server | bytes a second of one connection, connections of one visitor and of all | APIARY, `swarm/stacks/vps-portbridge/README.md`, "Limits for a slow answer" |
-| on the homeserver, before the tunnel | bits a second of both doors together | APIARY, `ops/firewall/hosts/homeserver-uplink-share.txt` |
-| here | connections of both doors together, 128 | `max_workers` in `images/hellpot/config.toml` |
+| on the homeserver, before the tunnel | bits a second of both doors together | APIARY, `ops/firewall/home-uplink-share.sh` |
+| here | connections of both doors together, 150 to 1000 | `MAX_WORKERS` in `/settings/limits` |
 
 The first two belong to the ports, not to this program, and stay when another
-one takes its place.
+one takes its place. The numbers are private: they are never in this repository.
+
+`/settings` is a directory of the homeserver and must exist before a deploy:
+
+```bash
+sudo install -d -m 0700 -o 65534 -g 65534 /opt/stacks/apiary/state/hellpot
+sudo install -m 0400 -o 65534 -g 65534 limits /opt/stacks/apiary/state/hellpot/limits
+```
+
+The second line is optional. Without a number the sensor says so at its start, makes
+one of its own within the lower quarter of the range and keeps it in `/settings/own`.
 
 ## Check after a deploy
 
