@@ -131,8 +131,9 @@ again.
      viewers;
    - a part nobody named follows the field it is in. A value nobody named at all is for
      administrators; in a translated description (below) it stays as it is today;
-   - the first of a field's `cases` whose conditions hold in that record counts, and without one the
-     field's own word. Where a reader cannot look at the single record (a ranking, a search, a
+   - a field's `cases` apply when their conditions hold in that record. If one that applies says
+     `admin`, it is `admin`, in whatever order they stand; for everything else the first that says
+     it counts. Without one, the field's own word counts. Where a reader cannot look at the single record (a ranking, a search, a
      total), the field is for administrators as soon as one case says so;
    - the words of a `message` for administrators are also in what the network sensors recorded at
      the services it `arrives_on`, and are withheld there as well. Without `arrives_on` that can be
@@ -167,8 +168,9 @@ and `>` unless told not to.
 **Translated.** For an `addon.yaml` with a `dashboard` section, `tools/apiary addon render` writes
 the description next to it, and CI fails when it is out of date. The translator knows names of
 fields, never names of add-ons. Version 1 says nothing about kind, meaning or who may see a value,
-so kind and meaning are concluded from the name, and who may see a value is what the platform does
-today. The description is marked `translated_from`: a reader must not drop any rule of its own
+so kind and meaning are concluded from the name, and the translation withholds only what the
+platform withholds today. It does not name everything the platform withholds (a password inside a
+recorded request, for example). The description is marked `translated_from`: a reader must not drop any rule of its own
 because of it. A name that can mean two things gets the meaning
 that allows less. A name the translator does not know becomes text for administrators only, and
 `validate` names it. It states no `roles`, because version 1 does not know who did what.
@@ -209,7 +211,7 @@ and a reader that does not know the number keeps the file it has.
 | Letting an add-on widen the platform's rules | One wrong word would then publish a password. It can only narrow them. |
 | The port inside the container under `services` | Network sensors see the public one, and a reader would need `addon.yaml` to translate. `validate` keeps both in step. |
 | Ports or protocols written directly at a field | The same port would be written at every field it carries, and could differ. A field names a service. |
-| Two fields for one path instead of `cases` | Two rules for one value need a third that says which one wins. A case changes the one field, and the first that holds counts. |
+| Two fields for one path instead of `cases` | Two rules for one value need a third that says which one wins. A case changes the one field, and for who may see it the order does not matter. |
 | Withholding a whole list because of one part | Who tried to sign in is evidence. Parts have their own word. |
 | A rule for who may see a group or a view | It would repeat what the fields say and could contradict them. |
 | Own storage mappings or pipelines | They belong to one version of one database. The platform derives them from kinds. |

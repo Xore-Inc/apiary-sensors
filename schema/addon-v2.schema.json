@@ -183,7 +183,7 @@
         "seen_by": {"$ref": "#/$defs/seenBy"},
         "arrives_on": {"$ref": "#/$defs/serviceIds"},
         "cases": {
-          "description": "For a field that stands for different things in different records. The first case whose conditions all hold counts; what it does not say stays as it is.",
+          "description": "For a field that stands for different things in different records. Every case whose conditions all hold applies; where two of them say the same thing, the first counts, except for seen_by: there admin counts. What no case says stays as it is.",
           "type": "array",
           "minItems": 1,
           "maxItems": 8,

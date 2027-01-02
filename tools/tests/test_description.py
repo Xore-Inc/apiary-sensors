@@ -9,6 +9,7 @@ import json
 import re
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import jsonschema
@@ -215,10 +216,7 @@ def older(match: dict, name: str, record: dict) -> bool:
     ((how, of),) = match.items()
     if how == "type_in":
         said = record.get("eventid") or record.get("origin") or ""
-        names = {
-            "file.download": ("session.file_download", "download.complete.hash"),
-        }
-        return any(said == f"{name}.{x}" for t in of for x in names.get(t, (t,)))
+        return said in [f"{name}.{t}" for t in of]
     path = of if isinstance(of, str) else of["field"]
     found = [v for v in addon_v2.values(record, path) if v not in (None, "", [], {})]
     if how == "has":
@@ -291,6 +289,8 @@ class Translation(unittest.TestCase):
             measures = a["dashboard"]["measures"]
             for record in golden(a):
                 for event, m in zip(data["events"], measures, strict=True):
+                    if "file.download" in m["match"].get("type_in", []):
+                        continue  # its older meaning is not written down: next test
                     now = addon_v2.holds(event["when"], fields, record)
                     with self.subTest(addon=a["name"], group=event["id"]):
                         self.assertEqual(now, older(m["match"], a["name"], record))
@@ -298,6 +298,22 @@ class Translation(unittest.TestCase):
                     hit += now
         self.assertGreater(compared, 300)
         self.assertGreater(hit, 50)
+
+    def test_downloads(self):
+        """What the translator takes for the older `file.download`, which nothing evaluates."""
+        for name, path, said in (
+            ("cowrie", "eventid", "cowrie.session.file_download"),
+            ("dionaea", "origin", "dionaea.download.complete.hash"),
+        ):
+            a = next(x for x in ADDONS if x["name"] == name)
+            data = addon_v2.translate(addon.public(a))["data"]
+            (event,) = (e for e in data["events"] if e["action"] == "download")
+            self.assertEqual(event["when"], [{"field": path, "is": [said]}])
+            fields = {f["id"]: f for f in data["fields"]}
+            found = [r for r in golden(a) if addon_v2.holds(event["when"], fields, r)]
+            self.assertTrue(found, name)
+            for record in found:
+                self.assertTrue(record.get("canonical_shasum") or record.get("shasum"), name)
 
     def test_kinds_fit_what_was_recorded(self):
         takes = {
@@ -331,7 +347,7 @@ class Translation(unittest.TestCase):
             said = json.dumps(renamed.get("data")).replace('"somebody-else.', f'"{a["name"]}.')
             self.assertEqual(json.loads(said), doc.get("data"), a["name"])
 
-    def test_who_sees_what_is_what_the_platform_does_today(self):
+    def test_what_the_translation_withholds(self):
         """Every field that is not for viewers, or not always. A new one here is a decision."""
         withheld, cases = set(), set()
         for a in ADDONS:
@@ -412,6 +428,17 @@ class Translation(unittest.TestCase):
                 "seen_by": "admin",
             },
         )
+
+    def test_validate_checks_what_the_translator_writes(self):
+        """In any repository, not only by the tests of this one."""
+        rows = [{"label": x, "field": x} for x in ("x-door", "x.door")]
+        a = self.board(artefacts=rows) | {"_file": "addon.yaml", "_dir": ""}
+        with (
+            unittest.mock.patch.object(addon, "load", lambda *_: [a]),
+            unittest.mock.patch.object(addon, "uniqueness_problems", lambda *_: []),
+        ):
+            found = addon.validate(addon.Tree(ROOT))
+        self.assertEqual(found, [f"{EXAMPLE}: description.json: fields: id x_door twice"])
 
     def test_two_names_for_one_id_are_refused(self):
         rows = [{"label": x, "field": x} for x in ("x-door", "x.door")]

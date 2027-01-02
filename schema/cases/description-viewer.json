@@ -134,6 +134,52 @@
    }
   },
   {
+   "why": "two cases hold, and the one for administrators comes first",
+   "record": {
+    "proto": "display",
+    "written_as": "base64",
+    "data": "c2Vl"
+   },
+   "viewer": {
+    "proto": "display",
+    "written_as": "base64",
+    "data": "[for administrators]"
+   }
+  },
+  {
+   "why": "two cases hold, and the one for administrators comes last",
+   "record": {
+    "proto": "display",
+    "event": "read",
+    "spare": "see you"
+   },
+   "viewer": {
+    "proto": "display",
+    "event": "read",
+    "spare": "[for administrators]"
+   }
+  },
+  {
+   "why": "of two cases only the one for viewers holds",
+   "record": {
+    "event": "read",
+    "spare": "1.8.0"
+   },
+   "viewer": {
+    "event": "read",
+    "spare": "1.8.0"
+   }
+  },
+  {
+   "why": "no case holds: the field's own word",
+   "record": {
+    "spare": "1.8.0"
+   },
+   "viewer": {
+    "spare": "[for administrators]"
+   }
+  },
+  {
    "why": "the field the case depends on is missing",
    "record": {
     "data": "read 1.8.0"

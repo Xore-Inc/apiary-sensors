@@ -499,6 +499,40 @@
 				"label": "written as",
 				"path": "written_as",
 				"id": "written_as"
+			},
+			{
+				"cases": [
+					{
+						"seen_by": "viewer",
+						"meaning": "response",
+						"when": [
+							{
+								"is": [
+									"read"
+								],
+								"field": "event"
+							}
+						]
+					},
+					{
+						"seen_by": "admin",
+						"meaning": "message",
+						"when": [
+							{
+								"is": [
+									"display"
+								],
+								"field": "spoken"
+							}
+						]
+					}
+				],
+				"seen_by": "admin",
+				"meaning": "other",
+				"kind": "raw",
+				"label": "spare",
+				"path": "spare",
+				"id": "spare"
 			}
 		]
 	},

@@ -273,6 +273,40 @@
         "kind": "text",
         "meaning": "other",
         "seen_by": "viewer"
+      },
+      {
+        "id": "spare",
+        "path": "spare",
+        "label": "spare",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin",
+        "cases": [
+          {
+            "when": [
+              {
+                "field": "event",
+                "is": [
+                  "read"
+                ]
+              }
+            ],
+            "meaning": "response",
+            "seen_by": "viewer"
+          },
+          {
+            "when": [
+              {
+                "field": "spoken",
+                "is": [
+                  "display"
+                ]
+              }
+            ],
+            "meaning": "message",
+            "seen_by": "admin"
+          }
+        ]
       }
     ],
     "events": [

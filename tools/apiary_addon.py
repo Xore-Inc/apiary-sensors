@@ -1065,7 +1065,10 @@ def validate(tree: Tree, names: list[str] | None = None) -> list[str]:
         return problems
     problems = uniqueness_problems(tree, everything)
     for a in load(tree, names or None):
-        problems += manifest_problems(a) + source_problems(tree, a)
+        found = manifest_problems(a) + source_problems(tree, a)
+        if not found and "_description" not in a:  # the translator's own work, checked like any
+            found = [f"{a['name']}: {DESCRIPTION}: {p}" for p in addon_v2.problems(description(a))]
+        problems += found
     return problems
 
 

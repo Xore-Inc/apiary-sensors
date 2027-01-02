@@ -318,16 +318,25 @@ def holds(when: list[dict], fields: dict[str, dict], record: dict) -> bool:
     return all(one(c) for c in when)
 
 
+def in_record(field: dict, fields: dict[str, dict], record: dict) -> dict:
+    """A field as it is in this record. Of the cases that hold, the first that says a thing counts,
+    except for who may see it: there one word for administrators is enough, in any order."""
+    cases = [c for c in field.get("cases", []) if holds(c["when"], fields, record)]
+    out = {k: v for k, v in field.items() if k != "cases"}
+    for case in reversed(cases):
+        out |= {k: v for k, v in case.items() if k != "when"}
+    if any(c.get("seen_by") == "admin" for c in cases):
+        out["seen_by"] = "admin"
+    return out
+
+
 def for_viewer(doc: dict, record: dict) -> dict:
     """A record as the description lets a viewer read it. The platform's own rules come on top.
 
     Every field has its own word, also one inside another; what nobody named follows the field it
     is in, and at the top it is for administrators."""
     fields = {f["id"]: f for f in doc["data"]["fields"]}
-    words = {}
-    for f in fields.values():
-        case = next((c for c in f.get("cases", []) if holds(c["when"], fields, record)), {})
-        words[f["path"]] = case.get("seen_by", f["seen_by"])
+    words = {f["path"]: in_record(f, fields, record)["seen_by"] for f in fields.values()}
 
     def part(node: object, path: str, word: str) -> object:
         if isinstance(node, list):
