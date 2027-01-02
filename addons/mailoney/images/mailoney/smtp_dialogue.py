@@ -9,11 +9,17 @@ json_log_patch.py wires these functions into core.py at image build.
 
 import base64
 import binascii
+import contextlib
 import hashlib
+import logging
 import os
 import re
 import secrets
+import tempfile
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
+KEY_BYTES = 32
 
 EXTENSIONS = (
     "PIPELINING",
@@ -270,33 +276,64 @@ class Accounts:
     """Which logins work: a fixed share of all account and password pairs.
 
     A keyed hash of the pair decides, so the same login always gets the same answer,
-    whoever tries it and however often. The key is private to the installation: made once,
-    kept in `path` (0600). Without a writable path it lives as long as the process.
+    whoever tries it and however often. The key is private to the installation: kept in
+    `path` (0600) and made only when there is no such file; an existing file is never
+    written to. While there is no usable key every login is refused, and the next one
+    looks again.
     """
 
     def __init__(self, path, one_in):
         self.path, self.one_in = Path(path), one_in
-        self.key = self._load()
+        self.key, self.fault = None, ""
+        self._load()
 
     def _load(self):
+        """Take the key from the file, or make the file if there is none."""
         try:
-            key = self.path.read_bytes()
-            if len(key) >= 32:
-                return key
-        except OSError:
-            pass
-        key = secrets.token_bytes(32)
+            try:
+                key = self.path.read_bytes()
+            except FileNotFoundError:
+                self._create()
+                key = self.path.read_bytes()
+            fault = "" if len(key) >= KEY_BYTES and any(key) else "is too short or blank"
+        except OSError as error:
+            # The class and the system's text for the error number, never file contents.
+            fault = f"cannot be read or made ({type(error).__name__}: {error.strerror})"
+        if fault:
+            if fault != self.fault:
+                logger.error("account key file %s %s; logins are refused", self.path, fault)
+        else:
+            self.key = key
+            if self.fault:
+                logger.warning("account key file %s can be used again", self.path)
+        self.fault = fault
+
+    def _create(self):
+        """Write a new key beside the file, then link it into place. The link fails when
+        the file exists, so of two starts at once one wins and both read its key."""
+        handle, temporary = tempfile.mkstemp(dir=self.path.parent, prefix=".new-")  # 0600
         try:
-            handle = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(handle, "wb") as file:
-                file.write(key)
-        except OSError:
-            pass
-        return key
+                file.write(secrets.token_bytes(KEY_BYTES))
+                file.flush()
+                os.fsync(file.fileno())
+            with contextlib.suppress(FileExistsError):
+                os.link(temporary, self.path)
+        finally:
+            os.unlink(temporary)
+        directory = os.open(self.path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
     def accept(self, username, password):
         if self.one_in <= 0 or not username or not password:
             return False
+        if self.key is None:
+            self._load()
+            if self.key is None:
+                return False
         pair = f"{username.lower()}\0{password}".encode()
         digest = hashlib.scrypt(pair, salt=self.key, n=4096, r=8, p=1, dklen=8)
         return int.from_bytes(digest, "big") % self.one_in == 0

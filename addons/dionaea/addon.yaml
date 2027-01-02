@@ -54,6 +54,9 @@ stack:
       addons/dionaea/images/dionaea/services/*.yaml; bump _vN when they
       change). They mount inside the /opt/dionaea/etc tmpfs, and the
       entrypoint's `cp -van` leaves them in place, as with the Compose binds.
+    - The stack sets mode 1777 (1023) on that tmpfs, so that a second start of
+      the same container finds it as the first one did (without a mode it is
+      0755 then).
     - /persona is not mounted: nothing in the image reads it. honeypot-init's
       personas/apply_personas.py seeds those files into dionaea-lib, which this
       stack mounts as the same external volume.
@@ -175,6 +178,8 @@ stack:
             read_only: true
           - type: tmpfs
             target: /opt/dionaea/etc
+            tmpfs:
+              mode: 1023
         configs:
           - source: svc_ftp
             target: /opt/dionaea/etc/dionaea/services-enabled/ftp.yaml
@@ -468,6 +473,8 @@ dashboard:
     - {header: protocol, field: [connection.protocol], badge: info}
   artefacts:
     - {label: Captured exchange, field: [ftp, credentials, file, connection]}
+    - {label: SIP message body, field: data.sdp, arrives_on: [tcp_5060, udp_5060]}
+    - {label: MQTT message, field: [data.publishmessage, data.willmessage], arrives_on: [tcp_1883]}
   tops:
     - {label: services, field: connection.protocol}
     - {label: usernames, field: canonical_user}

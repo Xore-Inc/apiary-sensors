@@ -18,15 +18,15 @@
 # - cap_add NET_BIND_SERVICE as on the five persona stacks (the template binds
 #   internal 102/161/502/623 listeners).
 # - Compose's tmpfs `uid=2000,gid=2000` option has no swarm equivalent; the
-#   tmpfs keeps Docker's default mode 1777 (as on the personas).
+#   stack sets mode 1777 (1023) on the tmpfs instead (as on the personas).
+#   Without a mode, a second start of the same container leaves the mount
+#   at 0755.
 # - autoheal does not act on swarm tasks; the restart policy and the
 #   healthcheck replace it.
 #
 # Reached from the VPS on public 102/502/44818 tcp and 161/623/47808 udp
 # (portbridge; the tcp rules carry a PROXY header, which the image's gevent
 # shim parses).
-#
-# Docker's default tmpfs mode is 1777, writable for uid 2000.
 services:
   conpot:
     image: ghcr.io/xore-inc/honeypot-conpot@sha256:995409c8302c82f4d29f65785b3981d53bb49c1e2ba2da95ab5312d688c41236
@@ -65,6 +65,8 @@ services:
       read_only: true
     - type: tmpfs
       target: /tmp/conpot
+      tmpfs:
+        mode: 1023
     command:
     - sh
     - -c

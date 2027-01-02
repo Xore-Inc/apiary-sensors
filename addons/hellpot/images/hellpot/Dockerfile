@@ -33,7 +33,7 @@
 # adjudicates -- portbridge's record on the raw path, the forwarded chain
 # on the proxied one. It must run after router_patch.py, whose output it
 # matches on.
-FROM ghcr.io/xore-inc/base-golang:1.27-alpine@sha256:70318abd95aac5fd9f24cc7dd7a7c72b400cdada7b8c750cd3088be61d285707 AS build
+FROM ghcr.io/xore-inc/base-golang:1.27-alpine@sha256:a6c280c8b8565cfc44e31460eb4ffe0c0148175389933d3489dfce949a0cc50c AS build
 RUN apk add --no-cache python3 git
 ARG HELLPOT_REF=0ba62c99ea4599ec32474e4982a8ea4d4105c471
 WORKDIR /build
@@ -69,6 +69,7 @@ FROM ghcr.io/xore-inc/base-alpine:3.25@sha256:1516bc1944a50c0ab95539e1dfdaef4817
 RUN apk add --no-cache busybox-extras
 COPY --from=build /hellpot /usr/local/bin/hellpot
 COPY config.toml /config.toml
+COPY --chmod=0755 start.sh /usr/local/bin/start.sh
 
 EXPOSE 8080
 
@@ -77,4 +78,4 @@ USER 65534
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["sh", "-c", "nc -z 127.0.0.1 8080 || exit 1"]
 
-ENTRYPOINT ["/usr/local/bin/hellpot", "-c", "/config.toml"]
+ENTRYPOINT ["/usr/local/bin/start.sh"]

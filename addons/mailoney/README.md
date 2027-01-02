@@ -33,6 +33,15 @@ image's non-root user.
 Nothing a client sends is run, resolved or fetched, and the answer to the client is the
 same with and without this logging.
 
+## The login key file
+
+`accounts.key` in the log directory on the host decides which logins are accepted. It is made at
+the first start, mode 0600, owned by the container's user 65534, and never written again. If it
+is there but cannot be read, or is shorter than 32 bytes or all zeros, every login is refused and
+recorded as usual, and the container's output says `account key file ... logins are refused`.
+Nothing has to be restarted once the file can be read again. Never delete or replace it to clear
+the message: a new file accepts other logins.
+
 ## Check after a deploy
 
 - the task runs on `supermicro`, `healthy`, with `NoNewPrivs: 1` in

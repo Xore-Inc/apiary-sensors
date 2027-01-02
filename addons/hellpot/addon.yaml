@@ -41,6 +41,8 @@ stack:
     Traefik-only listener behind socat-hp-hellpot (APIARY-1908).
   environment:
     TZ: Europe/Berlin
+  volumes:
+    - {type: bind, source: /opt/stacks/apiary/state/hellpot, target: /settings}
   read_only: true
   cap_drop: [ALL]
   healthcheck:

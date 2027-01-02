@@ -374,6 +374,7 @@ class Translation(unittest.TestCase):
                 ("cowrie", "password"),
                 ("multipot", "password"),
                 ("dionaea", "credentials.password"),
+                *(("dionaea", f"data.{x}") for x in ("sdp", "publishmessage", "willmessage")),
                 ("sentrypeer", "sip_message"),
                 ("tanner", "cookies"),
                 *(("canarytokens", x) for x in firing),
@@ -457,6 +458,36 @@ class Translation(unittest.TestCase):
         for proto, seen in (("redis", "PING"), ("hl7", addon_v2.WITHHELD)):
             read = self.viewer("multipot", {"proto": proto, "data": "PING"})
             self.assertEqual(read, {"proto": proto, "data": seen})
+
+    def test_a_sensor_with_many_services_says_where_its_messages_arrive(self):
+        a = next(x for x in ADDONS if x["name"] == "dionaea")
+        sip, mqtt = ["tcp_5060", "udp_5060"], ["tcp_1883"]
+        on = {"data.sdp": sip, "data.publishmessage": mqtt, "data.willmessage": mqtt}
+        doc = addon_v2.translate(addon.public(a))
+        said = {f["path"]: f for f in doc["data"]["fields"] if "arrives_on" in f}
+        self.assertEqual({path: f["arrives_on"] for path, f in said.items()}, on)
+        self.assertEqual(
+            {(f["meaning"], f["seen_by"]) for f in said.values()}, {("message", "admin")}
+        )
+        # The platform's catalogue says it as well, also out of version 2.
+        for board in (addon.catalog_entry(a, ADDONS), addon_v2.dashboard(doc)):
+            self.assertEqual([r.get("arrives_on") for r in board["artefacts"]], [None, sip, mqtt])
+        call = {
+            "data": {"method": "INVITE", "sdp": {"o": {"username": "ada"}, "m": [{"port": 5004}]}}
+        }
+        self.assertEqual(
+            self.viewer("dionaea", call), {"data": {"method": "INVITE", "sdp": addon_v2.WITHHELD}}
+        )
+        sent = {"publishtopic": "garage/door", "publishmessage": "open", "willmessage": "gone"}
+        self.assertEqual(
+            self.viewer("dionaea", {"data": sent}),
+            {"data": sent | dict.fromkeys(("publishmessage", "willmessage"), addon_v2.WITHHELD)},
+        )
+
+    def test_a_port_the_sensor_does_not_have_is_refused(self):
+        rows = [{"label": "door", "field": "message", "arrives_on": ["tcp_1"]}]
+        found = verdict(addon_v2.text(addon_v2.translate(self.board(artefacts=rows))).encode())
+        self.assertTrue(any("tcp_1" in line for line in found), found)
 
     def test_ports_are_the_public_ones(self):
         for a in ADDONS:
