@@ -10,6 +10,19 @@ connection log via the tunnel peer's source port), and Traefik reaches the
 second listener 8090 through `socat-hp-hellpot` (APIARY-1908). The image is the GHCR
 build of `addons/hellpot/images/hellpot`.
 
+## Limits
+
+The answer has no end, so it is bounded in three places:
+
+| Where | What | Setting |
+|---|---|---|
+| in front, on the public server | bytes a second of one connection, connections of one visitor and of all | APIARY, `swarm/stacks/vps-portbridge/README.md`, "Limits for a slow answer" |
+| on the homeserver, before the tunnel | bits a second of both doors together | APIARY, `ops/firewall/hosts/homeserver-uplink-share.txt` |
+| here | connections of both doors together, 128 | `max_workers` in `images/hellpot/config.toml` |
+
+The first two belong to the ports, not to this program, and stay when another
+one takes its place.
+
 ## Check after a deploy
 
 - the task runs on `supermicro`, `healthy`;
