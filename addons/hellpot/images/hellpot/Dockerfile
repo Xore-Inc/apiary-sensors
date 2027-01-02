@@ -69,6 +69,7 @@ FROM ghcr.io/xore-inc/base-alpine:3.25@sha256:1516bc1944a50c0ab95539e1dfdaef4817
 RUN apk add --no-cache busybox-extras
 COPY --from=build /hellpot /usr/local/bin/hellpot
 COPY config.toml /config.toml
+COPY --chmod=0755 start.sh /usr/local/bin/start.sh
 
 EXPOSE 8080
 
@@ -77,4 +78,4 @@ USER 65534
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["sh", "-c", "nc -z 127.0.0.1 8080 || exit 1"]
 
-ENTRYPOINT ["/usr/local/bin/hellpot", "-c", "/config.toml"]
+ENTRYPOINT ["/usr/local/bin/start.sh"]
