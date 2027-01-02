@@ -73,6 +73,38 @@
         "kind": "text",
         "meaning": "client_program",
         "seen_by": "viewer"
+      },
+      {
+        "id": "headers_authorization",
+        "path": "headers.authorization",
+        "label": "headers authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_cookie",
+        "path": "headers.cookie",
+        "label": "headers cookie",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_proxy_authorization",
+        "path": "headers.proxy-authorization",
+        "label": "headers proxy-authorization",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "headers_x_api_key",
+        "path": "headers.x-api-key",
+        "label": "headers x-api-key",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
       }
     ],
     "events": [

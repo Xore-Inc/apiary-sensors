@@ -330,13 +330,16 @@ def in_record(field: dict, fields: dict[str, dict], record: dict) -> dict:
     return out
 
 
-def for_viewer(doc: dict, record: dict) -> dict:
-    """What the sensor recorded, as the description lets a viewer read it. The platform's own rules
-    come on top, and decide alone about what the platform added to the event.
+def for_viewer(doc: dict, record: dict, platform: dict[str, str] | None = None) -> dict:
+    """A record as the description lets a viewer read it. The platform's own rules come on top.
+
+    `platform` has the fields the platform adds or needs in every event, by name, and who sees
+    them. About those it decides alone: a description can neither hide nor open one.
 
     Every field has its own word, also one inside another; what nobody named follows the field it
     is in, and at the top it is for administrators."""
     fields = {f["id"]: f for f in doc["data"]["fields"]}
+    platform = platform or {}
     words = {f["path"]: in_record(f, fields, record)["seen_by"] for f in fields.values()}
 
     def part(node: object, path: str, word: str) -> object:
@@ -347,6 +350,9 @@ def for_viewer(doc: dict, record: dict) -> dict:
             out = {}
             for key, value in node.items():
                 below = f"{path}.{key}" if path else key
+                if not path and key in platform:
+                    out[key] = value if platform[key] == "viewer" else WITHHELD
+                    continue
                 out[key] = part(value, below, words.get(below, word))
             return out
         return node if word == "viewer" else WITHHELD
@@ -409,6 +415,10 @@ ADMIN = {"cookies", "sip_message"}
 FIRING = {"token_type", "channel", "memo", "src_data", "additional_data"}
 # Parts of a list that version 1 names as one field.
 PARTS = {"credentials": {"username": "user name", "password": "password"}}
+# What a manifest lists as withheld, by the last part of its name. Anything else is raw.
+SECRETS = {"password": "password"} | dict.fromkeys(
+    ("authorization", "cookie", "cookies", "proxy-authorization", "x-api-key"), "access_key"
+)
 # `data` holds the bytes of any protocol, and for this one they are a message.
 MESSAGE_PROTOCOLS = ["hl7"]
 # The registered ports of protocols sensors speak, to tell which of its ports speaks which.
@@ -510,6 +520,18 @@ def _field(path: str, label: str, board: dict) -> dict:
     if kind == "fingerprint":
         field["method_path"] = METHOD_PATHS[path]
     return field
+
+
+def _withheld(path: str) -> dict:
+    meaning = SECRETS.get(path.split(".")[-1].lower())
+    return {
+        "id": _id(path),
+        "path": path,
+        "label": re.sub(r"[_.]+", " ", path).strip(),
+        "kind": "secret" if meaning else "raw",
+        "meaning": meaning or "other",
+        "seen_by": "admin",
+    }
 
 
 def _message_case(field: dict, doc: dict, ids: dict[str, str]) -> None:
@@ -629,6 +651,10 @@ def translate(addon: dict) -> dict:
             fields[f"{path}.{part}"] = _field(f"{path}.{part}", label, board)
     for field in fields.values():
         _message_case(field, doc, ids)
+    for path in addon.get("withheld", []):
+        if path in fields:
+            raise Refused(f"{name}: withheld: {path} stands in the dashboard section as well")
+        fields[path] = _withheld(path)
     doc["data"] = {"fields": list(fields.values()), "events": events, "views": views}
     return doc
 

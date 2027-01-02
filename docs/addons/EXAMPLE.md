@@ -49,6 +49,8 @@ so `validate` fails until they are filled in.
   adds the client's address first; a `tunnel-join` sensor needs this), or `none`.
 - `enrichment.roster`: `none` for `raw`, else the enrichment function in the backend. `enrich_line`
   needs no change there; any other function is code in the backend.
+- `withheld`: what the sensor records for administrators only and `dashboard` does not name:
+  passwords, cookies, keys.
 - `dashboard`: the sensor's entry in the catalog the backend serves. Or leave it out and write
   `description.json` by hand: it says more, and will replace this section
   ([DESCRIPTION.md](DESCRIPTION.md)).

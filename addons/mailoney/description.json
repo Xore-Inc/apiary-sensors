@@ -59,6 +59,14 @@
         "seen_by": "viewer",
         "unit": "bytes",
         "adds_up": true
+      },
+      {
+        "id": "password",
+        "path": "password",
+        "label": "password",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
       }
     ],
     "events": [

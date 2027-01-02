@@ -67,6 +67,22 @@
         "kind": "raw",
         "meaning": "other",
         "seen_by": "viewer"
+      },
+      {
+        "id": "event_cookies",
+        "path": "event.Cookies",
+        "label": "event Cookies",
+        "kind": "secret",
+        "meaning": "access_key",
+        "seen_by": "admin"
+      },
+      {
+        "id": "event_password",
+        "path": "event.Password",
+        "label": "event Password",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
       }
     ],
     "events": [

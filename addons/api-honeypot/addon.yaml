@@ -71,6 +71,11 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: none
+withheld:
+  - headers.Authorization
+  - headers.Cookie
+  - headers.Proxy-Authorization
+  - headers.X-Api-Key
 dashboard:
   kind: API honeypot
   what: "Fake API surface: the calls made against it and the status each got"

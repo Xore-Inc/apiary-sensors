@@ -172,6 +172,14 @@
         "kind": "secret",
         "meaning": "password",
         "seen_by": "admin"
+      },
+      {
+        "id": "data_password",
+        "path": "data.password",
+        "label": "data password",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
       }
     ],
     "events": [

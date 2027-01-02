@@ -69,6 +69,7 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: none
+withheld: [password]
 dashboard:
   kind: Network camera
   what: "Camera: the ONVIF operations asked for, the RTSP requests, and how much media each play sent"

@@ -76,6 +76,11 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: enrich_line
+withheld:
+  - headers.Authorization
+  - headers.Cookie
+  - headers.Proxy-Authorization
+  - headers.X-Api-Key
 dashboard:
   kind: Cisco ASA
   what: "HTTP requests against an emulated Cisco ASA VPN portal, plus IKE on UDP 500"

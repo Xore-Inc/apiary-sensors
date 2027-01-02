@@ -99,6 +99,14 @@
         "kind": "text",
         "meaning": "object",
         "seen_by": "viewer"
+      },
+      {
+        "id": "password",
+        "path": "password",
+        "label": "password",
+        "kind": "secret",
+        "meaning": "password",
+        "seen_by": "admin"
       }
     ],
     "events": [

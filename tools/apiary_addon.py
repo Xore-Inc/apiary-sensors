@@ -1027,8 +1027,12 @@ def manifest_problems(a: dict) -> list[str]:
             for s in said.get("settings", [])
             if s["sets"] not in here
         ]
+        if "withheld" in a:
+            out.append(f"{n}: withheld: {DESCRIPTION} was written by hand and names them itself")
     elif "ingress" in a:
         out.append(f"{n}: ingress stands in the dashboard section")
+    if "withheld" in a and "dashboard" not in a:
+        out.append(f"{n}: withheld belongs to a dashboard section")
     if a["ingest"]["read_from"] == "enriched" and a["enrichment"]["roster"] == "none":
         out.append(f"{n}: read_from enriched needs an enrichment.roster function")
     if a["ingest"]["read_from"] == "raw" and a["enrichment"]["roster"] != "none":

@@ -69,6 +69,14 @@
         "seen_by": "viewer",
         "unit": "bytes",
         "adds_up": true
+      },
+      {
+        "id": "token",
+        "path": "token",
+        "label": "token",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
       }
     ],
     "events": [

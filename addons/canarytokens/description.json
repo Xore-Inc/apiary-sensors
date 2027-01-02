@@ -51,6 +51,30 @@
         "kind": "raw",
         "meaning": "other",
         "seen_by": "admin"
+      },
+      {
+        "id": "public_domain",
+        "path": "public_domain",
+        "label": "public domain",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "self_test",
+        "path": "self_test",
+        "label": "self test",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "token",
+        "path": "token",
+        "label": "token",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
       }
     ],
     "events": [

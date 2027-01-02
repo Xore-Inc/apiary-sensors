@@ -68,6 +68,7 @@ ingest:
     organization: NexusAI Research GmbH
 enrichment:
   roster: enrich_line
+withheld: [payload]
 dashboard:
   kind: Elasticpot
   what: "Elasticsearch emulation: the queries and URLs attackers sent"

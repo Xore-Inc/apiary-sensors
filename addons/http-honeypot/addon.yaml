@@ -74,6 +74,11 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: enrich_line
+withheld:
+  - headers.Authorization
+  - headers.Cookie
+  - headers.Proxy-Authorization
+  - headers.X-Api-Key
 dashboard:
   kind: HTTP honeypot
   what: "Web honeypot behind the reverse proxy: landing pages, logins and exploit paths, with tarpitting"

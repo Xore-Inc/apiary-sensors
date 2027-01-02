@@ -267,6 +267,22 @@
         "seen_by": "viewer"
       },
       {
+        "id": "persona_id",
+        "path": "persona_id",
+        "label": "identity",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "admin"
+      },
+      {
+        "id": "canonical_pass",
+        "path": "canonical_pass",
+        "label": "password as the platform reads it",
+        "kind": "text",
+        "meaning": "other",
+        "seen_by": "viewer"
+      },
+      {
         "id": "written_as",
         "path": "written_as",
         "label": "written as",

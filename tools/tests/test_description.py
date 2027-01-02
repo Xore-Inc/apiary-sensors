@@ -203,7 +203,9 @@ class Examples(unittest.TestCase):
         for c in said["records"]:
             with self.subTest(c["why"]):
                 doc = case(f"description/{c['of']}")
-                self.assertEqual(addon_v2.for_viewer(doc, c["record"]), c["viewer"])
+                self.assertEqual(
+                    addon_v2.for_viewer(doc, c["record"], c.get("platform")), c["viewer"]
+                )
 
     def test_cases(self):
         said = case("description-cases.json")
@@ -375,9 +377,58 @@ class Translation(unittest.TestCase):
                 ("sentrypeer", "sip_message"),
                 ("tanner", "cookies"),
                 *(("canarytokens", x) for x in firing),
+                *((a["name"], x) for a in ADDONS for x in a.get("withheld", [])),
             },
         )
         self.assertEqual(cases, {("multipot", "data", "admin")})
+
+    def test_every_recorded_secret_is_named(self):
+        """Without help from any rule about names, nothing that looks like a secret is left."""
+        secret = re.compile(
+            r"(^|[._-])(password|passwd|cookies?|authorization|token|payload|secret|api-key)$", re.I
+        )
+
+        def left(node, path=""):
+            if isinstance(node, list):
+                for x in node:
+                    yield from left(x, path)
+            elif isinstance(node, dict):
+                for k, x in node.items():
+                    yield from left(x, f"{path}.{k}" if path else k)
+            elif isinstance(node, str) and node not in ("", addon_v2.WITHHELD):
+                if secret.search(path):
+                    yield path
+
+        withheld = set()
+        for a in ADDONS:
+            doc = addon_v2.translate(addon.public(a))
+            if "data" not in doc:
+                continue
+            for record in golden(a):
+                read = addon_v2.for_viewer(doc, record)
+                self.assertEqual(list(left(read)), [], a["name"])
+                withheld |= {(a["name"], p) for p in set(left(record)) - set(left(read))}
+        self.assertGreaterEqual(len({name for name, _ in withheld}), 9)  # the samples have one
+
+    def test_a_description_by_hand_has_no_say_about_the_platforms_fields(self):
+        doc = case("description/meter.json")
+        platform = {"sensor": "viewer", "canonical_pass": "admin", "canonical_user": "viewer"}
+        record = {"sensor": "x", "canonical_pass": "1", "canonical_user": "ada", "door": "open"}
+        for word in ("viewer", "admin"):
+            doc["data"]["fields"] = [
+                {"id": f"f{n}", "path": p, "label": p, "kind": "text", "meaning": "other",
+                 "seen_by": word}
+                for n, p in enumerate(platform)
+            ]  # fmt: skip
+            read = addon_v2.for_viewer(doc, record, platform)
+            self.assertEqual(
+                read, record | {"canonical_pass": addon_v2.WITHHELD, "door": addon_v2.WITHHELD}
+            )
+
+    def test_withheld_twice_is_refused(self):
+        a = self.board() | {"withheld": ["line"]}
+        with self.assertRaisesRegex(addon_v2.Refused, "line stands in the dashboard section"):
+            addon_v2.translate(a)
 
     def viewer(self, name: str, record: dict) -> dict:
         a = next(x for x in ADDONS if x["name"] == name)
@@ -551,6 +602,12 @@ class Files(Scratch):
             lambda t: t.replace("ingress: [portbridge]\n", ""),
         )
         self.rejected("ingress is missing")
+
+    def test_it_names_itself_what_is_withheld(self):
+        self.own()
+        path = f"addons/{EXAMPLE}/addon.yaml"
+        edit(self.root, path, lambda t: t.replace("ingress: [", "withheld: [door]\ningress: ["))
+        self.rejected("withheld: description.json was written by hand")
 
     def test_it_has_to_agree_with_the_manifest(self):
         def nothing(d):

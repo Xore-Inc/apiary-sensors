@@ -493,6 +493,22 @@
 				"id": "service_day"
 			},
 			{
+				"seen_by": "admin",
+				"meaning": "other",
+				"kind": "text",
+				"label": "identity",
+				"path": "persona_id",
+				"id": "persona_id"
+			},
+			{
+				"seen_by": "viewer",
+				"meaning": "other",
+				"kind": "text",
+				"label": "password as the platform reads it",
+				"path": "canonical_pass",
+				"id": "canonical_pass"
+			},
+			{
 				"seen_by": "viewer",
 				"meaning": "other",
 				"kind": "text",

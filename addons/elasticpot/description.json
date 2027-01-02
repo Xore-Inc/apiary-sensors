@@ -49,6 +49,14 @@
         "kind": "text",
         "meaning": "other",
         "seen_by": "viewer"
+      },
+      {
+        "id": "payload",
+        "path": "payload",
+        "label": "payload",
+        "kind": "raw",
+        "meaning": "other",
+        "seen_by": "admin"
       }
     ],
     "events": [

@@ -228,6 +228,86 @@
    }
   },
   {
+   "why": "the platform's own fields: the description does not name them and does not hide them",
+   "of": "meter.json",
+   "platform": {
+    "sensor": "viewer",
+    "persona_id": "viewer",
+    "dst_port": "viewer",
+    "canonical_user": "viewer",
+    "canonical_pass": "admin"
+   },
+   "record": {
+    "sensor": "example-meter",
+    "dst_port": 4059,
+    "canonical_user": "ada",
+    "door": "open"
+   },
+   "viewer": {
+    "sensor": "example-meter",
+    "dst_port": 4059,
+    "canonical_user": "ada",
+    "door": "[for administrators]"
+   }
+  },
+  {
+   "why": "the description cannot hide one of them",
+   "of": "meter.json",
+   "platform": {
+    "sensor": "viewer",
+    "persona_id": "viewer",
+    "dst_port": "viewer",
+    "canonical_user": "viewer",
+    "canonical_pass": "admin"
+   },
+   "record": {
+    "persona_id": "house-2"
+   },
+   "viewer": {
+    "persona_id": "house-2"
+   }
+  },
+  {
+   "why": "the description cannot open one of them",
+   "of": "meter.json",
+   "platform": {
+    "sensor": "viewer",
+    "persona_id": "viewer",
+    "dst_port": "viewer",
+    "canonical_user": "viewer",
+    "canonical_pass": "admin"
+   },
+   "record": {
+    "canonical_pass": "12345"
+   },
+   "viewer": {
+    "canonical_pass": "[for administrators]"
+   }
+  },
+  {
+   "why": "a name of the platform's inside a field of the add-on is the add-on's",
+   "of": "meter.json",
+   "platform": {
+    "sensor": "viewer",
+    "persona_id": "viewer",
+    "dst_port": "viewer",
+    "canonical_user": "viewer",
+    "canonical_pass": "admin"
+   },
+   "record": {
+    "service": {
+     "sensor": "ada",
+     "day": "Monday"
+    }
+   },
+   "viewer": {
+    "service": {
+     "sensor": "[for administrators]",
+     "day": "Monday"
+    }
+   }
+  },
+  {
    "why": "translated: a value nobody described stays as it is today",
    "of": "translated.json",
    "record": {

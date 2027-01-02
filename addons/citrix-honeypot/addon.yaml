@@ -70,6 +70,11 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: enrich_line
+withheld:
+  - headers.Authorization
+  - headers.Cookie
+  - headers.Proxy-Authorization
+  - headers.X-Api-Key
 dashboard:
   kind: Citrix ADC
   what: "HTTP requests against an emulated Citrix ADC gateway, including CVE-2019-19781 path traversal scans"

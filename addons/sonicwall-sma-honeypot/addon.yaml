@@ -74,6 +74,11 @@ ingest:
   index: honeypot-v2
 enrichment:
   roster: enrich_line
+withheld:
+  - headers.Authorization
+  - headers.Cookie
+  - headers.Proxy-Authorization
+  - headers.X-Api-Key
 dashboard:
   kind: SonicWall SMA
   what: "HTTP requests against an emulated SonicWall SMA1000 appliance and its management console relay"

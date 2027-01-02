@@ -64,6 +64,7 @@ ingest:
     organization: Rheinwerk Municipal Water
 enrichment:
   roster: none
+withheld: [password]
 dashboard:
   kind: OPC UA server
   what: "OPC UA: who asked which service, which nodes were browsed or read, and what was tried against them"
