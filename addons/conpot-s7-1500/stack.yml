@@ -21,16 +21,13 @@
 #   template binds internal listeners regardless of the published port
 #   (measured in APIARY-133, see the compose file).
 # - Compose's tmpfs `uid=2000,gid=2000` option has no swarm equivalent; the
-#   tmpfs keeps Docker's default mode 1777 instead (the stack loader drops a
-#   `mode` key; tested 2026-11-07: conpot starts, the healthcheck passes,
-#   CapEff = NET_BIND_SERVICE only).
+#   stack sets mode 1777 (1023) on the tmpfs instead. Without a mode, a
+#   second start of the same container leaves the mount at 0755.
 # - autoheal does not act on swarm tasks; the restart policy and the
 #   healthcheck replace it.
 #
 # Reached from the VPS on public 2102/2502 (portbridge, PROXY header; the image's
 # gevent shim parses it).
-#
-# Docker's default tmpfs mode is 1777, writable for uid 2000.
 services:
   conpot:
     image: ghcr.io/xore-inc/honeypot-conpot@sha256:995409c8302c82f4d29f65785b3981d53bb49c1e2ba2da95ab5312d688c41236
@@ -53,6 +50,8 @@ services:
       read_only: true
     - type: tmpfs
       target: /tmp/conpot
+      tmpfs:
+        mode: 1023
     command:
     - sh
     - -c
